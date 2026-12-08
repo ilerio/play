@@ -1,5 +1,12 @@
-# Ember Line: playtest build
+# Play
 
-Play it at https://ilerio.github.io/ember-line-play/
+Small browser games in progress. Play them at https://ilerio.github.io/play/
 
-Built from 6b24c8c on 2026-12-05.
+| Game | Address |
+| --- | --- |
+| Ember Line | https://ilerio.github.io/play/ember-line/ |
+| Gull Wing | https://ilerio.github.io/play/gull-wing/ |
+| Off-Grid Winter | https://ilerio.github.io/play/off-grid-winter/ |
+| Simply Space | https://ilerio.github.io/play/simply-space/ |
+
+This repository holds only the built, playable pages. `index.html` is the landing page and `covers/` holds its pictures.

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Off-Grid Winter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE   occasion: a quiet, cold survival game where the numbers are the drama
+   IDEA    the cabin's charge-controller panel: one 24-hour strip of power in and out
+   PICTURE a cabin in snow whose sky follows the weather, over the day's energy strip
+   COLOUR  snow white or spruce-night ground, ink, solar yellow, load red, ice blue
+   TYPE    Barlow Condensed 700 + Barlow
+   LAYOUT  scene band with title and days; strip, chart, meters left, loads and generator right; phone stacks them */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1412);--ink:light-dark(#141a18,#eaf0ec);--mute:light-dark(#56615c,#9fada6);--panel:light-dark(#f0f3f1,#17201d);--line:light-dark(#d3dad6,#2b3632);--sun:#f2b705;--load:light-dark(#c8371e,#ff6d50);--ice:light-dark(#2463c9,#6ea8ff);--gen:light-dark(#7b8580,#a3aea8);--snow:light-dark(#ffffff,#c3ced6);--hill:light-dark(#e3ebf0,#56646f);--spruce:light-dark(#1f3d33,#10251e)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;letter-spacing:-.01em;margin:0}
+h2{font-size:22px}
+button{font-family:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.scene{position:relative;height:clamp(176px,22vw,250px);overflow:hidden;border-bottom:1px solid var(--line)}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.tt{position:relative;max-width:1240px;margin:0 auto;padding:20px max(4vw,16px)}
+h1{font-size:clamp(36px,5vw,52px);text-wrap:balance}
+#dayline{margin:6px 0 0;font-weight:600;font-size:17px}
+.days{display:flex;gap:3px;margin-top:10px;width:min(300px,60vw)}
+.days i{flex:1;height:8px;border-radius:2px;background:color-mix(in srgb,var(--ink) 20%,transparent)}
+.days i.done{background:var(--ink)}
+.days i.now{background:var(--sun)}
+.s1{stop-color:var(--s1)}.s2{stop-color:var(--s2)}
+#scene{--s1:light-dark(#6fb3e8,#0b1b2e);--s2:light-dark(#dff0fb,#23405e)}
+#scene[data-w=part]{--s1:light-dark(#8fb5d3,#13202c);--s2:light-dark(#e6eef4,#2c3d4c)}
+#scene[data-w=over]{--s1:light-dark(#a6aeb5,#1a1f24);--s2:light-dark(#dde1e4,#30373d)}
+#scene[data-w=snow]{--s1:light-dark(#9aa3ab,#1b2026);--s2:light-dark(#d6dbdf,#343c44)}
+#scene[data-w=storm]{--s1:light-dark(#8a949d,#0f1317);--s2:light-dark(#bcc4cb,#262d34)}
+#scene .cl,#scene .cl2,#scene .flakes{display:none}
+#scene:is([data-w=part],[data-w=over],[data-w=snow],[data-w=storm]) .cl{display:inline}
+#scene:is([data-w=over],[data-w=snow],[data-w=storm]) .cl2{display:inline}
+#scene:is([data-w=snow],[data-w=storm]) .flakes{display:inline}
+#scene:is([data-w=over],[data-w=snow],[data-w=storm]) .sunc{display:none}
+.sunc{fill:light-dark(#ffe58a,#e8edf2)}
+.cloud{fill:light-dark(#ffffff,#3e4851);opacity:.92}
+.hill{fill:var(--hill)}.ground{fill:var(--snow)}
+.spruce{fill:var(--spruce)}.cap,.tcap{fill:var(--snow)}
+.wall{fill:#7a4f33}.logs{stroke:#5d3a24;stroke-width:2}.roof{fill:#2d2724}.chim{fill:#5a4a42}.door{fill:#4a2f1e}
+.win{fill:#ffd36b}#scene[data-lit=no] .win{fill:#3b4046}
+.pv{fill:#1d3b63;stroke:#9fb3c8;stroke-width:1.5}.pvl{stroke:#6f8aa8;stroke-width:1}.post{fill:#4a4f55}
+.smoke circle{fill:light-dark(#ffffff,#5d6770);opacity:.7}
+.flakes circle{fill:#fff;animation:fall linear infinite}
+@keyframes fall{from{transform:translateY(-40px)}to{transform:translateY(260px)}}
+.board{display:grid;gap:18px;max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 24px;grid-template-columns:minmax(0,1fr);grid-template-areas:"st" "ch" "sd" "me"}
+@media(min-width:900px){.board{grid-template-columns:minmax(0,1fr) 370px;grid-template-areas:"st sd" "ch sd" "me sd";align-items:start}aside{position:sticky;top:12px}}
+.stats{grid-area:st;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--line)}
+.st{padding:12px 14px 12px 0}
+.st+.st{border-left:1px solid var(--line);padding-left:14px}
+.st b{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.big{font-size:clamp(28px,4vw,40px);white-space:nowrap}
+.big small{font-size:.5em;font-weight:600;color:var(--mute)}
+.gauge{height:6px;border-radius:3px;background:var(--panel);margin-top:6px;overflow:hidden}
+.gauge i{display:block;height:100%;background:var(--ice);border-radius:3px}
+.wx{display:flex;gap:8px;align-items:center}
+.wx svg{flex:none}
+.wx .big{font-size:clamp(22px,3vw,28px);white-space:normal}
+.st p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.card{background:var(--panel);border-radius:10px;padding:16px}
+.chartcard{grid-area:ch;position:relative}
+.ch{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between}
+#ctitle{font-size:clamp(24px,3vw,30px);text-wrap:balance}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:12px;height:12px;border-radius:2px;display:inline-block}
+.legend i.bl{height:3px;background:var(--ice)}
+.legend i.gh{height:0;border-top:2px dashed var(--mute)}
+.fig{position:relative;min-height:380px;margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-size:13px;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.night{fill:color-mix(in srgb,var(--ink) 6%,transparent)}
+.grid{stroke:var(--line)}.base{stroke:var(--mute)}.ax{fill:var(--mute)}
+.r-sun{fill:var(--sun)}.r-gen{fill:var(--gen)}.r-ld{fill:var(--load)}.r-bo{fill:none;stroke:var(--load);stroke-width:1.5;stroke-dasharray:3 2}
+.area{fill:color-mix(in srgb,var(--ice) 14%,transparent)}
+.bl{fill:none;stroke:var(--ice);stroke-width:2.5;stroke-linejoin:round}
+.faint rect{opacity:.5}.faint .bl{stroke-dasharray:7 5}
+.ghost{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:4 4}
+.lab{fill:var(--ink);font-weight:600}
+.failln{stroke:var(--load);stroke-width:2}.failtx{fill:var(--load);font-weight:600}
+.notes{margin-top:8px}
+.notes p{margin:4px 0;font-size:15px}
+.notes .warn{color:var(--load);font-weight:600}
+.over{position:absolute;inset:0;border-radius:10px;background:color-mix(in srgb,var(--panel) 94%,transparent);display:grid;place-content:center;padding:24px;text-align:center}
+.over[hidden]{display:none}
+.over h3{font-size:clamp(32px,5vw,48px);text-wrap:balance}
+.over p{margin:10px auto;max-width:34em}
+.over .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}
+.meters{grid-area:me;display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:14px}
+.m{border-top:3px solid var(--line);padding-top:8px}
+.m b{display:block;font-size:14px;font-weight:500;color:var(--mute)}
+.m .big{font-size:30px}
+.m .bar{height:6px;border-radius:3px;background:var(--panel);margin:6px 0 4px;overflow:hidden}
+.m .bar i{display:block;height:100%;border-radius:3px;background:var(--ink)}
+.m small{font-size:13px;color:var(--mute)}
+.m.warn{border-top-color:var(--sun)}.m.warn .bar i{background:var(--sun)}
+.m.bad{border-top-color:var(--load)}.m.bad .bar i{background:var(--load)}.m.bad small{color:var(--load)}
+aside{grid-area:sd;display:grid;gap:14px}
+.ld{padding:10px 0;border-bottom:1px solid var(--line)}
+.ld:last-child{border-bottom:0}
+.ln{display:flex;gap:8px;align-items:baseline}
+.ln b{font-size:17px}
+.kw{color:var(--mute);font-size:13px;white-space:nowrap}
+.kwh{margin-left:auto;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ld p{margin:2px 0 8px;font-size:13px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;border:0;background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;line-height:1.1;padding:4px 2px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--bg)}
+.seg button[aria-checked=true] small{color:inherit;opacity:.8}
+.seg button:hover:not(:disabled):not([aria-checked=true]){background:color-mix(in srgb,var(--sun) 22%,var(--bg))}
+.seg button:disabled{cursor:default}
+.locked .seg{opacity:.6}
+.sw{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--ink);flex:none}
+.btn{min-height:44px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:8px;font-weight:600;font-size:16px;padding:8px 14px;cursor:pointer}
+.btn:hover:not(:disabled){background:color-mix(in srgb,var(--sun) 22%,transparent)}
+.btn:disabled{opacity:.45;cursor:default}
+.wide{width:100%;margin-top:6px}
+.gen p{margin:6px 0 0;font-size:14px;color:var(--mute)}
+.go{width:100%;min-height:56px;background:var(--sun);color:#141a18;border:0;border-radius:10px;font:700 24px "Barlow Condensed",Barlow,sans-serif;cursor:pointer}
+.go:hover{filter:brightness(1.06)}
+.go[hidden]{display:none}
+@media(max-width:899px){.go{position:sticky;bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.18)}}
+.foot{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;color:var(--mute);font-size:14px}
+.foot span{flex:1 1 20em}
+@media(max-width:600px){.st{padding-right:8px}.st+.st{padding-left:8px}.fig{min-height:320px}.wx svg{display:none}}
+@media(prefers-reduced-motion:reduce){.flakes circle{animation:none}}
+</style>
+</head>
+<body>
+<header class="scene">
+<svg id="scene" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s1"/><stop offset="1" class="s2"/></linearGradient>
+<g id="tree"><rect x="-3" y="-8" width="6" height="10" fill="#3a2a20"/><path class="spruce" d="M0-100L-15-64H-7L-23-32H-11L-30 0H30L11-32H23L7-64H15Z"/><path class="tcap" d="M0-100L-8-82L0-86L8-82ZM-15-64L-7-64L-11-58ZM15-64L7-64L11-58ZM-23-32L-11-32L-17-26ZM23-32L11-32L17-26Z"/></g>
+<g id="cloud"><ellipse cx="0" cy="0" rx="60" ry="18"/><ellipse cx="-22" cy="-12" rx="28" ry="20"/><ellipse cx="18" cy="-16" rx="34" ry="24"/></g>
+</defs>
+<rect width="1200" height="240" fill="url(#sky)"/>
+<circle class="sunc" cx="1010" cy="58" r="28"/>
+<g class="cl cloud"><use href="#cloud" x="880" y="64"/><use href="#cloud" x="420" y="48"/></g>
+<g class="cl2 cloud"><use href="#cloud" x="1080" y="40"/><use href="#cloud" x="640" y="34"/><use href="#cloud" x="250" y="76"/></g>
+<path class="hill" d="M0 172C200 136 380 154 560 144C760 132 940 154 1200 136V240H0Z"/>
+<g id="treesBack" opacity=".55"></g>
+<g transform="translate(470,206)"><rect class="post" x="-2" y="-34" width="4" height="34"/><rect class="post" x="56" y="-50" width="4" height="50"/><polygon class="pv" points="-30,-30 70,-58 76,-42 -24,-14"/><path class="pvl" d="M-5-37L1-21M20-44L26-28M45-51L51-35M-27-22L73-50"/></g>
+<g transform="translate(560,96)">
+<rect class="chim" x="150" y="2" width="18" height="40"/>
+<g class="smoke"><circle cx="160" cy="-8" r="8"/><circle cx="172" cy="-24" r="11"/><circle cx="190" cy="-42" r="14"/></g>
+<rect class="wall" x="0" y="40" width="200" height="70"/>
+<path class="logs" d="M0 54H200M0 68H200M0 82H200M0 96H200"/>
+<rect class="win" x="24" y="60" width="36" height="28"/><rect class="win" x="140" y="60" width="36" height="28"/>
+<rect class="door" x="84" y="56" width="32" height="54"/>
+<polygon class="roof" points="-18,46 100,-6 218,46"/>
+<path class="cap" d="M-18 46L100-6L218 46L210 50L100 4L-10 50Z"/>
+</g>
+<g id="trees"></g>
+<path class="ground" d="M0 206C300 196 600 214 900 204C1020 200 1120 206 1200 202V240H0Z"/>
+<g id="flakes" class="flakes"></g>
+</svg>
+<div class="tt">
+<h1>Off-Grid Winter</h1>
+<p id="dayline">Day 1 of 30</p>
+<div class="days" id="days"></div>
+</div>
+</header>
+
+<main class="board">
+<section class="stats" id="stats" aria-label="Status"></section>
+
+<section class="card chartcard">
+<div class="ch"><h2 id="ctitle">Today's plan</h2><div class="legend" id="legend"></div></div>
+<div class="fig" id="fig"><svg id="chart" role="img" aria-label="Battery charge and hourly power for the day"></svg></div>
+<div class="notes" id="notes"></div>
+<div class="over" id="over" hidden></div>
+</section>
+
+<section class="meters" id="meters" aria-label="Survival meters"></section>
+
+<aside>
+<div class="card" id="loadcard"><h2>Loads</h2><div id="loads"></div></div>
+<div class="card gen"><h2>Generator</h2>
+<label class="sw"><input type="checkbox" id="auto"><span>Auto-start below 2 kWh, stop at 7 kWh</span></label>
+<button class="btn wide" id="rungen" type="button">Run 2 h now: +3 kWh, −1.6 L</button>
+<p>Burns 0.8 L an hour. In deep cold (below −25 °C) it may not start.</p>
+</div>
+<button class="go" id="go" type="button">Run the day</button>
+</aside>
+</main>
+
+<footer class="foot">
+<span>Prototype from the Off-Grid Survival design doc. Every number is a placeholder for tuning. Your game saves in this browser.</span>
+<button class="btn" id="retry" type="button">Restart this winter</button>
+<button class="btn" id="fresh" type="button">New winter</button>
+</footer>
+
+<script src="sim.js"></script>
+<script>
+{
+const { T, LOADS, MODES, WX, newGame, playDay, project, runGen, sunAt, fmtT } = OG;
+const $ = id => document.getElementById(id);
+const KEY = 'offgrid-winter-v1';
+const hh = c => String(c).padStart(2, '0') + ':00';
+const kwh = v => v.toFixed(1) + ' kWh';
+let s = null, view = 'plan', proj = null, anim = 1;
+
+const METERS = [
+  { k: 'tin', name: 'Cabin', fmt: fmtT, h: v => (v - 4) / 16, lim: 'Lost at 4 °C' },
+  { k: 'ice', name: 'Water line ice', fmt: v => Math.round(v) + '%', h: v => 1 - v / 100, lim: 'Frozen at 100%' },
+  { k: 'tank', name: 'Water tank', fmt: v => Math.round(v) + '%', h: v => v / 100, lim: 'Lost at 0%' },
+  { k: 'fz', name: 'Freezer', fmt: fmtT, h: v => -v / 18, lim: 'Spoils at 0 °C' },
+  { k: 'morale', name: 'Morale', fmt: v => String(Math.round(v)), h: v => v / 100, lim: 'Lost at 0' }
+];
+
+function icon(t) {
+  const sun = '<circle cx="15" cy="15" r="8" fill="#f2b705"/>';
+  const cl = (x, y) => `<g transform="translate(${x},${y})" fill="currentColor" opacity=".55"><ellipse cx="0" cy="0" rx="13" ry="6"/><ellipse cx="-4" cy="-4" rx="7" ry="6"/><ellipse cx="5" cy="-5" rx="8" ry="7"/></g>`;
+  const k = WX[t].k;
+  let g = k === 'clear' ? sun : k === 'part' ? sun + cl(22, 24) : cl(20, 18);
+  if (k === 'snow' || k === 'storm') g += '<g fill="currentColor" opacity=".7"><circle cx="12" cy="30" r="2"/><circle cx="20" cy="34" r="2"/><circle cx="28" cy="30" r="2"/></g>';
+  if (k === 'storm') g += '<path d="M6 28l-4 8M36 26l-4 8" stroke="currentColor" stroke-width="2"/>';
+  return `<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">${g}</svg>`;
+}
+
+// Scene: trees and snowflakes, placed once from a fixed seed
+(function buildScene() {
+  let q = 7;
+  const r = () => (q = q * 16807 % 2147483647) / 2147483647;
+  const place = (xs, y, k0, k1) => xs.map(x => `<use href="#tree" transform="translate(${x + r() * 14},${y + r() * 6}) scale(${(k0 + r() * (k1 - k0)).toFixed(2)})"/>`).join('');
+  $('treesBack').innerHTML = place([840, 900, 960, 1020, 1080, 1140, 1190], 176, .55, .8);
+  $('trees').innerHTML = place([20, 70, 130, 200], 214, .38, .52) + place([830, 890, 960, 1040, 1110, 1170], 214, .95, 1.45);
+  let f = '';
+  for (let i = 0; i < 70; i++) f += `<circle cx="${(r() * 1200).toFixed(0)}" cy="${(r() * 40 - 20).toFixed(0)}" r="${(1.2 + r() * 2).toFixed(1)}" style="animation-duration:${(4 + r() * 5).toFixed(1)}s;animation-delay:-${(r() * 8).toFixed(1)}s"/>`;
+  $('flakes').innerHTML = f;
+})();
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ s, view })); } catch (e) {} }
+function fresh(seed) { s = newGame(seed); view = 'plan'; anim = 1; render(); }
+
+function todayWx() {
+  if (view === 'result' && s.last) return { w: s.last.w, label: 'Today' };
+  if (s.heard) return { w: s.fc[s.day - 1], label: 'Forecast' };
+  return null;
+}
+
+function renderHeader() {
+  const done = s.won ? T.DAYS : s.over ? s.last.day - 1 : view === 'result' ? s.day - 1 : s.day - 1;
+  $('days').innerHTML = Array.from({ length: T.DAYS }, (_, i) => `<i class="${i < done ? 'done' : i === done && !s.won ? 'now' : ''}"></i>`).join('');
+  const d = view === 'result' && s.last ? s.last.day : s.day;
+  $('dayline').textContent = s.won ? 'Spring. You made it through all 30 days.' : `Day ${d} of ${T.DAYS}` + (view === 'plan' ? ', morning' : ', evening report');
+  const t = todayWx();
+  const sc = $('scene');
+  sc.dataset.w = t ? WX[t.w.t].k : 'over';
+  sc.dataset.lit = s.loads.lights === 'off' ? 'no' : 'yes';
+}
+
+function renderStats() {
+  const t = todayWx();
+  const wx = t
+    ? `<div class="wx">${icon(t.w.t)}<span class="big">${WX[t.w.t].name}</span></div><p>${t.label}: ${fmtT(t.w.lo)} to ${fmtT(t.w.hi)}</p>`
+    : `<div class="wx"><span class="big">No forecast</span></div><p>The radio was off at 19:00.</p>`;
+  $('stats').innerHTML =
+    `<div class="st"><b>Battery</b><span class="big">${s.batt.toFixed(1)} <small>kWh</small></span><div class="gauge"><i style="width:${(s.batt / T.CAP * 100).toFixed(0)}%"></i></div></div>` +
+    `<div class="st"><b>Fuel</b><span class="big">${s.fuel.toFixed(1)} <small>L</small></span><div class="gauge"><i style="width:${(s.fuel / T.FUEL0 * 100).toFixed(0)}%;background:var(--gen)"></i></div></div>` +
+    `<div class="st"><b>Weather</b>${wx}</div>`;
+}
+
+function loadUse(hours, id) { return hours.reduce((a, h) => a + (h.on[id] || 0), 0); }
+
+function renderLoads() {
+  const src = view === 'plan' ? proj : s.last;
+  const locked = view !== 'plan' || s.over || s.won;
+  $('loadcard').classList.toggle('locked', locked);
+  $('loads').innerHTML = LOADS.map(L => {
+    const use = src ? loadUse(src.hours, L.id) : 0;
+    const btns = MODES.map(m => `<button type="button" role="radio" aria-checked="${s.loads[L.id] === m.id}" data-l="${L.id}" data-m="${m.id}"${locked ? ' disabled' : ''}>${m.name}${m.hint ? `<small>${m.hint}</small>` : ''}</button>`).join('');
+    return `<div class="ld"><div class="ln"><b>${L.name}</b><span class="kw">${Math.round(L.kw * 1000)} W</span><span class="kwh">${view === 'plan' ? '≈ ' : ''}${use.toFixed(2)} kWh</span></div><p>${L.note}</p><div class="seg" role="radiogroup" aria-label="${L.name} schedule">${btns}</div></div>`;
+  }).join('');
+}
+
+function renderGen() {
+  $('auto').checked = s.auto;
+  $('auto').disabled = view !== 'plan' || !!s.over || s.won;
+  const need = T.GEN_LPH * T.GEN_RUN_H;
+  $('rungen').disabled = view !== 'plan' || !!s.over || s.won || s.fuel < need - 1e-9 || s.batt > T.CAP - 0.5;
+  $('rungen').textContent = s.batt > T.CAP - 0.5 ? 'Battery is full' : s.fuel < need - 1e-9 ? 'Not enough fuel for a run' : 'Run 2 h now: +3 kWh, −1.6 L';
+}
+
+function renderMeters() {
+  const src = view === 'plan' ? proj : s.last;
+  $('meters').innerHTML = METERS.map(M => {
+    const v = s[M.k], hv = Math.max(0, Math.min(1, M.h(v)));
+    let sub = M.lim, worst = hv;
+    if (src && src.hours.length) {
+      const low = src.hours.reduce((a, h) => (M.h(h.m[M.k]) < M.h(a) ? h.m[M.k] : a), src.hours[0].m[M.k]);
+      worst = Math.min(hv, M.h(low));
+      if (view === 'plan') sub = `Low today ≈ ${M.fmt(low)}`;
+      else sub = `Started at ${M.fmt(s.last.m0[M.k])}`;
+    }
+    const cls = worst <= 0.05 ? 'bad' : worst < 0.3 ? 'warn' : '';
+    return `<div class="m ${cls}"><b>${M.name}</b><span class="big">${M.fmt(v)}</span><div class="bar"><i style="width:${(hv * 100).toFixed(0)}%"></i></div><small>${sub}</small></div>`;
+  }).join('');
+}
+
+function renderNotes() {
+  const out = [];
+  const p = (t, w) => out.push(`<p${w ? ' class="warn"' : ''}>${t}</p>`);
+  if (view === 'plan' && proj) {
+    const t = proj.tot, end = proj.hours[proj.hours.length - 1];
+    $('ctitle').textContent = proj.fail ? `Day ${s.day} plan fails around ${hh(end.c)}` : `Day ${s.day} plan: battery ends near ${kwh(end.batt)}`;
+    if (!s.heard) p('No forecast, so this assumes a typical day for the season.');
+    p(`Expected solar ${kwh(t.solar)}, loads ${kwh(t.used)}.`);
+    if (t.fuel > 0) p(`Auto generator expected to run about ${Math.round(t.fuel / T.GEN_LPH)} h and burn ${t.fuel.toFixed(1)} L.`);
+    if (t.blackout) p(`Battery runs flat for ${t.blackout} h. Everything shuts off while it's empty.`, true);
+    if (proj.fail) p(proj.fail, true);
+  } else if (s.last) {
+    const r = s.last, t = r.tot, end = r.hours[r.hours.length - 1];
+    $('ctitle').textContent = r.fail ? `Day ${r.day}: lost at ${hh(end.c)}` : `Day ${r.day}: battery ended at ${kwh(end.batt)}`;
+    p(`Solar ${kwh(t.solar)}, loads ${kwh(t.used)}` + (t.gen > 0 ? `, auto generator ${kwh(t.gen)} for ${t.fuel.toFixed(1)} L.` : '.'));
+    if (r.gen0 > 0) p(`Plus ${kwh(r.gen0)} from the morning generator run.`);
+    if (r.hadFc && r.fc.t !== r.w.t) p(`The forecast said ${WX[r.fc.t].name.toLowerCase()}. It was ${WX[r.w.t].name.toLowerCase()}.`);
+    if (!r.hadFc) p('You went into the day without a forecast.');
+    if (t.blackout) p(`The battery was empty for ${t.blackout} h, and every load went dark.`, true);
+    for (const e of r.events) p((e.k === 'fail' ? '' : hh(e.c) + ': ') + e.text, true);
+    if (!r.fail && !s.won) p(s.heard ? 'The radio caught tomorrow’s forecast.' : 'No forecast for tomorrow: the radio was off at 19:00.');
+  }
+  $('notes').innerHTML = out.join('');
+  const L = ['<span><i style="background:var(--sun)"></i>Solar</span>', '<span><i style="background:var(--gen)"></i>Generator</span>', '<span><i style="background:var(--load)"></i>Loads</span>', '<span><i class="bl"></i>Battery</span>'];
+  if (view === 'result' && s.last && s.last.proj) L.push('<span><i class="gh"></i>Morning projection</span>');
+  $('legend').innerHTML = L.join('');
+}
+
+function renderOver() {
+  const o = $('over');
+  if (!(s.over || s.won) || anim < 1) { o.hidden = true; return; }
+  const t = s.totals;
+  o.innerHTML = `<h3>${s.won ? 'Spring is coming.' : `Winter lost on day ${s.last.day}`}</h3>` +
+    `<p>${s.won ? 'The bank held, the line ran, and the lights stayed on. You made it through all 30 days.' : s.over}</p>` +
+    `<p>Solar harvested ${kwh(t.solar)}. Generator made ${kwh(t.gen)} from ${t.fuel.toFixed(1)} L of ${T.FUEL0} L. The battery sat empty for ${t.blackout} h.</p>` +
+    `<div class="row"><button class="btn" type="button" data-act="retry">Try this winter again</button><button class="btn" type="button" data-act="fresh">New winter</button></div>`;
+  o.hidden = false;
+}
+
+const svg = $('chart'), fig = $('fig');
+function series() {
+  if (view === 'plan' && proj) return { hrs: proj.hours, b0: s.batt, ghost: null, faint: true, fail: proj.fail };
+  if (s.last) return { hrs: s.last.hours, b0: s.last.b0, ghost: s.last.proj, faint: false, fail: s.last.fail };
+  return null;
+}
+function draw() {
+  const W = svg.clientWidth, H = svg.clientHeight, S = series();
+  if (!W || !H || !S) { svg.innerHTML = ''; return; }
+  const narrow = W < 520, L = 30, R = narrow ? 40 : 66, Tp = 20, B = 24, iw = W - L - R, bw = iw / 24;
+  const up = Math.max(0.9, ...S.hrs.map(h => h.solar + h.gen)), dn = Math.max(0.3, ...S.hrs.map(h => h.out ? h.load : h.want));
+  const h1 = (H - Tp - B) * 0.55, bandTop = Tp + h1 + 22, h2 = H - B - 6 - bandTop, k = h2 / (up + dn), base = bandTop + up * k;
+  const x = i => L + i * bw, yB = v => Tp + h1 * (1 - v / T.CAP);
+  let g = '';
+  for (let i = 0; i < 24; i++) if (!sunAt((7 + i) % 24)) g += `<rect class="night" x="${x(i)}" y="${Tp}" width="${bw + 0.5}" height="${H - B - Tp}"/>`;
+  for (const v of [0, 5, 10]) g += `<line class="grid" x1="${L}" x2="${L + iw}" y1="${yB(v)}" y2="${yB(v)}"/><text class="ax" x="${L - 6}" y="${yB(v) + 4}" text-anchor="end">${v}</text>`;
+  g += `<text class="ax" x="${L}" y="${Tp - 6}">Battery, kWh</text><text class="ax" x="${L}" y="${bandTop - 2}">Power each hour</text>`;
+  g += `<line class="base" x1="${L}" x2="${L + iw}" y1="${base}" y2="${base}"/>`;
+  for (let i = 0; i <= 24; i += narrow ? 6 : 3) g += `<text class="ax" x="${x(i)}" y="${H - 6}" text-anchor="middle">${String((7 + i) % 24).padStart(2, '0')}</text>`;
+  if (S.ghost) g += `<polyline class="ghost" points="${S.ghost.map((v, i) => `${x(i).toFixed(1)},${yB(v).toFixed(1)}`).join(' ')}"/>`;
+  let d = '';
+  S.hrs.forEach((h, i) => {
+    const X = (x(i) + bw * 0.14).toFixed(1), w = (bw * 0.72).toFixed(1), su = h.solar * k, ge = h.gen * k, lo = h.load * k;
+    if (su > 0.4) d += `<rect class="r-sun" x="${X}" y="${(base - su).toFixed(1)}" width="${w}" height="${su.toFixed(1)}"/>`;
+    if (ge > 0.4) d += `<rect class="r-gen" x="${X}" y="${(base - su - ge).toFixed(1)}" width="${w}" height="${ge.toFixed(1)}"/>`;
+    if (h.out) { if (lo > 0.4) d += `<rect class="r-ld" x="${X}" y="${base.toFixed(1)}" width="${w}" height="${lo.toFixed(1)}"/>`; }
+    else d += `<rect class="r-bo" x="${X}" y="${base.toFixed(1)}" width="${w}" height="${(h.want * k).toFixed(1)}"/>`;
+  });
+  const pts = [[x(0), yB(S.b0)]].concat(S.hrs.map((h, i) => [x(i + 1), yB(h.batt)])).map(p => p.map(n => n.toFixed(1)));
+  d += `<path class="area" d="M${pts.map(p => p.join(',')).join('L')}L${pts[pts.length - 1][0]},${yB(0)}L${x(0)},${yB(0)}Z"/>`;
+  d += `<polyline class="bl" points="${pts.map(p => p.join(',')).join(' ')}"/>`;
+  const e = pts[pts.length - 1], last = S.hrs[S.hrs.length - 1];
+  let top = '';
+  if (anim < 1) {}
+  else if (S.fail) {
+    const fx = x(S.hrs.length);
+    top += `<line class="failln" x1="${fx}" x2="${fx}" y1="${Tp}" y2="${H - B}"/><text class="failtx" x="${fx + (S.hrs.length > 18 ? -6 : 6)}" y="${Tp + 14}" text-anchor="${S.hrs.length > 18 ? 'end' : 'start'}">Lost, ${hh(last.c)}</text>`;
+  } else top += `<text class="lab" x="${+e[0] + 6}" y="${+e[1] + 4}">${last.batt.toFixed(1)}${narrow ? '' : ' kWh'}</text>`;
+  svg.innerHTML = g + `<clipPath id="rv"><rect x="0" y="0" width="${(L + iw * anim + 2).toFixed(1)}" height="${H}"/></clipPath><g clip-path="url(#rv)" class="${S.faint ? 'faint' : ''}">${d}</g>` + top;
+}
+const ro = new ResizeObserver(() => draw());
+ro.observe(fig);
+
+function animate() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { anim = 1; draw(); renderOver(); return; }
+  const t0 = performance.now();
+  const step = t => { anim = Math.min(1, (t - t0) / 1600); draw(); if (anim < 1) requestAnimationFrame(step); else renderOver(); };
+  requestAnimationFrame(step);
+}
+
+function render() {
+  proj = view === 'plan' && !s.over && !s.won ? project(s) : null;
+  renderHeader(); renderStats(); renderLoads(); renderGen(); renderMeters(); renderNotes(); draw(); renderOver();
+  const go = $('go');
+  go.hidden = !!(s.over || s.won);
+  go.textContent = view === 'plan' ? `Run day ${s.day}` : `Next morning: day ${s.day}`;
+  save();
+}
+
+$('loads').addEventListener('click', e => {
+  const b = e.target.closest('button[data-l]');
+  if (!b || b.disabled) return;
+  s.loads[b.dataset.l] = b.dataset.m;
+  render();
+});
+$('auto').addEventListener('change', e => { s.auto = e.target.checked; render(); });
+$('rungen').addEventListener('click', () => { if (runGen(s)) render(); });
+$('go').addEventListener('click', () => {
+  if (view === 'plan') {
+    const p = project(s), b0 = s.batt, hadFc = s.heard, fc = s.fc[s.day - 1];
+    const m0 = { ice: s.ice, tank: s.tank, fz: s.fz, tin: s.tin, morale: s.morale };
+    const r = playDay(s);
+    Object.assign(r, { b0, m0, hadFc, fc, proj: [b0].concat(p.hours.map(h => h.batt)) });
+    view = 'result'; anim = 0; render(); animate();
+  } else { view = 'plan'; anim = 1; render(); }
+});
+const again = () => fresh(s.startSeed);
+const brandNew = () => fresh((Date.now() % 2147483646) + 1);
+$('retry').addEventListener('click', again);
+$('fresh').addEventListener('click', brandNew);
+$('over').addEventListener('click', e => { const a = e.target.closest('button')?.dataset.act; if (a === 'retry') again(); if (a === 'fresh') brandNew(); });
+
+function start(data) {
+  let d = data && data.s ? data : null;
+  if (!d) { try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; } }
+  if (d && d.s && d.s.wx) { s = d.s; view = d.view === 'result' && d.s.last ? 'result' : 'plan'; anim = 1; render(); }
+  else brandNew();
+}
+window.claude?.hot?.snapshot?.(() => ({ s, view }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
