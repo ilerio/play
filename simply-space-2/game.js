@@ -1,0 +1,1352 @@
+// Simply Space 2 - the sketchbook space program.
+// Build a rocket in the workshop, fly it, earn coins, buy better parts, land on the Moon.
+(function () {
+  "use strict";
+  const sk = Sketch, C = Art.C;
+  const { PARTS, ORDER, ZONES, MISSIONS, COLS, ROWS, S, PX_PER_M, TURN_ALT, MOON_ALT, BIG_COST, DEG, clamp, mix, fmtAlt } = Sim;
+  const W = 960, H = 600;
+  const PI = Math.PI;
+
+  // ------------------------------------------------------------
+  // Canvas
+  // ------------------------------------------------------------
+  const cv = document.getElementById("game");
+  const ctx = cv.getContext("2d");
+  let SC = 1, layers = {}, grainPattern = null, cursor = "default";
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+    cv.style.width = Math.floor(W * s) + "px";
+    cv.style.height = Math.floor(H * s) + "px";
+    cv.width = Math.max(320, Math.round(W * s * dpr));
+    cv.height = Math.round((cv.width * H) / W);
+    SC = cv.width / W;
+    sk.setQuality(clamp(Math.ceil(SC), 2, 3));
+    layers = {};
+  }
+  window.addEventListener("resize", resize);
+  window.addEventListener("orientationchange", () => setTimeout(resize, 250));
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
+
+  // Phones: play sideways, and go full screen where the browser allows it.
+  const sideways = window.matchMedia ? window.matchMedia("(orientation: portrait) and (pointer: coarse)") : { matches: false };
+  const rootEl = document.documentElement;
+  const fullReq = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function fullscreen() {
+    if (!fullReq || isFull()) return;
+    try {
+      Promise.resolve(fullReq.call(rootEl)).then(() => {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
+      }).catch(() => {});
+    } catch {}
+  }
+  const turnEl = document.getElementById("turn");
+  if (turnEl) turnEl.addEventListener("click", fullscreen);
+
+  // ------------------------------------------------------------
+  // Input
+  // ------------------------------------------------------------
+  const mouse = { x: -1, y: -1, down: false, right: false, clicked: false, rclicked: false };
+  const clicks = [];   // presses wait here so that none is lost when frames are slow
+  const fingers = new Map();
+  const keys = new Set(), pressed = new Set();
+  // Touch screens: no hovering and no keys, so buttons grow, key hints go, and presses on the
+  // workshop grid wait for the finger to lift, with a magnifying glass showing what is under it.
+  let touch = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  let tapZone = null, aim = null;
+  const inZone = (p) => !!tapZone && p.x >= tapZone.x && p.x < tapZone.x + tapZone.w && p.y >= tapZone.y && p.y < tapZone.y + tapZone.h;
+
+  function local(e) {
+    const b = cv.getBoundingClientRect();
+    return { x: ((e.clientX - b.left) * W) / b.width, y: ((e.clientY - b.top) * H) / b.height };
+  }
+  cv.addEventListener("pointerdown", (e) => {
+    const p = local(e);
+    if (e.pointerType === "touch") touch = true; else if (e.pointerType === "mouse") touch = false;
+    mouse.x = p.x; mouse.y = p.y;
+    Snd.wake();
+    e.preventDefault();
+    if (e.pointerType === "touch" && inZone(p)) {
+      if (aim === null) aim = e.pointerId;
+      try { cv.setPointerCapture(e.pointerId); } catch {}
+      return;
+    }
+    if (e.button === 2) { mouse.right = true; clicks.push({ x: p.x, y: p.y, right: true }); }
+    else { mouse.down = true; clicks.push(p); }
+    fingers.set(e.pointerId, p);
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+  });
+  cv.addEventListener("pointermove", (e) => {
+    const p = local(e);
+    mouse.x = p.x; mouse.y = p.y;
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, p);
+  });
+  const lift = (e) => {
+    if (e.pointerId === aim) {
+      aim = null;
+      const p = local(e);
+      if (e.type === "pointerup" && inZone(p)) clicks.push(p);
+      if (!fingers.size) { mouse.x = -1; mouse.y = -1; }
+      return;
+    }
+    fingers.delete(e.pointerId);
+    if (e.button === 2) mouse.right = false;
+    else mouse.down = false;
+    if (!fingers.size) { mouse.down = false; mouse.right = false; if (e.pointerType === "touch" && aim === null) { mouse.x = -1; mouse.y = -1; } }
+  };
+  cv.addEventListener("pointerup", lift);
+  cv.addEventListener("pointercancel", lift);
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  const keyName = (e) => (e.key === " " ? "space" : e.key.toLowerCase());
+  window.addEventListener("keydown", (e) => {
+    const k = keyName(e);
+    if (["space", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k)) e.preventDefault();
+    keys.add(k);
+    if (!e.repeat) pressed.add(k);
+    Snd.wake();
+  });
+  window.addEventListener("keyup", (e) => keys.delete(keyName(e)));
+  window.addEventListener("blur", () => { keys.clear(); fingers.clear(); mouse.down = false; mouse.right = false; });
+
+  const over = (x, y, w, h) => mouse.x >= x && mouse.x < x + w && mouse.y >= y && mouse.y < y + h;
+  function held(x, y, w, h) {
+    for (const p of fingers.values()) if (p.x >= x && p.x < x + w && p.y >= y && p.y < y + h) return true;
+    return false;
+  }
+
+  // ------------------------------------------------------------
+  // Saving
+  // ------------------------------------------------------------
+  const KEY = "simplyspace2.save";
+  function freshSave() {
+    return { coins: 0, best: 0, owned: Sim.FREE.slice(), big: false, design: Sim.starterDesign(), seams: [], addons: {}, done: {}, sci: {}, moon: 0, flights: 0, mute: false, sel: "tank", placed: false };
+  }
+  function loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Sim.validGrid(s.design) && Array.isArray(s.owned)) {
+        const out = Object.assign(freshSave(), s);
+        if (!Array.isArray(out.seams)) out.seams = [];
+        if (!out.addons || typeof out.addons !== "object" || Array.isArray(out.addons)) out.addons = {};
+        // decouplers used to fill a square; now they are bands between squares
+        if (out.design.some((row) => row.includes("decoupler"))) {
+          const m = Sim.migrate(out.design);
+          out.design = m.grid; out.seams = m.seams; out.moved = m.lost ? "lost" : "ok";
+        }
+        return out;
+      }
+    } catch {}
+    return freshSave();
+  }
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {}
+  }
+  let save = loadSave();
+
+  // ------------------------------------------------------------
+  // Sound: a few synth blips and a rumble, no files
+  // ------------------------------------------------------------
+  const Snd = (() => {
+    let ac = null, master, engGain, engFilter, buf;
+    function wake() {
+      if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+      try {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        master = ac.createGain();
+        master.gain.value = save.mute ? 0 : 0.5;
+        master.connect(ac.destination);
+        buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const src = ac.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        engFilter = ac.createBiquadFilter(); engFilter.type = "lowpass"; engFilter.frequency.value = 400;
+        engGain = ac.createGain(); engGain.gain.value = 0;
+        src.connect(engFilter); engFilter.connect(engGain); engGain.connect(master);
+        src.start();
+      } catch { ac = null; }
+    }
+    function tone(freq, dur, type, vol, to, delay) {
+      if (!ac) return;
+      const t = ac.currentTime + (delay || 0);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t);
+      if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(vol || 0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + dur + 0.02);
+    }
+    function noise(dur, vol, freq, type, to) {
+      if (!ac) return;
+      const t = ac.currentTime;
+      const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+      src.buffer = buf;
+      f.type = type || "lowpass";
+      f.frequency.setValueAtTime(freq || 800, t);
+      if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+      g.gain.setValueAtTime(vol || 0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start(t, Math.random()); src.stop(t + dur + 0.02);
+    }
+    return {
+      wake,
+      setMute(m) { if (master) master.gain.value = m ? 0 : 0.5; },
+      engine(level) {
+        if (!ac) return;
+        engGain.gain.setTargetAtTime(Math.min(1, level) * 0.5, ac.currentTime, 0.08);
+        engFilter.frequency.setTargetAtTime(300 + Math.min(1, level) * 500, ac.currentTime, 0.1);
+      },
+      click() { tone(520, 0.05, "triangle", 0.1); },
+      place() { noise(0.05, 0.16, 2600, "highpass"); tone(640, 0.04, "triangle", 0.06); },
+      erase() { noise(0.09, 0.14, 1400, "bandpass"); },
+      buy() { tone(660, 0.1, "triangle", 0.16); tone(990, 0.2, "triangle", 0.16, 0, 0.09); },
+      nope() { tone(180, 0.14, "square", 0.07, 120); },
+      star() { tone(880, 0.09, "sine", 0.2); tone(1320, 0.2, "sine", 0.2, 0, 0.07); },
+      stage() { noise(0.25, 0.4, 1200, "lowpass", 200); tone(150, 0.2, "square", 0.1, 70); },
+      chute() { noise(0.4, 0.3, 500, "bandpass", 1800); },
+      boom() { noise(1.3, 0.8, 900, "lowpass", 60); tone(90, 0.6, "sawtooth", 0.25, 30); },
+      land() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, "triangle", 0.16, 0, i * 0.11)); },
+      zone() { tone(587, 0.12, "triangle", 0.14); tone(880, 0.25, "triangle", 0.14, 0, 0.1); },
+      coin() { tone(1200, 0.05, "square", 0.05); },
+    };
+  })();
+
+  // ------------------------------------------------------------
+  // Drawing helpers
+  // ------------------------------------------------------------
+  // the same words, for fingers instead of keys
+  const TW = [
+    ["Press SPACE to lift off!", "Tap LIFT OFF!"],
+    ["Press SPACE to fly home", "Tap FLY HOME to go back"],
+    ["Parachute! Press P", "Parachute! Tap the button"],
+    ["Press P on the way down", "Tap Parachute on the way down"],
+    ["SPACE splits the rocket there", "DROP STAGE splits the rocket there"],
+    ["Press C in flight", "Tap Computer in flight"],
+    [/\s*\((A|D|P|X|C)\)/g, ""],
+    [/\bclick/g, "tap"], [/\bClick/g, "Tap"],
+  ];
+  const twCache = new Map();
+  function tw(str) {
+    if (!touch || typeof str !== "string") return str;
+    let out = twCache.get(str);
+    if (out === undefined) {
+      out = str;
+      for (const [a, b] of TW) out = typeof a === "string" ? out.split(a).join(b) : out.replace(a, b);
+      if (twCache.size > 400) twCache.clear();
+      twCache.set(str, out);
+    }
+    return out;
+  }
+  const T = (str, x, y, o) => sk.text(ctx, tw(str), x, y, o);
+  const KEYSUBS = new Set(["A", "D", "X", "P", "C", "space", "Enter", "R", "or press Enter"]);
+  const boil = (t, fps) => Math.floor(t * (fps || 5)) % 3;
+
+  function button(label, x, y, w, h, o) {
+    o = o || {};
+    const slop = touch ? 6 : 0;
+    const hov = !o.off && over(x - slop, y - slop, w + slop * 2, h + slop * 2);
+    const st = o.on ? 2 : hov ? (mouse.down ? 2 : 1) : 0;
+    label = tw(label);
+    sk.blit(ctx, Art.button(label, w, h, st, o.style || "plain", o.size || 18, touch && KEYSUBS.has(o.sub) ? "" : o.sub), x + w / 2, y + h / 2, 0, 1, o.off ? 0.45 : 1);
+    if (hov) cursor = "pointer";
+    if (hov && mouse.clicked) { mouse.clicked = false; if (!o.quiet) Snd.click(); return true; }
+    return false;
+  }
+
+  function paperBG() {
+    if (!layers.paper) {
+      const c2 = document.createElement("canvas");
+      c2.width = cv.width; c2.height = cv.height;
+      const c = c2.getContext("2d");
+      c.scale(SC, SC);
+      c.fillStyle = C.paper;
+      c.fillRect(0, 0, W, H);
+      c.strokeStyle = "rgba(110,160,210,0.2)";
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let x = 0; x <= W; x += 20) { c.moveTo(x, 0); c.lineTo(x, H); }
+      for (let y = 0; y <= H; y += 20) { c.moveTo(0, y); c.lineTo(W, y); }
+      c.stroke();
+      layers.paper = c2;
+    }
+    ctx.drawImage(layers.paper, 0, 0, W, H);
+  }
+
+  function grainOver() {
+    if (!grainPattern) grainPattern = ctx.createPattern(Art.grain(), "repeat");
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = grainPattern;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.restore();
+  }
+
+  function coinTag(x, y, n, size, color) {
+    sk.blit(ctx, Art.doodle("coin"), x, y - size * 0.32, 0, size / 20);
+    T(String(n), x + size * 0.7, y, { size, color: color || C.ink });
+  }
+
+  const sideFor = (t) => (t === "fin" || t === "legs" ? "R" : t === "decoupler" ? "I" : "");
+
+  // ------------------------------------------------------------
+  // WORKSHOP
+  // ------------------------------------------------------------
+  function Workshop() {
+    const CELL = 34, GX = 327, GY = 60, GW = COLS * CELL, GH = ROWS * CELL;
+    const usable = (c, r) => save.big || Sim.inSmall(c, r);
+    const ZONE = { x: GX - 8, y: GY - 8, w: GW + 16, h: GH + 16 };
+    let tab = "rocket", time = 0, toast = "", toastT = 0, resetArm = 0, painting = false, bandMode = null;
+
+    // tidy a design that no longer fits (a smaller workshop after "start over", parts not owned)
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        const t = save.design[r][c];
+        if (t && (!usable(c, r) || !save.owned.includes(t))) save.design[r][c] = null;
+      }
+    if (save.sel !== "erase" && !PARTS[save.sel]) save.sel = "tank";
+    save.seams = Sim.cleanSeams(save.design, save.seams);
+    save.addons = Sim.cleanAddons(save.design, save.addons);
+    let info = Sim.analyze(save.design, save.seams, save.addons);
+    let addMode = null;
+
+    function changed() {
+      save.seams = Sim.cleanSeams(save.design, save.seams);
+      save.addons = Sim.cleanAddons(save.design, save.addons);
+      persist();
+      info = Sim.analyze(save.design, save.seams, save.addons);
+    }
+    function say(msg, secs) { toast = msg; toastT = secs || 2.4; }
+    if (save.moved) {
+      say(save.moved === "ok" ? "Decouplers are now bands between parts. Yours were moved over." : "Decouplers are now bands between parts. Put yours back on the joints.", 6);
+      delete save.moved;
+      persist();
+    }
+
+    // The joint nearest the pointer: the line between two squares, and where its middle is on screen.
+    function edgeAt(mx, my) {
+      const fx = (mx - GX) / CELL, fy = (my - GY) / CELL;
+      const dx = Math.abs(fx - Math.round(fx)), dy = Math.abs(fy - Math.round(fy));
+      const e = dy <= dx
+        ? { c: Math.floor(fx), r: Math.round(fy) - 1, dir: "h", dist: dy }
+        : { c: Math.round(fx) - 1, r: Math.floor(fy), dir: "v", dist: dx };
+      e.k = e.c + "," + e.r + "," + e.dir;
+      return e;
+    }
+    const edgeXY = (k) => {
+      const [c, r, dir] = k.split(",");
+      return dir === "h" ? { x: GX + (+c + 0.5) * CELL, y: GY + (+r + 1) * CELL, side: "H" } : { x: GX + (+c + 1) * CELL, y: GY + (+r + 0.5) * CELL, side: "V" };
+    };
+    const edgeOK = (k) => Sim.cleanSeams(save.design, [k]).length === 1;
+    function setBand(k, on) {
+      const has = save.seams.includes(k);
+      if (on === has) return;
+      if (on) { save.seams.push(k); Snd.place(); } else { save.seams = save.seams.filter((s) => s !== k); Snd.erase(); }
+      save.placed = true;
+      changed();
+    }
+
+    function setAddon(c, r, t) {
+      const k = c + "," + r;
+      if ((save.addons[k] || null) === t) return;
+      if (t) { save.addons[k] = t; Snd.place(); } else { delete save.addons[k]; Snd.erase(); }
+      save.placed = true;
+      changed();
+    }
+
+    function setCell(c, r, t) {
+      const g = save.design;
+      if (g[r][c] === t) return;
+      if (t === "capsule") for (const row of g) for (let i = 0; i < COLS; i++) if (row[i] === "capsule") row[i] = null;
+      g[r][c] = t;
+      save.placed = true;
+      if (t) Snd.place(); else Snd.erase();
+      changed();
+    }
+
+    function buy(type) {
+      const cost = PARTS[type].cost;
+      if (save.coins < cost) { Snd.nope(); say("Not enough coins yet. Fly some missions!"); return; }
+      save.coins -= cost;
+      save.owned.push(type);
+      Snd.buy();
+      say(PARTS[type].name + " added to your parts!");
+      persist();
+    }
+
+    function buyBig() {
+      if (save.coins < BIG_COST) { Snd.nope(); say("The bigger workshop costs " + BIG_COST + " coins."); return; }
+      save.coins -= BIG_COST;
+      save.big = true;
+      Snd.buy();
+      say("Bigger workshop! Build wider and taller.");
+      persist();
+    }
+
+    function gridSprite() {
+      return sk.sprite("grid|" + save.big, GW + 20, GH + 20, (c, r) => {
+        c.translate(-GW / 2, -GH / 2);
+        for (let row = 0; row < ROWS; row++)
+          for (let col = 0; col < COLS; col++) {
+            const ok = usable(col, row);
+            c.fillStyle = ok ? "rgba(255,255,255,0.6)" : "rgba(47,43,58,0.07)";
+            c.fillRect(col * CELL, row * CELL, CELL, CELL);
+            if (!ok) {
+              c.save();
+              c.beginPath(); c.rect(col * CELL, row * CELL, CELL, CELL); c.clip();
+              sk.hatch(c, r, col * CELL, row * CELL, CELL, CELL, { color: "rgba(47,43,58,0.2)", gap: 7 });
+              c.restore();
+            }
+          }
+        const pencil = { color: "rgba(70,105,165,0.55)", lw: 1, passes: 1, rough: 0.7 };
+        for (let col = 0; col <= COLS; col++) sk.line(c, r, col * CELL, 0, col * CELL, GH, pencil);
+        for (let row = 0; row <= ROWS; row++) sk.line(c, r, 0, row * CELL, GW, row * CELL, pencil);
+        sk.rect(c, r, 0, 0, GW, GH, { lw: 1.8 });
+        if (!save.big) sk.rect(c, r, Sim.SMALL.c0 * CELL, Sim.SMALL.r0 * CELL, 7 * CELL, 12 * CELL, { lw: 1.5, stroke: "rgba(47,43,58,0.6)" });
+      });
+    }
+
+    function launch() {
+      if (!info.ok) { Snd.nope(); return; }
+      go(FlightScene());
+    }
+
+    function frame(dt) {
+      time += dt;
+      toastT -= dt;
+      resetArm -= dt;
+      paperBG();
+
+      // --- header
+      T("Simply Space 2", 18, 41, { size: 38, title: true });
+      sk.blit(ctx, Art.doodle("scribble"), 122, 50, 0, 1.7);
+      if (touch && fullReq && !isFull()) { if (button("full screen", 276, 12, 104, 28, { size: 14 })) fullscreen(); }
+      else T("the sketchbook space program", 266, 38, { size: 16, color: C.soft });
+      if (button(save.mute ? "sound: off" : "sound: on", 466, 12, 84, 28, { size: 14 })) {
+        save.mute = !save.mute; Snd.setMute(save.mute); persist();
+      }
+      if (button(resetArm > 0 ? "really? click again" : "start over", resetArm > 0 ? 520 : 556, 12, resetArm > 0 ? 118 : 82, 28, { size: 14, style: resetArm > 0 ? "red" : "plain" })) {
+        if (resetArm > 0) { const mute = save.mute; save = freshSave(); save.mute = mute; persist(); go(Workshop()); return; }
+        resetArm = 3;
+      }
+      coinTag(666, 37, save.coins, 28);
+      T("best " + fmtAlt(save.best), 944, 36, { size: 17, align: "right", color: C.soft });
+
+      // --- parts drawer
+      const pick = (t) => { save.sel = t; persist(); Snd.click(); };
+      const items = ORDER.concat(["erase"]);
+      items.forEach((type, i) => {
+        const x = 14 + (i % 2) * 142, y = 60 + Math.floor(i / 2) * 48, w = 136, h = 43;
+        const owned = type === "erase" || save.owned.includes(type);
+        const sel = save.sel === type, hov = over(x, y, w, h);
+        sk.blit(ctx, Art.panel(w, h, sel ? "note" : owned ? "paper" : "kraft", i), x + w / 2 + (sel ? 2 : 0), y + h / 2 - (hov && !sel ? 1.5 : 0));
+        if (type === "erase") {
+          sk.blit(ctx, Art.doodle("eraser"), x + 26, y + h / 2);
+          T("Eraser", x + 50, y + 19, { size: 17 });
+          T(touch ? "tap parts to remove" : "key E, or right-click", x + 50, y + 34, { size: 11.5, color: C.soft });
+        } else {
+          sk.blit(ctx, Art.part(type, sideFor(type), 0), x + 26, y + h / 2, 0, 0.82, owned ? 1 : 0.5);
+          T(PARTS[type].name, x + 50, y + 19, { size: type === "computer" ? 14.5 : 16.5, color: owned ? C.ink : C.soft });
+          if (owned) { if (PARTS[type].upgrade) T("fitted", x + 50, y + 34, { size: 12, color: C.good }); else if (i < 9 && !touch) T("key " + (i + 1), x + 50, y + 34, { size: 12, color: C.soft }); }
+          else coinTag(x + 58, y + 36, PARTS[type].cost, 14, save.coins >= PARTS[type].cost ? C.good : C.soft);
+        }
+        if (hov) { cursor = "pointer"; if (mouse.clicked) { mouse.clicked = false; pick(type); } }
+      });
+      for (let i = 0; i < 9; i++) if (pressed.has(String(i + 1)) && save.owned.includes(ORDER[i])) pick(ORDER[i]);
+      if (pressed.has("e") || pressed.has("0")) pick("erase");
+
+      // --- the note about the chosen part
+      const sel = save.sel;
+      sk.blit(ctx, Art.panel(278, 136, "note", 77), 153, 520);
+      sk.blit(ctx, Art.tape(74, 1), 150, 453, -0.05);
+      if (sel === "erase") {
+        T("Eraser", 28, 482, { size: 23, title: true });
+        sk.wrap(ctx, touch ? "Tap a part to rub it out. Tap a decoupler band to take just the band off." : "Click a part to rub it out. Right-clicking does the same with any part picked.", 250, 15.5).forEach((l, i) => T(l, 28, 504 + i * 19, { size: 15.5 }));
+      } else {
+        const d = PARTS[sel], owned = save.owned.includes(sel);
+        T(d.name, 28, 482, { size: 23, title: true });
+        T(d.upgrade ? "needs no square" : d.seam ? "goes between parts" : d.addon ? "add-on, " + d.mass.toFixed(1) + " t" : "weighs " + d.mass.toFixed(1) + " t", 278, 482, { size: 14, align: "right", color: C.soft });
+        sk.wrap(ctx, tw(d.desc), 250, d.upgrade ? 14 : 15.5).forEach((l, i) => T(l, 28, 503 + i * (d.upgrade ? 16 : 19), { size: d.upgrade ? 14 : 15.5 }));
+        if (d.upgrade && owned) T("Fitted in your capsule, ready to fly.", 28, 574, { size: 15, color: C.good });
+        if (!owned) {
+          const can = save.coins >= d.cost;
+          if (button(can ? "Buy for " + d.cost + " coins" : "Costs " + d.cost + " coins", 28, 548, 250, 32, { style: can ? "go" : "plain", size: 17, off: !can, quiet: true })) buy(sel);
+          else if (!can && over(28, 548, 250, 32) && mouse.clicked) { mouse.clicked = false; buy(sel); }
+        }
+      }
+
+      // --- the grid
+      sk.blit(ctx, gridSprite(), GX + GW / 2, GY + GH / 2);
+      sk.rect(ctx, sk.rng(41), GX - 22, GY + GH + 2, GW + 44, 9, { fill: C.grey, lw: 1.5 });
+      T("launch pad", GX + GW / 2, GY + GH + 28, { size: 13, align: "center", color: C.soft });
+      if (!save.big) {
+        sk.blit(ctx, Art.doodle("lock"), GX + 60, GY + 33, 0, 0.9);
+        T("Bigger workshop:", GX + 76, GY + 38, { size: 15 });
+        coinTag(GX + 186, GY + 39, BIG_COST, 15, save.coins >= BIG_COST ? C.good : C.ink);
+        T("click to buy", GX + 76, GY + 56, { size: 12.5, color: C.soft });
+      }
+      const map = Sim.indexCells(info.all);
+      const loose = new Set(info.loose);
+      const sc = CELL / S;
+      for (const p of info.all) {
+        const x = GX + p.c * CELL + CELL / 2, y = GY + p.r * CELL + CELL / 2;
+        sk.blit(ctx, Art.part(p.type, Sim.sideOf(p, map), 0), x, y, 0, sc, loose.has(p) ? 0.45 : 1);
+        if (loose.has(p)) sk.blit(ctx, Art.doodle("cross"), x, y, 0, 0.8);
+      }
+      for (const p of info.all)
+        if (p.addon) Art.addon(ctx, p.addon, GX + p.c * CELL + CELL / 2, GY + p.r * CELL + CELL / 2, 0, sc, loose.has(p) ? 0.45 : 1);
+      for (const k of save.seams) {
+        const e = edgeXY(k);
+        sk.blit(ctx, Art.halo("decoupler", e.side), e.x, e.y, 0, sc);
+        sk.blit(ctx, Art.part("decoupler", e.side, 0), e.x, e.y, 0, sc);
+      }
+      const c = Math.floor((mouse.x - GX) / CELL), r = Math.floor((mouse.y - GY) / CELL);
+      const inGrid = c >= 0 && c < COLS && r >= 0 && r < ROWS;
+      if (!mouse.down && !mouse.right) { painting = false; bandMode = null; addMode = null; }
+      const edge = edgeAt(mouse.x, mouse.y);
+      const rubbing = sel === "erase" || mouse.right || mouse.rclicked;
+      const onGrid = mouse.x > GX - 8 && mouse.x < GX + GW + 8 && mouse.y > GY - 8 && mouse.y < GY + GH + 8;
+      // rubbing right on a band takes off the band, not the part under it
+      const bandHit = onGrid && rubbing && !painting && edge.dist < 0.2 && save.seams.includes(edge.k);
+      if (bandHit || bandMode) {
+        const e = edgeXY(edge.k);
+        if (bandHit) {
+          cursor = "pointer";
+          sk.rect(ctx, sk.rng(60 + boil(time, 6)), e.x - (e.side === "H" ? CELL / 2 : 6), e.y - (e.side === "H" ? 6 : CELL / 2), e.side === "H" ? CELL : 12, e.side === "H" ? 12 : CELL, { stroke: C.bad, lw: 2.2 });
+          if (mouse.clicked || mouse.right || mouse.rclicked) { mouse.clicked = false; bandMode = "off"; }
+        }
+        if (bandMode === "off" && onGrid && edge.dist < 0.3) setBand(edge.k, false);
+      } else if (onGrid && sel === "decoupler" && !rubbing && save.owned.includes(sel) && (!inGrid || usable(c, r))) {
+        const ok = edgeOK(edge.k), has = save.seams.includes(edge.k), e = edgeXY(edge.k);
+        if (ok) {
+          cursor = "pointer";
+          if (!has) sk.blit(ctx, Art.part("decoupler", e.side, 0), e.x, e.y, 0, sc, 0.5);
+          sk.rect(ctx, sk.rng(60 + boil(time, 6)), e.x - (e.side === "H" ? CELL / 2 : 6), e.y - (e.side === "H" ? 6 : CELL / 2), e.side === "H" ? CELL : 12, e.side === "H" ? 12 : CELL, { stroke: has ? C.bad : C.warn, lw: 2.2 });
+        }
+        if (mouse.clicked) {
+          mouse.clicked = false;
+          if (ok) { painting = true; bandMode = has ? "off" : "on"; }
+          else { Snd.nope(); say("Bands go on the line where two parts meet."); }
+        }
+        if (painting && ok && bandMode) setBand(edge.k, bandMode === "on");
+      } else if (inGrid) {
+        if (!usable(c, r)) {
+          cursor = "pointer";
+          if (mouse.clicked) { mouse.clicked = false; buyBig(); }
+        } else {
+          const erasing = rubbing;
+          const x = GX + c * CELL, y = GY + r * CELL;
+          // an add-on goes onto a capsule, tank or crate; anywhere else it takes a square like any part
+          const rides = !erasing && PARTS[sel].addon && save.owned.includes(sel) && Sim.HOSTS.includes(save.design[r][c]);
+          if (rides && save.addons[c + "," + r] !== sel && !addMode) Art.addon(ctx, sel, x + CELL / 2, y + CELL / 2, 0, sc, 0.5);
+          if (rides && mouse.clicked) addMode = save.addons[c + "," + r] === sel ? "off" : "on";
+          if (!erasing && sel !== "decoupler" && !PARTS[sel].upgrade && !save.design[r][c] && save.owned.includes(sel)) {
+            const ghost = Object.assign({ c, r, type: sel });
+            const m2 = new Map(map); m2.set(c + "," + r, ghost);
+            sk.blit(ctx, Art.part(sel, Sim.sideOf(ghost, m2), 0), x + CELL / 2, y + CELL / 2, 0, sc, 0.4);
+          }
+          sk.rect(ctx, sk.rng(60 + boil(time, 6)), x + 1, y + 1, CELL - 2, CELL - 2, { stroke: erasing ? C.bad : C.warn, lw: 2.2 });
+          if (mouse.clicked || mouse.right || mouse.rclicked) { painting = true; mouse.clicked = false; }
+          if (painting) {
+            if (erasing) setCell(c, r, null);
+            else if (addMode) { if (rides) setAddon(c, r, addMode === "on" ? sel : null); }
+            else if (PARTS[sel].upgrade) { painting = false; say(save.owned.includes(sel) ? "It's already in the capsule. Nothing to place!" : "Buy it and it goes straight into the capsule."); }
+            else if (save.owned.includes(sel)) setCell(c, r, sel);
+            else { painting = false; Snd.nope(); say("Buy the " + PARTS[sel].name + " first."); }
+          }
+        }
+      }
+      if (sel === "decoupler" && save.owned.includes(sel) && !save.seams.length && info.att.length > 1) {
+        T("click the line between", GX + GW - 12, GY + 96, { size: 16, align: "right", color: C.info, rot: -0.04 });
+        T("two parts to band it!", GX + GW - 12, GY + 114, { size: 16, align: "right", color: C.info, rot: -0.04 });
+      }
+      if (!save.placed && !save.flights) {
+        sk.blit(ctx, Art.doodle("arrow"), GX + GW - 60, GY + 132, 0.5, 1.1);
+        T("pick a part, then", GX + GW - 12, GY + 96, { size: 16, align: "right", color: C.info, rot: -0.04 });
+        T("click the squares!", GX + GW - 12, GY + 114, { size: 16, align: "right", color: C.info, rot: -0.04 });
+      }
+
+      // --- right side: rocket facts or missions
+      const PX = 648, PW = 298;
+      const left = MISSIONS.filter((m) => !save.done[m.id]);
+      if (button("Rocket", PX, 60, 144, 30, { on: tab === "rocket", style: tab === "rocket" ? "on" : "plain", size: 17 })) tab = "rocket";
+      if (button("Missions" + (left.length ? " (" + left.length + ")" : ""), PX + 154, 60, 144, 30, { on: tab === "missions", style: tab === "missions" ? "on" : "plain", size: 17 })) tab = "missions";
+      if (pressed.has("tab")) tab = tab === "rocket" ? "missions" : "rocket";
+      sk.blit(ctx, Art.panel(PW, 350, "paper", 5), PX + PW / 2, 98 + 175);
+
+      if (tab === "rocket") {
+        let y = 124;
+        const row = (k, v, col) => { T(k, PX + 14, y, { size: 16, color: C.soft }); T(v, PX + PW - 14, y, { size: 16, align: "right", color: col || C.ink }); y += 22; };
+        row("Weight", info.mass.toFixed(1) + " t");
+        row("Parts", String(info.att.length));
+        row("Stages", String(info.stages + 1));
+        row("First burn", info.burn.toFixed(1) + " s");
+        const steady = !info.att.length ? "" : info.stab < 0.2 ? "wobbly" : info.stab < 2 ? "okay" : "steady";
+        row("Steadiness", steady, steady === "wobbly" ? C.bad : steady === "okay" ? C.warn : C.good);
+        // lift-off power meter
+        y += 6;
+        const lift = info.twr >= 1.3 ? C.good : info.twr >= 1 ? C.warn : C.bad;
+        T("Lift-off power", PX + 14, y, { size: 16, color: C.soft });
+        T(info.twr >= 1.3 ? "plenty" : info.twr >= 1 ? "barely" : "too heavy", PX + PW - 14, y, { size: 16, align: "right", color: lift });
+        y += 8;
+        const bw = PW - 28, fill = clamp(info.twr / 4, 0, 1) * bw;
+        if (fill > 2) { ctx.fillStyle = lift; ctx.globalAlpha = 0.75; ctx.fillRect(PX + 15, y + 1, fill, 11); ctx.globalAlpha = 1; }
+        sk.rect(ctx, sk.rng(12), PX + 14, y, bw, 13, { lw: 1.4 });
+        sk.line(ctx, sk.rng(13), PX + 14 + bw / 4, y - 3, PX + 14 + bw / 4, y + 17, { lw: 1.6 });
+        T("needs this much", PX + 14 + bw / 4 + 5, y + 28, { size: 12, color: C.soft });
+        y += 50;
+        // checklist
+        const WCOL = { bad: C.bad, warn: C.warn, info: C.info };
+        const notes = info.warnings.slice();
+        if (info.ok && save.owned.includes("chute") && !info.count.chute) notes.push(["info", "No parachute. Coming home will be bumpy."]);
+        if (!notes.length) {
+          sk.blit(ctx, Art.doodle("check"), PX + 24, y - 6, 0, 0.8);
+          T("Looks good. Light it up!", PX + 42, y, { size: 17, color: C.good });
+        }
+        for (const [kind, msg] of notes) {
+          const lines = sk.wrap(ctx, msg, PW - 44, 15);
+          if (y + lines.length * 18 > 444) break;
+          T(kind === "info" ? "i" : "!", PX + 18, y, { size: 18, title: true, color: WCOL[kind] });
+          lines.forEach((l, i) => T(l, PX + 32, y + i * 18, { size: 15, color: WCOL[kind] }));
+          y += lines.length * 18 + 5;
+        }
+      } else {
+        let y = 122;
+        if (!left.length) {
+          T("Every mission done!", PX + PW / 2, 200, { size: 26, title: true, align: "center", color: C.good });
+          T("You are a space legend.", PX + PW / 2, 230, { size: 17, align: "center" });
+          sk.blit(ctx, Art.doodle("star", boil(time)), PX + PW / 2, 290, 0, 2);
+        }
+        for (const m of left.slice(0, 5)) {
+          sk.blit(ctx, Art.doodle("box"), PX + 24, y - 5);
+          T(m.name, PX + 42, y, { size: 18 });
+          coinTag(PX + PW - 48, y, m.coins, 15);
+          sk.wrap(ctx, m.desc, PW - 60, 14).slice(0, 2).forEach((l, i) => T(l, PX + 42, y + 18 + i * 16, { size: 14, color: C.soft }));
+          y += 62;
+        }
+        T("done " + (MISSIONS.length - left.length) + " of " + MISSIONS.length, PX + PW - 14, 440, { size: 14, align: "right", color: C.soft });
+      }
+
+      if (button("Clear", PX, 458, 144, 34, { size: 16 })) { save.design = Sim.emptyGrid(); save.seams = []; save.addons = {}; changed(); }
+      if (button("Starter rocket", PX + 154, 458, 144, 34, { size: 16 })) { save.design = Sim.starterDesign(); save.seams = []; save.addons = {}; changed(); }
+      if (button("LAUNCH!", PX, 502, PW, 84, { style: "go", size: 38, sub: info.ok ? "or press Enter" : "fix the red notes first", off: !info.ok })) launch();
+      if (pressed.has("enter")) launch();
+      if (pressed.has("m")) { save.mute = !save.mute; Snd.setMute(save.mute); persist(); }
+
+      if (toastT > 0) {
+        const w = sk.width(ctx, toast, 17) + 36;
+        ctx.save();
+        ctx.globalAlpha = clamp(toastT * 2, 0, 1);
+        sk.blit(ctx, Art.panel(Math.ceil(w / 10) * 10, 36, "green", 3), GX + GW / 2, GY + GH - 40);
+        T(toast, GX + GW / 2, GY + GH - 34, { size: 17, align: "center" });
+        ctx.restore();
+      }
+      Snd.engine(0);
+    }
+
+    return { frame, zone: ZONE };
+  }
+
+  // ------------------------------------------------------------
+  // FLIGHT
+  // ------------------------------------------------------------
+  const SKY = [
+    [0, [198, 232, 246]], [2000, [162, 209, 240]], [5000, [106, 148, 212]],
+    [9000, [54, 64, 126]], [16000, [31, 29, 64]], [30000, [25, 23, 50]],
+  ];
+  function skyAt(alt) {
+    for (let i = 0; i < SKY.length - 1; i++) {
+      const [a0, c0] = SKY[i], [a1, c1] = SKY[i + 1];
+      if (alt <= a1) {
+        const t = clamp((alt - a0) / (a1 - a0), 0, 1);
+        return [mix(c0[0], c1[0], t), mix(c0[1], c1[1], t), mix(c0[2], c1[2], t)];
+      }
+    }
+    return SKY[SKY.length - 1][1];
+  }
+
+  function FlightScene() {
+    const fl = new Sim.Flight(save.design, undefined, save.seams, { computer: save.owned.includes("computer"), addons: save.addons });
+    const fx = [], debris = [], pops = [];
+    const streaks = Array.from({ length: 16 }, () => ({ x: Math.random() * W, y: Math.random() * H, l: 0.5 + Math.random() }));
+    // big rockets are seen from further back; the view closes in as stages drop away
+    function zoomWant() {
+      let lo = Infinity, hi = -Infinity;
+      for (const p of fl.parts) { lo = Math.min(lo, p.r); hi = Math.max(hi, p.r); }
+      return clamp(330 / ((hi - lo + 1) * S), 0.62, 1);
+    }
+    let zoom = zoomWant(), flip = 0, time = 0, shake = 0, boom = null, moonParty = 0, flagX = null;
+    let flashMsg = "", flashKind = "plain", flashT = 0, chuteNag = false, flameSeed = 1, flameT = 0, smokeAcc = 0;
+    const cam = { x: fl.pos.x, y: fl.pos.y - 60 };
+    const hadChute = fl.chutes > 0;
+    save.flights++;
+
+    function flash(msg, kind) { flashMsg = msg; flashKind = kind || "plain"; flashT = 2.2; }
+
+    function puff(x, y, vx, vy, size, life, kind) {
+      if (fx.length > 420) fx.shift();
+      fx.push({ x, y, vx, vy, size, life, max: life, kind: kind || "smoke" });
+    }
+
+    function handle(e) {
+      switch (e.t) {
+        case "flash": flash(e.msg, e.kind); break;
+        case "liftoff":
+          Snd.stage();
+          if (e.moon) { flagX = fl.pos.x + 114; moonParty = 0; }   // everyone back on board; the flag stays
+          break;
+        case "homeward":
+          flash(fl.chutes && !fl.chuteOut ? "Home is pulling you back. Open the parachute (P) once you're below 5 km!" : "Home is pulling you back. Get ready to land!", "gold");
+          Snd.zone();
+          break;
+        case "stage":
+          Snd.stage();
+          for (const d of e.debris) {
+            debris.push(Object.assign({ t: 0 }, d));
+            if (d.ring) for (let i = 0; i < 7; i++) puff(d.x, d.y, d.vx + (Math.random() - 0.5) * 240, d.vy + (Math.random() - 0.5) * 240, 7 + Math.random() * 6, 0.6);
+          }
+          break;
+        case "explode":
+          Snd.boom();
+          shake = 18;
+          boom = { x: e.x, y: e.y, t: 0 };
+          cam.x = e.x; cam.y = e.y - 60 * Math.cos(flip * PI);
+          for (const d of e.debris) debris.push(Object.assign({ t: 0 }, d));
+          for (let i = 0; i < 46; i++) {
+            const a = Math.random() * PI * 2, v = 60 + Math.random() * 380;
+            puff(e.x + (Math.random() - 0.5) * 50, e.y + (Math.random() - 0.5) * 50, Math.cos(a) * v, Math.sin(a) * v, 8 + Math.random() * 14, 0.6 + Math.random() * 0.9, Math.random() < 0.5 ? "dark" : "fire");
+          }
+          break;
+        case "star":
+          Snd.star();
+          pops.push({ x: e.x, y: e.y, t: 0, txt: "+" + e.coins });
+          for (let i = 0; i < 6; i++) { const a = Math.random() * PI * 2; puff(e.x, e.y, Math.cos(a) * 140, Math.sin(a) * 140, 5, 0.5, "gold"); }
+          break;
+        case "sci":
+          pops.push({ x: fl.pos.x + 60, y: fl.pos.y, t: 0, txt: "science!" });
+          break;
+        case "zone": Snd.zone(); break;
+        case "pull":
+          flash("The Moon is pulling you in! Flip over and slow down.", "gold");
+          Snd.zone();
+          break;
+        case "chute": Snd.chute(); break;
+        case "land":
+          Snd.land();
+          if (e.moon) moonParty = 0.001;
+          for (let i = 0; i < 14; i++) puff(fl.pos.x + (Math.random() - 0.5) * 80, e.moon ? fl.moonY + 6 : -6, (Math.random() - 0.5) * 300, (e.moon ? 1 : -1) * Math.random() * 40, 10 + Math.random() * 10, 1, e.moon ? "dust" : "smoke");
+          break;
+      }
+    }
+
+    function finish() {
+      const sum = fl.summary();
+      const rw = Sim.rewards(sum, save);
+      const oldCoins = save.coins;
+      save.coins += rw.total;
+      if (sum.maxAlt > save.best) save.best = sum.maxAlt;
+      for (const z of sum.sci) save.sci[z] = 1;
+      for (const m of rw.missions) save.done[m.id] = 1;
+      if (sum.moonLanded) save.moon++;
+      persist();
+      Snd.engine(0);
+      go(Results({ result: fl.result, sum, rw, oldCoins }));
+    }
+
+    // world -> screen helpers for things drawn in screen space
+    const camRot = () => flip * PI;
+
+    function drawDecor(view) {
+      const CH = 520, TW = 1900;
+      const dark = fl.alt > 6500;
+      for (let iy = Math.floor((cam.y - view) / CH); iy <= Math.floor((cam.y + view) / CH); iy++) {
+        const alt = (fl.cap0 - (iy + 0.5) * CH) / PX_PER_M;
+        if (alt < 160 || alt > TURN_ALT - 800) continue;
+        const r = sk.rng(iy * 7919 + 17);
+        const put = (name, speed, scale, bob) => {
+          let x = (r() * 2 - 1) * (TW / 2) + time * (speed || 0);
+          const y = (iy + r()) * CH;
+          x += Math.round((cam.x - x) / TW) * TW;
+          sk.blit(ctx, Art.doodle(name, boil(time + r() * 3, 4)), x, y + (bob ? Math.sin(time * 1.5 + x) * bob : 0), 0, scale || 1);
+        };
+        if (alt < 900) { put("bird", 34, 1, 5); put("bird", 26, 0.8, 5); if (r() < 0.5) put("balloon", 6, 1, 6); if (r() < 0.35) put("kite", 0, 1, 4); }
+        if (alt > 650 && alt < 3300) { put("cloud", 4, 1.1); put("cloud", 7, 0.8); put("cloud", 3, 1.4); if (r() < 0.3) put("plane", 70, 1, 3); }
+        if (alt > 3300 && alt < 7500) { put("wisp", 5, 1.2); if (r() < 0.6) put("wisp", 8, 0.9); }
+        if (alt > 8000 && alt < 15000) { if (r() < 0.4) put("satellite", 22, 1, 2); }
+        if (alt > 15000) { if (r() < 0.25) put("comet", 40, 1); if (r() < 0.2) put("planet", 0, 1); if (r() < 0.12) put("ufo", 30, 1, 10); }
+      }
+      // lines for the places you can reach, and your record
+      const lines = ZONES.slice(1, -1).map((z) => [z.m, z.name + "  " + fmtAlt(z.m), dark ? C.white : C.ink]);
+      if (save.best > 50 && save.best < MOON_ALT) lines.push([save.best, "your best  " + fmtAlt(save.best), dark ? C.gold : C.warn]);
+      for (const [m, label, col] of lines) {
+        const y = fl.cap0 - m * PX_PER_M;
+        if (Math.abs(y - cam.y) > view || flip > 0.05) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([14, 10]);
+        ctx.beginPath(); ctx.moveTo(cam.x - 900, y); ctx.lineTo(cam.x + 900, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.85;
+        T(label, cam.x - 215 / zoom, y - 8, { size: 18 / zoom, color: col });
+        ctx.restore();
+      }
+    }
+
+    function drawGround(view) {
+      if (cam.y > -view - 400) {
+        const g = Art.ground();
+        sk.blit(ctx, Art.doodle("sun", boil(time, 3)), cam.x * 0.6 + 230, -600);
+        for (let k = Math.floor((cam.x - 1000 / zoom) / Art.STRIP_W + 0.5); k * Art.STRIP_W - 800 < cam.x + 1000 / zoom; k++) {
+          sk.blit(ctx, g, k * Art.STRIP_W, 40);
+          ctx.fillStyle = "#a9d68f";
+          ctx.fillRect(k * Art.STRIP_W - 801, 219, 1602, 1200);
+        }
+        sk.blit(ctx, Art.doodle("tower", 0), -96, -138);
+        sk.rect(ctx, sk.rng(3), -120, -1, 240, 11, { fill: C.grey, lw: 1.6 });
+      }
+      if (cam.y < fl.moonY + view + 400) {
+        const g = Art.moonGround();
+        ctx.save();
+        ctx.translate(0, fl.moonY);
+        ctx.scale(1, -1);
+        for (let k = Math.floor((cam.x - 1000 / zoom) / Art.STRIP_W + 0.5); k * Art.STRIP_W - 800 < cam.x + 1000 / zoom; k++) {
+          sk.blit(ctx, g, k * Art.STRIP_W, 100);
+          ctx.fillStyle = "#dedcd6";
+          ctx.fillRect(k * Art.STRIP_W - 801, 249, 1602, 1200);
+        }
+        if (flagX !== null) sk.blit(ctx, Art.doodle("flag", boil(time, 4)), flagX, -30, 0, 1);
+        if (moonParty > 0) {
+          const fx0 = fl.pos.x + 74;
+          const up = clamp(moonParty * 1.4 - 0.6, 0, 1);
+          if (up > 0) sk.blit(ctx, Art.doodle("flag", boil(time, 4)), fx0 + 40, -34 * up + 4, 0, 1);
+          const hop = Math.abs(Math.sin(moonParty * 5)) * 16;
+          const walk = clamp(moonParty * 0.9, 0, 1);
+          sk.blit(ctx, Art.doodle("astro", boil(time, 4)), fl.pos.x + 20 + walk * 50, -28 - hop, 0, 1);
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawRocket() {
+      const f = boil(time);
+      if (fl.state !== "dead" && fl.state !== "done" || fl.result && fl.result.good) {
+        ctx.save();
+        ctx.translate(fl.pos.x, fl.pos.y);
+        ctx.rotate(fl.angle * DEG);
+        for (const p of fl.parts) sk.blit(ctx, Art.halo(p.type, p.side), p.lx, p.ly);
+        // parachutes trail behind
+        if (fl.chuteOpen > 0.02) {
+          // the canopy streams out behind, against the way you're moving
+          const o = fl.chuteOpen, s = 0.35 + 0.65 * o;
+          const back = fl.speed > 25 ? Math.atan2(-fl.vel.x, fl.vel.y) - fl.angle * DEG : 0;
+          for (const p of fl.parts) {
+            if (p.type !== "chute" && p.addon !== "chute") continue;
+            ctx.save();
+            ctx.translate(p.lx, p.ly);
+            ctx.rotate(back + Math.sin(time * 3) * 0.04);
+            const cy = -26 - 96 * o;
+            for (const sx of [-1, -0.33, 0.33, 1]) sk.line(ctx, sk.rng(8 + f), sx * 5, -2, sx * 62 * s, cy + 26 * s, { lw: 1, passes: 1, color: C.ink });
+            sk.blit(ctx, Art.doodle("canopy", f), 0, cy, 0, s);
+            ctx.restore();
+          }
+        }
+        for (const p of fl.parts) {
+          if (p.firing) {
+            ctx.save();
+            ctx.translate(p.lx, p.ly + 14);
+            Art.flame(ctx, sk.rng(flameSeed * 31 + p.c * 7 + p.r), p.type, 1);
+            ctx.restore();
+          }
+        }
+        for (const p of fl.parts) {
+          sk.blit(ctx, Art.part(p.type, p.side, f), p.lx, p.ly);
+          if (p.addon) Art.addon(ctx, p.addon, p.lx, p.ly, 0, 1, 1);
+          if (p.type === "tank" && p.fuel < 44.5) {
+            ctx.fillStyle = "#4b475a";
+            ctx.fillRect(p.lx - 2.9, p.ly - 11.9, 5.8, 23.6 * (1 - p.fuel / PARTS.tank.fuel));
+          }
+          if (p.type === "booster" && p.solid <= 0) { ctx.fillStyle = "rgba(47,43,58,0.25)"; ctx.fillRect(p.lx - 11, p.ly - 16, 22, 25); }
+        }
+        for (const b of fl.bands) sk.blit(ctx, Art.part("decoupler", b.dir === "v" ? "V" : "H", f), (b.a.lx + b.b.lx) / 2, (b.a.ly + b.b.ly) / 2);
+        ctx.restore();
+      }
+    }
+
+    // While you're falling with no parachute: a ring beside the rocket to aim the nose at, and a dot showing where the nose is.
+    function drawAim() {
+      const g = fl.guide;
+      if (!g || fl.state !== "flying" || g.v <= 20 || fl.chuteOpen > 0.1 || fl.speed < 12) return;
+      if (!fl.moonSide && (fl.chutes || fl.alt > 3000)) return;
+      const rad = 120 / zoom, lined = Math.abs(Sim.wrapDeg(g.retro - fl.angle)) < 12;
+      const at = (deg, k) => ({ x: fl.pos.x + Math.sin(deg * DEG) * rad * k, y: fl.pos.y - Math.cos(deg * DEG) * rad * k });
+      const ring = at(g.retro, 1), nose = at(fl.angle, 1), from = at(fl.angle, 0.55);
+      ctx.save();
+      ctx.lineWidth = 3 / zoom;
+      ctx.strokeStyle = C.white; ctx.globalAlpha = 0.8; ctx.setLineDash([6 / zoom, 6 / zoom]);
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.fillStyle = C.white; ctx.beginPath(); ctx.arc(nose.x, nose.y, 5 / zoom, 0, PI * 2); ctx.fill();
+      ctx.strokeStyle = C.white; ctx.lineWidth = 7 / zoom;
+      ctx.beginPath(); ctx.arc(ring.x, ring.y, 13 / zoom, 0, PI * 2); ctx.stroke();
+      ctx.strokeStyle = lined ? C.good : C.warn; ctx.lineWidth = 4 / zoom;
+      ctx.beginPath(); ctx.arc(ring.x, ring.y, 13 / zoom, 0, PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFx() {
+      for (const d of debris) {
+        sk.blit(ctx, Art.halo(d.type, d.side), d.x, d.y, d.angle * DEG);
+        sk.blit(ctx, Art.part(d.type, d.side, 0), d.x, d.y, d.angle * DEG);
+        if (d.addon) Art.addon(ctx, d.addon, d.x, d.y, d.angle * DEG, 1, 1);
+      }
+      for (const p of fx) {
+        const k = p.life / p.max;
+        const rad = p.size * (p.kind === "gold" ? k : 1.6 - k * 0.8);
+        ctx.globalAlpha = Math.min(1, k * 1.6) * 0.9;
+        ctx.fillStyle = p.kind === "fire" ? C.orange : p.kind === "dark" ? "#8d8996" : p.kind === "gold" ? C.gold : p.kind === "dust" ? "#cfcdc8" : p.kind === "spark" ? "#bfe6ff" : "#f6f3ea";
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, PI * 2); ctx.fill();
+        if (p.kind !== "spark" && p.kind !== "gold") {
+          ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1; ctx.globalAlpha *= 0.55;
+          ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0.3, PI * 1.7); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+      for (const s of fl.stars) {
+        if (s.got || Math.abs(s.y - cam.y) > 700) continue;
+        sk.blit(ctx, Art.doodle("star", boil(time + s.seed, 4)), s.x, s.y + Math.sin(time * 2.4 + s.seed) * 5, Math.sin(time * 1.7 + s.seed) * 0.2, 1 + 0.06 * Math.sin(time * 5 + s.seed));
+      }
+      for (const p of pops) {
+        T(p.txt, p.x, p.y - 30 - p.t * 60, { size: 24, title: true, align: "center", color: C.warn, halo: C.white, haloW: 5 });
+      }
+      if (boom) {
+        const s = Math.min(1, boom.t * 7) * (1 + 0.04 * Math.sin(time * 30)) / zoom;
+        sk.blit(ctx, Art.doodle("boom", boil(time, 8)), boom.x, boom.y, -flip * PI + Math.sin(time * 20) * 0.03, s * 0.9, clamp(2.2 - boom.t, 0, 1));
+      }
+    }
+
+    function drawHud() {
+      const moonSide = fl.moonSide;
+      sk.blit(ctx, Art.panel(214, 150, "paper", 21), 12 + 107, 12 + 75);
+      sk.blit(ctx, Art.tape(60, 4), 119, 13, 0.03);
+      if (moonSide) {
+        T(fl.moonLanded ? "on the Moon!" : fmtAlt(MOON_ALT - fl.alt), 26, 54, { size: 32, title: true });
+        T(fl.moonLanded ? "" : "to the Moon", 222, 34, { size: 13, align: "right", color: C.soft });
+        const v = Math.round(fl.speed / PX_PER_M), safe = fl.speed < fl.safeSpeed();
+        T("Speed", 26, 78, { size: 16, color: C.soft });
+        T(v + " m/s", 82, 78, { size: 16, color: safe ? C.good : C.bad });
+        T(safe ? "safe to land" : "too fast to land", 214, 78, { size: 13, align: "right", color: safe ? C.good : C.bad });
+      } else {
+        T(fmtAlt(fl.alt), 26, 54, { size: 32, title: true });
+        T(ZONES[Sim.zoneAt(fl.alt)].name, 214, 50, { size: 13, align: "right", color: C.soft });
+        T("Speed", 26, 78, { size: 16, color: C.soft });
+        T(Math.round(fl.speed / PX_PER_M) + " m/s", 82, 78, { size: 16 });
+        if (fl.chuteOpen > 0.5) T("parachute open", 214, 78, { size: 13, align: "right", color: C.good });
+      }
+      T("Fuel", 26, 103, { size: 16, color: C.soft });
+      const f = clamp(fl.fuelFrac, 0, 1);
+      if (f > 0.01) { ctx.fillStyle = f > 0.25 ? C.green : C.red; ctx.fillRect(83, 92, 130 * f, 11); }
+      sk.rect(ctx, sk.rng(9), 82, 91, 132, 13, { lw: 1.4 });
+      T("Engines", 26, 127, { size: 16, color: C.soft });
+      T(!fl.enginesOn ? "off" : fl.active ? fl.active + " firing" : "resting", 82, 127, { size: 16, color: fl.enginesOn ? C.ink : C.bad });
+      T("Stages left", 26, 150, { size: 16, color: C.soft });
+      T(String(fl.stagesLeft()), 106, 150, { size: 16 });
+      if (fl.warp > 1.5) T("time x" + Math.round(fl.warp), 214, 150, { size: 15, align: "right", color: C.info });
+      drawDial();
+      if (fl.starCount) { sk.blit(ctx, Art.doodle("star", 0), 252, 30, 0, 0.6); T("x " + fl.starCount, 268, 37, { size: 20, color: fl.alt > 6500 ? C.white : C.ink }); }
+
+      // altitude ruler
+      const dark = fl.alt > 6500, col = dark ? C.white : C.ink;
+      const x = 934, top = 86, bot = 440;
+      const yOf = (m) => bot - (bot - top) * Math.sqrt(clamp(m / MOON_ALT, 0, 1));
+      sk.line(ctx, sk.rng(2), x, top, x, bot, { color: col, lw: 2 });
+      for (const z of ZONES.slice(1)) {
+        const y = yOf(z.m);
+        sk.line(ctx, sk.rng(z.m), x - 7, y, x + 7, y, { color: col, lw: 1.6 });
+        T(z.name, x - 12, y + 4, { size: 12.5, align: "right", color: col });
+      }
+      if (save.best > 0) sk.blit(ctx, Art.doodle("star", 0), x, yOf(save.best), 0, 0.42);
+      if (fl.scopes && fl.state === "flying" && !fl.moonSide && fl.vel.y < 0 && fl.alt > 300) {   // where coasting would take you
+        ctx.strokeStyle = C.red; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, yOf(fl.coastPeak()), 7, 0, PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = C.red; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, yOf(fl.alt), 6, 0, PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Which way up am I? A dial that always matches the screen: the little rocket is your rocket,
+    // the green slice is "upright enough to land", and the ring is where to point the nose to slow down.
+    function drawDial() {
+      const g = fl.guide;
+      if (!g || fl.state === "pad") return;
+      const cx = 74, cy = 236, R = 56, turn = flip * 180;
+      const at = (deg, rad) => ({ x: cx + Math.sin(deg * DEG) * rad, y: cy - Math.cos(deg * DEG) * rad });
+      ctx.fillStyle = "rgba(255,253,246,0.93)";
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, PI * 2); ctx.fill();
+      const up = g.upright + turn, tilt = fl.legs >= 2 ? 35 : 25;
+      ctx.fillStyle = "rgba(132,198,111,0.55)";
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R - 2, (up - tilt) * DEG - PI / 2, (up + tilt) * DEG - PI / 2); ctx.closePath(); ctx.fill();
+      sk.circle(ctx, sk.rng(71), cx, cy, R, { lw: 2 });
+      const moving = fl.speed > 12 && fl.state === "flying";
+      const off = Sim.wrapDeg(g.retro - fl.angle), lined = Math.abs(off) < 12;
+      if (moving) {
+        const m = at(g.retro + 180 + turn, R - 9), q = at(g.retro + turn, R - 11);
+        ctx.fillStyle = C.soft; ctx.beginPath(); ctx.arc(m.x, m.y, 3.2, 0, PI * 2); ctx.fill();
+        ctx.strokeStyle = lined ? C.good : C.warn; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(q.x, q.y, 8.5, 0, PI * 2); ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((fl.angle + turn) * DEG);
+      ctx.scale(1.3, 1.3);
+      ctx.lineWidth = 1.4; ctx.strokeStyle = C.ink; ctx.lineJoin = "round";
+      ctx.fillStyle = C.red;
+      ctx.beginPath(); ctx.moveTo(-6, 8); ctx.lineTo(-13, 19); ctx.lineTo(-6, 17); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, 8); ctx.lineTo(13, 19); ctx.lineTo(6, 17); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = C.white; ctx.fillRect(-6, -10, 12, 27); ctx.strokeRect(-6, -10, 12, 27);
+      ctx.fillStyle = C.red;
+      ctx.beginPath(); ctx.moveTo(-6, -10); ctx.lineTo(0, -25); ctx.lineTo(6, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (fl.active) { ctx.fillStyle = C.orange; ctx.beginPath(); ctx.moveTo(-4, 18); ctx.lineTo(0, 30); ctx.lineTo(4, 18); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+
+      // plain words under the dial
+      const say = (str, y, col, size) => T(str, 16, y, { size: size || 16, color: col, halo: C.white, haloW: 4 });
+      const falling = g.v > 20 && fl.chuteOpen < 0.1 && fl.state === "flying" && (fl.moonSide || !fl.chutes || fl.chuteOut === false && fl.alt < 3000);
+      let y = cy + R + 20;
+      if (fl.computer && fl.auto !== "off") { say("computer: " + fl.auto, y, C.info); y += 19; }
+      // on the way up: how far would you coast if you stopped the engines now?
+      if (fl.scopes && fl.state === "flying" && !fl.moonSide && fl.vel.y < 0 && fl.alt > 300) {
+        const peak = fl.coastPeak();
+        if (peak >= TURN_ALT) {
+          say("coasting will reach the Moon!", y, C.good); y += 19;
+          if (fl.active) { say("engines off (X) saves fuel for landing", y, C.good, 13.5); y += 17; }
+        } else { say("coasting reaches " + fmtAlt(peak), y, fl.alt > 6500 ? C.info : C.ink); y += 19; }
+      }
+      if (falling && (fl.moonSide || !fl.chutes)) {
+        if (!(fl.computer && fl.auto !== "off")) {
+          if (lined) say("nose is on the ring. Burn to slow!", y, C.good);
+          else say(off > 0 ? "turn right  >  (D)" : "turn left  <  (A)", y, C.bad, 18);
+          y += 19;
+          say("aim the nose at the ring to brake", y, C.soft, 13);
+          y += 17;
+        }
+        if (fl.computer && g.short) { say("not enough fuel to stop!", y, C.bad); y += 19; }
+        if (fl.computer && fl.auto !== "land") {
+          if (g.a <= 0) say(fl.decouplers ? "this stage can't stop you. Drop it!" : "engines too weak to stop!", y, C.bad);
+          else if (g.lead <= 0.3) say("BRAKE NOW!", y + 4, C.bad, 22);
+          else if (g.lead < 30) say("brake in " + Math.ceil(g.lead) + " s", y, C.info);
+        }
+      }
+    }
+
+    function frame(dt) {
+      time += dt;
+      // --- controls
+      const flying = fl.state === "flying", pad = fl.state === "pad", parked = fl.state === "parked";
+      let steer = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);
+      // bigger buttons under thumbs
+      const SB = touch ? { y: 494, w: 96, h: 92, x2: 116 } : { y: 526, w: 66, h: 60, x2: 86 };
+      const BY = touch ? 512 : 532, BH = touch ? 74 : 54, MY = touch ? 500 : 520, MH = touch ? 86 : 66;
+      if (held(14, SB.y, SB.w, SB.h)) steer -= 1;
+      if (held(SB.x2, SB.y, SB.w, SB.h)) steer += 1;
+      steer = clamp(steer, -1, 1);
+      let doMain = pressed.has("space"), doEng = pressed.has("x"), doChute = pressed.has("p"), doEnd = pressed.has("escape"), doComp = pressed.has("c");
+
+      fl.advance(dt, steer);
+      for (const e of fl.events) handle(e);
+      fl.events.length = 0;
+      if (fl.state === "done") { finish(); return; }
+
+      // --- effects
+      const simDt = dt * fl.warp;
+      const th = fl.angle * DEG, dir = { x: Math.sin(th), y: -Math.cos(th) };
+      flameT -= dt;
+      if (flameT <= 0) { flameT = 0.06; flameSeed++; }
+      smokeAcc += dt * 34;
+      const nPuff = Math.floor(smokeAcc);
+      smokeAcc -= nPuff;
+      let roar = 0;
+      for (const p of fl.parts) {
+        if (!p.firing) continue;
+        roar += p.power;
+        for (let i = 0; i < nPuff; i++) {
+          const w = fl.worldOf(p, 0, 26);
+          const sp = 200 + Math.random() * 140;
+          puff(w.x, w.y, fl.vel.x * 0.5 - dir.x * sp + (Math.random() - 0.5) * 70, fl.vel.y * 0.5 - dir.y * sp, 4 + Math.random() * 5, 0.3 + Math.random() * 0.35, p.type === "vac" ? "spark" : Math.random() < 0.3 ? "fire" : "smoke");
+          if (fl.alt < 45 && !fl.moonSide && Math.random() < 0.5)
+            puff(w.x + (Math.random() - 0.5) * 40, -6, (Math.random() - 0.5) * 520, -5 - Math.random() * 40, 10 + Math.random() * 10, 0.8 + Math.random() * 0.8, "smoke");
+        }
+      }
+      Snd.engine(roar / 2.5);
+      for (let i = fx.length - 1; i >= 0; i--) {
+        const p = fx[i];
+        p.life -= dt;
+        if (p.life <= 0) { fx.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        const k = Math.max(0, 1 - 1.6 * dt);
+        p.vx *= k; p.vy *= k;
+      }
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        const alt = (fl.cap0 - d.y) / PX_PER_M;
+        d.vy += Sim.gravityAt(alt) * simDt;
+        d.x += d.vx * simDt; d.y += d.vy * simDt;
+        d.angle += d.av * simDt;
+        d.t += simDt;
+        if (d.y > -12 && d.vy > 0) { d.y = -12; d.vx *= 0.5; d.vy *= -0.25; d.av *= 0.5; }
+        if (d.y < fl.moonY + 12 && d.vy < 0) { d.y = fl.moonY + 12; d.vx *= 0.5; d.vy *= -0.25; d.av *= 0.5; }
+        if (d.t > 14 || Math.abs(d.y - fl.pos.y) > 3000) debris.splice(i, 1);
+      }
+      for (let i = pops.length - 1; i >= 0; i--) { pops[i].t += dt; if (pops[i].t > 1) pops.splice(i, 1); }
+      if (boom) boom.t += dt;
+      if (moonParty > 0) moonParty += dt;
+      flashT -= dt;
+      shake = Math.max(0, shake - dt * 30);
+      if (hadChute && !chuteNag && flying && !fl.chuteOut && fl.chutes && fl.vel.y > 0 && fl.alt < (fl.speed > 600 ? Sim.CHUTE_ALT - 100 : 2200) && fl.alt > 80) {
+        chuteNag = true;
+        flash("Parachute! Press P", "gold");
+      }
+
+      // --- camera
+      const wantFlip = clamp((fl.alt - (TURN_ALT - 1200)) / 2400, 0, 1);
+      flip = wantFlip * wantFlip * (3 - 2 * wantFlip);
+      if (fl.state !== "dead") {
+        cam.x = fl.pos.x;
+        cam.y = fl.pos.y - 60 * Math.cos(camRot());
+      }
+      zoom = mix(zoom, zoomWant(), Math.min(1, dt * 1.2));
+      const view = 520 / zoom;
+
+      // --- sky
+      const sky = skyAt(fl.alt);
+      ctx.fillStyle = "rgb(" + sky.map(Math.round).join(",") + ")";
+      ctx.fillRect(0, 0, W, H);
+      const wash = Art.wash();
+      const wx = (((-cam.x * 0.08) % 512) + 512) % 512, wy = (((-cam.y * 0.08) % 512) + 512) % 512;
+      for (let x = -wx; x < W; x += 512) for (let y = -wy; y < H; y += 512) ctx.drawImage(wash, x, y);
+      const night = clamp((fl.alt - 4000) / 6000, 0, 1);
+      if (night > 0) {
+        const st = Art.starfield();
+        const sx = (((-cam.x * 0.02) % W) + W) % W, sy = (((-cam.y * 0.02) % H) + H) % H;
+        ctx.globalAlpha = night;
+        for (const ox of [sx - W, sx]) for (const oy of [sy - H, sy]) ctx.drawImage(st, ox, oy, W, H);
+        ctx.globalAlpha = 1;
+        const mt = clamp((fl.alt - 6000) / (TURN_ALT - 6000), 0, 1);
+        if (flip < 1) sk.blit(ctx, Art.doodle("moonface", 0), W / 2 + 150, 92, 0.2, 0.45 + mt * mt * 1.6, Math.min(1, mt * 5) * (1 - flip));
+        if (flip > 0) sk.blit(ctx, Art.doodle("earth", boil(time, 3)), W / 2 - 170, 96, 0, 1, flip);
+      }
+
+      // --- the world
+      ctx.save();
+      ctx.translate(W / 2 + (Math.random() - 0.5) * shake, H / 2 + (Math.random() - 0.5) * shake);
+      ctx.rotate(camRot());
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cam.x, -cam.y);
+      drawDecor(view);
+      drawGround(view);
+      drawRocket();
+      drawAim();
+      drawFx();
+      ctx.restore();
+
+      // --- pencil streaks when you're really moving
+      const rho = Sim.airAt(fl.alt);
+      const fast = clamp((fl.speed - 350) / 900, 0, 1) * clamp(rho * 3, 0, 1);
+      if (fast > 0.02 && fl.speed > 1) {
+        const ux = fl.vel.x / fl.speed, uy = fl.vel.y / fl.speed;
+        ctx.strokeStyle = fl.alt > 6500 ? "rgba(255,253,246," + 0.5 * fast + ")" : "rgba(47,43,58," + 0.32 * fast + ")";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (const s of streaks) {
+          s.x = (((s.x - ux * fl.speed * dt * 0.9) % W) + W) % W;
+          s.y = (((s.y - uy * fl.speed * dt * 0.9) % H) + H) % H;
+          const len = 30 + 90 * fast * s.l;
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x + ux * len, s.y + uy * len);
+        }
+        ctx.stroke();
+      }
+
+      // --- HUD and buttons
+      drawHud();
+      const dark = fl.alt > 6500;
+      if (flashT > 0) {
+        const pop = 1 + Math.max(0, flashT - 2) * 1.5;
+        const col = flashKind === "gold" ? C.warn : flashKind === "bad" ? C.bad : flashKind === "soft" ? C.soft : C.ink;
+        ctx.save();
+        ctx.globalAlpha = clamp(flashT * 1.5, 0, 1);
+        const size = sk.width(ctx, flashMsg, 34, true) > 640 ? 24 : 34;
+        T(flashMsg, W / 2 + 30, 132, { size: size * pop, title: true, align: "center", color: col, halo: C.white, haloW: 7 });
+        ctx.restore();
+      }
+      if (parked && moonParty > 2.5) {
+        const can = fl.fuelLeft();
+        T(can ? "Press SPACE to fly home" : "No fuel to fly home. This is the end of the trip!", W / 2 + 30, 200, { size: can ? 32 : 24, title: true, align: "center", color: can ? C.bad : C.ink, halo: C.white, haloW: 7 });
+        if (can) T("or end the flight here and keep your Moon landing", W / 2 + 30, 228, { size: 17, align: "center", color: C.ink, halo: C.white, haloW: 5 });
+      }
+      if (pad) {
+        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 5);
+        T("Press SPACE to lift off!", W / 2 + 30, 210, { size: 34, title: true, align: "center", color: C.bad, halo: C.white, haloW: 7 });
+        ctx.globalAlpha = 1;
+      }
+      // steering
+      button("<", 14, SB.y, SB.w, SB.h, { size: touch ? 40 : 30, sub: "A", on: steer < 0, quiet: true });
+      button(">", SB.x2, SB.y, SB.w, SB.h, { size: touch ? 40 : 30, sub: "D", on: steer > 0, quiet: true });
+      mouse.clicked = mouse.clicked && !over(8, SB.y - 6, SB.x2 + SB.w, SB.h + 12);
+      if (pad) {
+        if (button("LIFT OFF!", 770, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
+      } else if (parked) {
+        if (fl.fuelLeft() && button("FLY HOME", 770, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
+      } else if (flying) {
+        if (fl.decouplers > 0 && button("DROP STAGE", 770, MY, 176, MH, { style: "go", size: 25, sub: "space", quiet: true })) doMain = true;
+        if (button(fl.enginesOn ? "Engines off" : "Engines on", 636, BY, 124, BH, { size: 17, sub: "X", style: fl.enginesOn ? "plain" : "red", quiet: true })) doEng = true;
+        if (fl.chutes > 0 && !fl.chuteOut && !fl.moonSide && button("Parachute", 502, BY, 124, BH, { size: 17, sub: "P", style: "green", quiet: true })) doChute = true;
+        if (fl.computer && button("Computer: " + fl.auto, 368, BY, 124, BH, { size: 15.5, sub: "C", style: fl.auto === "off" ? "plain" : "on", quiet: true })) doComp = true;
+      }
+      if (pad || flying || parked) {
+        if (button(pad ? "back to workshop" : parked ? "end flight here" : "end flight", 824, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
+        if (!touch) T("esc", 818, 31, { size: 12, align: "right", color: dark ? C.white : C.soft });
+      }
+
+      if (doMain) { if (pad) fl.ignite(); else if (parked) fl.relaunch(); else fl.stage(); }
+      if (doEng) fl.toggleEngines();
+      if (doChute) fl.deployChute();
+      if (doComp && flying) fl.setAuto();
+      if (doEnd) {
+        if (pad) { Snd.engine(0); go(Workshop()); return; }
+        fl.endEarly();
+      }
+      if (pressed.has("m")) { save.mute = !save.mute; Snd.setMute(save.mute); persist(); }
+    }
+
+    return { frame, fl };
+  }
+
+  // ------------------------------------------------------------
+  // RESULTS
+  // ------------------------------------------------------------
+  function Results(R) {
+    let time = 0, lastTick = 0;
+    const { result, sum, rw } = R;
+    const afford = ORDER.filter((t) => !save.owned.includes(t) && PARTS[t].cost <= save.coins && PARTS[t].cost > R.oldCoins).map((t) => PARTS[t].name);
+    if (!save.big && save.coins >= BIG_COST && R.oldCoins < BIG_COST) afford.push("the bigger workshop");
+
+    function frame(dt) {
+      time += dt;
+      paperBG();
+      sk.blit(ctx, Art.panel(620, 540, "paper", 8), W / 2, H / 2);
+      sk.blit(ctx, Art.tape(90, 2), W / 2 - 200, 32, -0.08);
+      sk.blit(ctx, Art.tape(90, 3), W / 2 + 200, 32, 0.06);
+
+      T(result.title, W / 2, 92, { size: 50, title: true, align: "center", color: result.good ? C.ink : C.bad });
+      sk.blit(ctx, Art.doodle("scribble"), W / 2, 104, 0, 1.5);
+      sk.wrap(ctx, tw(result.detail), 520, 16.5).forEach((l, i) => T(l, W / 2, 130 + i * 19, { size: 16.5, align: "center", color: C.soft }));
+
+      T(sum.moonLanded ? "The Moon" : fmtAlt(sum.maxAlt), W / 2, 216, { size: 62, title: true, align: "center" });
+      T(sum.moonLanded ? "30 km from home" : "highest point", W / 2, 238, { size: 15, align: "center", color: C.soft });
+      if (rw.newBest) {
+        ctx.save();
+        ctx.translate(W / 2 + 214, 196);
+        ctx.rotate(0.22 + Math.sin(time * 4) * 0.03);
+        sk.rrect(ctx, sk.rng(5 + boil(time, 4)), -66, -20, 132, 40, 6, { stroke: C.bad, lw: 2.4 });
+        T("NEW RECORD", 0, 2, { size: 22, title: true, align: "center", base: "middle", color: C.bad });
+        ctx.restore();
+      }
+
+      const lines = rw.lines;
+      const step = Math.min(24, 180 / Math.max(1, lines.length));
+      let y = 272;
+      if (!lines.length) T("No coins this time. Try a different design!", W / 2, y + 30, { size: 18, align: "center", color: C.soft });
+      lines.forEach(([label, coins], i) => {
+        if (time < 0.25 + i * 0.12) return;
+        const mission = label.startsWith("Mission:");
+        if (mission) sk.blit(ctx, Art.doodle("check"), 214, y - 5, 0, 0.62);
+        T(label, 230, y, { size: Math.min(17, step * 0.74), color: mission ? C.good : C.ink });
+        T("+" + coins, 742, y, { size: Math.min(17, step * 0.74), align: "right", color: mission ? C.good : C.ink });
+        y += step;
+      });
+      const shown = Math.round(rw.total * clamp((time - 0.4) / 0.9, 0, 1));
+      if (shown !== lastTick && shown > 0) { lastTick = shown; if (shown % Math.max(1, Math.ceil(rw.total / 12)) === 0) Snd.coin(); }
+      sk.line(ctx, sk.rng(77), 220, 458, 742, 458, { lw: 1.6 });
+      T("Coins earned", 230, 484, { size: 22, title: true });
+      coinTag(742 - sk.width(ctx, String(shown), 24) - 20, 484, "+" + shown, 24);
+      T("You now have " + save.coins + (afford.length ? ".  You can afford " + afford.slice(0, 2).join(" and ") + "!" : "."), W / 2, 508, { size: 15, align: "center", color: afford.length ? C.good : C.soft });
+
+      if (button("Back to the workshop", 208, 522, 264, 44, { size: 19, sub: "Enter", style: "go" }) || pressed.has("enter")) { go(Workshop()); return; }
+      if (button("Fly it again", 488, 522, 264, 44, { size: 19, sub: "R" }) || pressed.has("r")) { go(FlightScene()); return; }
+    }
+    return { frame };
+  }
+
+  // ------------------------------------------------------------
+  // Main loop
+  // ------------------------------------------------------------
+  let scene = null, last = 0;
+  function go(s) { scene = s; tapZone = s.zone || null; aim = null; }
+
+  // A magnifying glass over the finger, so you can see the square you are about to tap.
+  const loupeCv = document.createElement("canvas");
+  function drawLoupe() {
+    if (aim === null || !tapZone) return;
+    const R = 64, src = (2 * R) / 2.1, px = Math.max(8, Math.round(src * SC));
+    let lx = mouse.x, ly = mouse.y - 108;
+    if (ly < R + 6) { lx = mouse.x - 128; ly = Math.max(R + 6, mouse.y - 24); }
+    if (loupeCv.width !== px) { loupeCv.width = px; loupeCv.height = px; }
+    const lc = loupeCv.getContext("2d");
+    lc.fillStyle = C.paper;
+    lc.fillRect(0, 0, px, px);
+    lc.drawImage(cv, Math.round((mouse.x - src / 2) * SC), Math.round((mouse.y - src / 2) * SC), px, px, 0, 0, px, px);
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(lx, ly, R, 0, PI * 2); ctx.clip();
+    ctx.drawImage(loupeCv, lx - R, ly - R, R * 2, R * 2);
+    ctx.restore();
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(lx, ly, R, 0, PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function tick(ts) {
+    const dt = Math.min(0.1, (ts - last) / 1000 || 0);
+    last = ts;
+    if (sideways.matches) { clicks.length = 0; pressed.clear(); requestAnimationFrame(tick); return; }   // waiting for the phone to be turned
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.globalAlpha = 1;
+    cursor = "default";
+    const at = clicks.shift(), real = { x: mouse.x, y: mouse.y };
+    if (at) { mouse.x = at.x; mouse.y = at.y; if (at.right) mouse.rclicked = true; else mouse.clicked = true; }
+    scene.frame(dt);
+    grainOver();
+    drawLoupe();
+    if (at) { mouse.x = real.x; mouse.y = real.y; }
+    mouse.clicked = false;
+    mouse.rclicked = false;
+    pressed.clear();
+    cv.style.cursor = cursor;
+    requestAnimationFrame(tick);
+  }
+
+  function start() {
+    resize();
+    go(Workshop());
+    requestAnimationFrame(tick);
+  }
+
+  // Wait a moment for the handwriting fonts, but never get stuck on them.
+  const fonts = document.fonts && document.fonts.load
+    ? Promise.all([document.fonts.load('20px "Patrick Hand"'), document.fonts.load('20px "Gochi Hand"')]).catch(() => {})
+    : Promise.resolve();
+  Promise.race([fonts, new Promise((res) => setTimeout(res, 1800))]).then(start);
+
+  window.SS2 = { get save() { return save; }, get scene() { return scene; }, go, Workshop, FlightScene, persist };
+})();

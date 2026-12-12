@@ -1,0 +1,1016 @@
+// Simply Space 2 - the rules and the flight physics.
+// Nothing in here draws, so the same file runs in Node for balance tests (see .dev/balance.js).
+(function (root) {
+  "use strict";
+
+  // ------------------------------------------------------------
+  // Tuning
+  // ------------------------------------------------------------
+  const S = 32;                    // part size in the flight world (px)
+  const COLS = 9, ROWS = 14;       // the big workshop
+  const SMALL = { c0: 1, c1: 7, r0: 2 };   // the starting workshop is the middle 7 x 12
+  const PX_PER_M = 4;
+  const G0 = 100;                  // gravity at the ground (px/s^2)
+  const PLANET_R = 20000;          // meters; gravity fades with altitude...
+  const G_MIN = 0.15;              // ...down to this share
+  const TURN_ALT = 25000;          // above this the Moon pulls harder than home
+  const MOON_ALT = 30000;          // the Moon's surface
+  const MOON_G = 16;
+  const FUEL_MASS = 0.02;          // mass per unit of liquid fuel
+  const DRAG_K = 0.00045;
+  const AIR_SCALE = 4000;          // meters; air thins with altitude
+  const CHUTE_CD = 230;            // one open parachute carries about four tons
+  const SAFE_SPEED = 70;           // px/s; landing legs double it
+  const CHUTE_ALT = 5000;          // meters; above this the air is too thin to fill a parachute
+  const BIG_COST = 200;
+  const AUTO_HOLD = 0.8;           // how close to its steering limit the flight computer lets a tail-first fall get
+  const DEG = Math.PI / 180;
+
+  const PARTS = {
+    capsule:   { name: "Capsule",      mass: 1.0, cost: 0,   desc: "That's you! Only one. Keep it in one piece." },
+    tank:      { name: "Fuel Tank",    mass: 0.3, cost: 0,   fuel: 45, desc: "Feeds the engines in its own stage." },
+    engine:    { name: "Engine",       mass: 1.0, cost: 0,   thrust: 1800, burn: 25, desc: "Push! Only fires with open space below it." },
+    fin:       { name: "Fin",          mass: 0.2, cost: 0,   desc: "Keeps you pointing straight. Put fins low down." },
+    nose:      { name: "Nose Cone",    mass: 0.3, cost: 25,  desc: "A pointy top slips through the air." },
+    chute:     { name: "Parachute",    mass: 0.2, cost: 40,  addon: true, desc: "Press P on the way down, below 5 km where the air is thick. One carries about 4 tons. Packs onto a capsule, tank or crate." },
+    booster:   { name: "Booster",      mass: 0.7, cost: 50,  solid: 1.2, thrust: 2200, time: 3, desc: "A big firework. Strong, short, can't be switched off!" },
+    decoupler: { name: "Decoupler",    mass: 0,   cost: 90,  seam: true, desc: "A band on the line where two parts meet. SPACE splits the rocket there." },
+    crate:     { name: "Cargo Crate",  mass: 1.5, cost: 20,  desc: "Heavy cargo. Some missions ask you to carry it." },
+    science:   { name: "Science Box",  mass: 0.4, cost: 80,  addon: true, desc: "Studies every new place you reach. Pays coins. Sticks onto a capsule, tank or crate." },
+    gyro:      { name: "Gyro Wheel",   mass: 0.5, cost: 110, addon: true, desc: "Steers anywhere, even where there's no air. Fits onto a capsule, tank or crate." },
+    legs:      { name: "Landing Legs", mass: 0.3, cost: 100, desc: "Springy legs for bumpy landings. Use two, down low." },
+    vac:       { name: "Space Engine", mass: 0.8, cost: 220, thrust: 600, burn: 3, desc: "Weak, but sips fuel. Best above the air." },
+    scope:     { name: "Coast Meter",  mass: 0.1, cost: 120, addon: true, desc: "Shows how high you'd coast if the engines stopped now. Clips onto a capsule, tank or crate." },
+    computer:  { name: "Flight Computer", mass: 0, cost: 1000, upgrade: true, desc: "Fits inside the capsule. Press C in flight: it holds you steady, points you for braking, or lands for you." },
+  };
+  const ORDER = ["capsule", "tank", "engine", "fin", "nose", "chute", "booster", "decoupler", "crate", "science", "gyro", "legs", "vac", "scope", "computer"];
+  // Add-ons (parachute, science box, gyro) can ride on one of these instead of filling a square of their own. One per part.
+  const HOSTS = ["capsule", "tank", "crate"];
+  const AUTO = ["off", "steady", "brake", "land"];
+  const FREE = ORDER.filter((t) => PARTS[t].cost === 0);
+
+  // Places you fly through. `sci` is what a Science Box earns there.
+  const ZONES = [
+    { m: 0,        name: "Low Sky",       sci: 2 },
+    { m: 1000,     name: "Clouds",        sci: 4 },
+    { m: 3000,     name: "High Sky",      sci: 8 },
+    { m: 8000,     name: "Edge of Space", sci: 15 },
+    { m: 15000,    name: "Deep Space",    sci: 25 },
+    { m: TURN_ALT, name: "Moon's Pull",   sci: 40 },
+    { m: MOON_ALT, name: "The Moon",      sci: 80 },
+  ];
+  const MOON_ZONE = ZONES.length - 1;
+
+  const MISSIONS = [
+    { id: "hop",     name: "First Hop",          coins: 10,  desc: "Fly higher than 100 m.",                 test: (f) => f.maxAlt >= 100 },
+    { id: "clouds",  name: "Head in the Clouds", coins: 20,  desc: "Reach the Clouds at 1 km.",              test: (f) => f.maxAlt >= 1000 },
+    { id: "stars3",  name: "Star Catcher",       coins: 15,  desc: "Grab 3 stars in one flight.",            test: (f) => f.stars >= 3 },
+    { id: "soft",    name: "Soft Touch",         coins: 25,  desc: "Land safely. A parachute helps!",        test: (f) => f.landed },
+    { id: "high",    name: "High Sky",           coins: 30,  desc: "Reach 3 km.",                            test: (f) => f.maxAlt >= 3000 },
+    { id: "stage",   name: "Drop It!",           coins: 30,  desc: "Drop a stage higher than 500 m.",        test: (f) => f.stageAlt >= 500 },
+    { id: "crate",   name: "Heavy Lifting",      coins: 35,  desc: "Carry a cargo crate above 2 km.",        test: (f) => f.crateAlt1 >= 2000 },
+    { id: "light",   name: "Featherweight",      coins: 35,  desc: "Reach 2 km with 7 parts or fewer.",      test: (f) => f.maxAlt >= 2000 && f.partCount <= 7 },
+    { id: "nofin",   name: "Look, No Fins!",     coins: 30,  desc: "Reach 1 km without a single fin.",       test: (f) => f.maxAlt >= 1000 && f.fins === 0 },
+    { id: "space",   name: "Edge of Space",      coins: 60,  desc: "Reach 8 km.",                            test: (f) => f.maxAlt >= 8000 },
+    { id: "sci4",    name: "Science Fair",       coins: 50,  desc: "Study 4 different places in one flight.", test: (f) => f.sci.length >= 4 },
+    { id: "round",   name: "Round Trip",         coins: 80,  desc: "Reach space, then land safely.",         test: (f) => f.maxAlt >= 8000 && f.landed },
+    { id: "stars10", name: "Star Hoarder",       coins: 50,  desc: "Grab 10 stars in one flight.",           test: (f) => f.stars >= 10 },
+    { id: "deep",    name: "Deep Space",         coins: 90,  desc: "Reach 15 km.",                           test: (f) => f.maxAlt >= 15000 },
+    { id: "cargo2",  name: "Special Delivery",   coins: 90,  desc: "Carry 2 crates up to space.",            test: (f) => f.crateAlt2 >= 8000 },
+    { id: "pull",    name: "Moonshot",           coins: 150, desc: "Fly into the Moon's pull at 25 km.",     test: (f) => f.maxAlt >= TURN_ALT },
+    { id: "moon",    name: "One Small Step",     coins: 300, desc: "Land softly on the Moon.",               test: (f) => f.moonLanded },
+    { id: "home",    name: "There and Back",     coins: 500, desc: "Land on the Moon, then fly home and land safely.", test: (f) => f.moonLanded && f.landed },
+    { id: "base",    name: "Moon Base",          coins: 200, desc: "Land a cargo crate on the Moon.",        test: (f) => f.moonLanded && f.moonCrates >= 1 },
+  ];
+
+  // ------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const wrapDeg = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+  const key = (c, r) => c + "," + r;
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const inSmall = (c, r) => c >= SMALL.c0 && c <= SMALL.c1 && r >= SMALL.r0;
+
+  function rot(x, y, deg) {
+    const c = Math.cos(deg * DEG), s = Math.sin(deg * DEG);
+    return { x: x * c - y * s, y: x * s + y * c };
+  }
+
+  function fmtAlt(m) {
+    m = Math.max(0, m);
+    if (m < 1000) return Math.round(m) + " m";
+    if (m % 1000 === 0) return m / 1000 + " km";
+    return (m / 1000).toFixed(m < 10000 ? 2 : 1) + " km";
+  }
+
+  const airAt = (alt) => (alt > 20000 ? 0 : Math.exp(-Math.max(0, alt) / AIR_SCALE));
+
+  // Positive pulls toward home, negative toward the Moon.
+  function gravityAt(alt) {
+    const home = G0 * Math.max(G_MIN, (PLANET_R / (PLANET_R + Math.max(0, alt))) ** 2);
+    if (alt < TURN_ALT - 500) return home;
+    if (alt > TURN_ALT + 500) return -MOON_G;
+    return mix(home, -MOON_G, (alt - (TURN_ALT - 500)) / 1000);
+  }
+
+  function zoneAt(alt) {
+    let z = 0;
+    for (let i = 0; i < MOON_ZONE; i++) if (alt >= ZONES[i].m) z = i;
+    return z;
+  }
+
+  // ------------------------------------------------------------
+  // Designs
+  // ------------------------------------------------------------
+  function emptyGrid() {
+    return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  }
+
+  function starterDesign() {
+    const g = emptyGrid();
+    g[11][4] = "capsule";
+    g[12][4] = "tank";
+    g[13][4] = "engine";
+    return g;
+  }
+
+  // Decoupler bands live on the lines between squares, not in them.
+  // "c,r,h" is the bottom edge of square (c,r); "c,r,v" is its right edge.
+  const seamKey = (c, r, dc, dr) =>
+    dc === 1 ? c + "," + r + ",v" : dc === -1 ? (c - 1) + "," + r + ",v" : dr === 1 ? c + "," + r + ",h" : c + "," + (r - 1) + ",h";
+
+  // The bands that really hold two parts together, with the parts on each side.
+  function liveSeams(seams, map) {
+    const out = [];
+    for (const k of seams || []) {
+      const [cs, rs, dir] = String(k).split(",");
+      const c = +cs, r = +rs, dc = dir === "v" ? 1 : 0, dr = dir === "h" ? 1 : 0;
+      if (!dc && !dr) continue;
+      const a = map.get(key(c, r)), b = map.get(key(c + dc, r + dr));
+      if (a && b && joins(a, dc, dr) && joins(b, -dc, -dr)) out.push({ k: seamKey(c, r, dc, dr), a, b, dir, pos: r + (dr ? 1 : 0.5) });
+    }
+    return out;
+  }
+
+  // Add-ons are kept as { "c,r": type }. Only the ones sitting on a part that can carry them survive.
+  function cleanAddons(grid, addons) {
+    const out = {};
+    for (const k in addons || {}) {
+      const [c, r] = k.split(",").map(Number);
+      const t = addons[k];
+      if (grid[r] && HOSTS.includes(grid[r][c]) && PARTS[t] && PARTS[t].addon) out[c + "," + r] = t;
+    }
+    return out;
+  }
+  const has = (p, t) => p.type === t || p.addon === t;
+
+  function cleanSeams(grid, seams) {
+    return [...new Set(liveSeams(seams, indexCells(cellsFromGrid(grid))).map((s) => s.k))];
+  }
+
+  // Old saves had decouplers that filled a whole square. A row of nothing but decouplers
+  // is squeezed out and becomes bands; any other decoupler square is just removed.
+  function migrate(grid) {
+    const kept = [];
+    let cols = [], lost = 0;
+    for (let r = ROWS - 1; r >= 0; r--) {
+      const row = grid[r];
+      const decs = row.map((t, c) => (t === "decoupler" ? c : -1)).filter((c) => c >= 0);
+      if (decs.length && row.every((t) => !t || t === "decoupler")) { cols = cols.concat(decs); continue; }
+      lost += decs.length;
+      kept.push({ row: row.map((t) => (t === "decoupler" ? null : t)), below: cols });
+      cols = [];
+    }
+    const out = emptyGrid(), seams = [];
+    kept.forEach((k, i) => {
+      const r = ROWS - 1 - i;
+      out[r] = k.row;
+      for (const c of k.below) seams.push(c + "," + r + ",h");
+    });
+    return { grid: out, seams: cleanSeams(out, seams), lost };
+  }
+
+  function validGrid(g) {
+    return Array.isArray(g) && g.length === ROWS &&
+      g.every((row) => Array.isArray(row) && row.length === COLS && row.every((t) => t === null || (!!PARTS[t] && !PARTS[t].upgrade)));
+  }
+
+  function cellsFromGrid(grid, addons) {
+    const out = [], add = cleanAddons(grid, addons);
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        if (grid[r][c]) out.push({ c, r, type: grid[r][c], addon: add[c + "," + r] || null });
+    return out;
+  }
+
+  function indexCells(cells) {
+    const m = new Map();
+    for (const p of cells) m.set(key(p.c, p.r), p);
+    return m;
+  }
+
+  // Not every touching edge is a joint: a nose cone only sits on what's below it,
+  // and fins and legs only hold on sideways. So a fin resting on the stage below doesn't glue the stages together.
+  function joins(p, dc, dr) {
+    if (p.type === "nose") return dr === 1;
+    if (p.type === "fin" || p.type === "legs") return dr === 0;
+    return true;
+  }
+
+  function floodFrom(start, map, cut) {
+    const seen = new Set([start]);
+    const q = [start];
+    while (q.length) {
+      const p = q.pop();
+      for (const [dc, dr] of DIRS) {
+        const n = map.get(key(p.c + dc, p.r + dr));
+        if (n && !seen.has(n) && joins(p, dc, dr) && joins(n, -dc, -dr) && !(cut && cut.has(seamKey(p.c, p.r, dc, dr)))) { seen.add(n); q.push(n); }
+      }
+    }
+    return seen;
+  }
+
+  // Stages: groups of parts separated by decouplers. Engines only drink from their own stage.
+  function assignSegments(cells, seams) {
+    const map = indexCells(cells);
+    const cut = new Set(liveSeams(seams, map).map((s) => s.k));
+    for (const p of cells) p.seg = -1;
+    let id = 0;
+    for (const p of cells) {
+      if (p.seg !== -1) continue;
+      floodFrom(p, map, cut).forEach((n) => (n.seg = id));
+      id++;
+    }
+    return id;
+  }
+
+  // What the next press of SPACE lets go of. The stage furthest from the capsule (counted in bands)
+  // goes first; between equals the lowest band wins, and matching side boosters go together.
+  function nextDrop(cells, seams, cap) {
+    const live = liveSeams(seams, indexCells(cells));
+    if (!live.length) return null;
+    assignSegments(cells, seams);
+    const links = live.filter((s) => s.a.seg !== s.b.seg);
+    const ends = (s) => [[s.a.seg, s.b.seg], [s.b.seg, s.a.seg]];
+    const depth = new Map([[cap.seg, 0]]);
+    let edge = [cap.seg];
+    while (edge.length) {
+      const next = [];
+      for (const s of links)
+        for (const [x, y] of ends(s))
+          if (edge.includes(x) && !depth.has(y)) { depth.set(y, depth.get(x) + 1); next.push(y); }
+      edge = next;
+    }
+    const deep = Math.max(...depth.values());
+    if (!deep) return null;
+    const pos = new Map();
+    for (const s of links)
+      for (const [x, y] of ends(s))
+        if (depth.get(y) === deep && depth.get(x) === deep - 1) pos.set(y, Math.max(pos.has(y) ? pos.get(y) : -1, s.pos));
+    const low = Math.max(...pos.values());
+    const segs = new Set([...pos].filter((e) => e[1] >= low - 0.01).map((e) => e[0]));
+    return {
+      parts: new Set(cells.filter((p) => segs.has(p.seg))),
+      bands: live.filter((s) => segs.has(s.a.seg) || segs.has(s.b.seg)),
+    };
+  }
+
+  function countStages(cells, seams, cap) {
+    let n = 0, left = cells;
+    for (;;) {
+      const d = nextDrop(left, seams, cap);
+      if (!d) break;
+      left = left.filter((p) => !d.parts.has(p));
+      n++;
+    }
+    return n;
+  }
+
+  function partMass(p) {
+    const d = PARTS[p.type];
+    return d.mass + (p.addon ? PARTS[p.addon].mass : 0) + (p.fuel || 0) * FUEL_MASS + (d.solid ? d.solid * (p.solid || 0) : 0);
+  }
+
+  function centerOfMass(cells) {
+    let m = 0, c = 0, r = 0;
+    for (const p of cells) {
+      const pm = partMass(p);
+      m += pm; c += p.c * pm; r += p.r * pm;
+    }
+    return { m, c: c / m, r: r / m };
+  }
+
+  const isMotor = (t) => t === "engine" || t === "vac" || t === "booster";
+  const canFire = (p, map) => isMotor(p.type) && !map.has(key(p.c, p.r + 1));
+
+  // Which way a part faces, from its neighbours. Fins and legs stick out away from the rocket.
+  function sideOf(p, map) {
+    const solid = (c) => { const n = map.get(key(c, p.r)); return !!n && joins(n, 1, 0); };
+    const L = solid(p.c - 1), R = solid(p.c + 1);
+    if (p.type === "fin" || p.type === "legs") return R && !L ? "L" : L && !R ? "R" : "C";
+    return "";
+  }
+
+  // Air drag: the top part of each column meets the air head-on.
+  // Fins and legs stick out sideways, so they only add a little of their own.
+  function dragCoeff(cells) {
+    const top = new Map();
+    let cd = 0;
+    for (const p of cells) {
+      if (p.type === "fin" || p.type === "legs") { cd += 0.05; continue; }
+      if (!top.has(p.c) || p.r < top.get(p.c).r) top.set(p.c, p);
+    }
+    top.forEach((p) => (cd += p.type === "nose" ? 0.15 : p.type === "chute" ? 0.4 : 0.6));
+    return cd;
+  }
+
+  // Positive = wants to point where it's flying. Fins low down help most.
+  function stability(cells, com) {
+    let s = -0.2;
+    for (const p of cells) {
+      if (p.type === "fin") s += (p.r - com.r) * 1.2 + 0.3;
+      if (p.type === "legs") s += (p.r - com.r) * 0.3;
+      if (p.type === "nose") s += 0.25;
+    }
+    return s;
+  }
+
+  function fresh(p) {
+    const d = PARTS[p.type];
+    return { c: p.c, r: p.r, type: p.type, addon: p.addon || null, fuel: d.fuel || 0, solid: d.solid ? 1 : 0 };
+  }
+
+  function analyze(grid, seams, addons) {
+    const all = cellsFromGrid(grid, addons);
+    const cap = all.find((p) => p.type === "capsule");
+    const res = {
+      all, att: [], loose: [], bands: [], warnings: [], ok: false,
+      mass: 0, thrust: 0, twr: 0, fuel: 0, burn: 0, stages: 0, stab: 0, count: {},
+    };
+    if (!cap) {
+      res.loose = all;
+      res.warnings.push(["bad", "Add a capsule. That's you!"]);
+      return res;
+    }
+    const attSet = floodFrom(cap, indexCells(all));
+    res.att = all.filter((p) => attSet.has(p));
+    res.loose = all.filter((p) => !attSet.has(p));
+    res.att.forEach((p) => Object.assign(p, fresh(p)));
+    for (const p of res.att) for (const t of [p.type, p.addon]) if (t) res.count[t] = (res.count[t] || 0) + 1;
+
+    const map = indexCells(res.att);
+    res.stages = countStages(res.att, seams, cap);
+    const nseg = assignSegments(res.att, seams);
+    res.bands = liveSeams(seams, map);
+    const com = centerOfMass(res.att);
+    const segFuel = Array(nseg).fill(0);
+    res.att.forEach((p) => { if (p.fuel) segFuel[p.seg] += p.fuel; });
+
+    const motors = res.att.filter((p) => isMotor(p.type));
+    const open = motors.filter((p) => canFire(p, map));
+    const fueled = open.filter((p) => p.type === "booster" || segFuel[p.seg] > 0);
+    const push = (p) => PARTS[p.type].thrust * (p.type === "vac" ? 0.35 : 1);
+
+    res.mass = com.m;
+    res.thrust = fueled.reduce((s, p) => s + push(p), 0);
+    res.twr = res.thrust / (com.m * G0);
+    res.fuel = segFuel.reduce((a, b) => a + b, 0);
+    res.stab = stability(res.att, com);
+    const segBurn = {};
+    fueled.forEach((e) => { if (e.type !== "booster") segBurn[e.seg] = (segBurn[e.seg] || 0) + PARTS[e.type].burn; });
+    res.burn = Math.max(0, ...Object.keys(segBurn).map((s) => segFuel[s] / segBurn[s]),
+      ...fueled.filter((e) => e.type === "booster").map(() => PARTS.booster.time));
+    res.ok = open.length > 0;
+
+    const W = res.warnings;
+    if (!motors.length) W.push(["bad", "Add an engine!"]);
+    else if (!open.length) W.push(["bad", "No engine can fire. Engines need open space below them."]);
+    else if (!fueled.length) W.push(["bad", "Your bottom engines have no fuel tank in their stage."]);
+    else if (res.twr < 1) W.push(["bad", "Too heavy to lift off. Add engines or drop some weight."]);
+    else if (res.twr < 1.3) W.push(["warn", "Barely lifts off. It'll be slow."]);
+    if (res.loose.length) W.push(["warn", res.loose.length + " loose part" + (res.loose.length > 1 ? "s" : "") + " won't fly (crossed out). Parts must touch the rocket."]);
+    if (fueled.length) {
+      const tx = fueled.reduce((s, e) => s + e.c * push(e), 0) / res.thrust;
+      if (Math.abs(tx - com.c) > 0.3) W.push(["warn", "Lopsided push. It'll spin!"]);
+    }
+    if (!res.count.fin) W.push(["warn", "No fins. Expect wobbling!"]);
+    else if (res.stages) {
+      const capSeg = res.att.find((p) => p.type === "capsule").seg;
+      if (!res.att.some((p) => (p.type === "fin" || has(p, "gyro")) && p.seg === capSeg))
+        W.push(["info", "Your top stage has no fins or gyro. It may tumble."]);
+    }
+    if (res.bands.some((s) => s.a.seg === s.b.seg)) W.push(["warn", "A decoupler band doesn't cut all the way across, so it can't let go. Band every line the two halves share."]);
+    if (open.length < motors.length) W.push(["info", "Covered engines wait until the stage below is dropped."]);
+    return res;
+  }
+
+  // ------------------------------------------------------------
+  // A flight
+  // ------------------------------------------------------------
+  class Flight {
+    constructor(grid, rand, seams, opts) {
+      this.rand = rand || Math.random;
+      this.computer = !!(opts && opts.computer);
+      this.auto = "off";           // what the flight computer is doing: off, steady, brake or land
+      this.heldAngle = 0;
+      this.guide = null;
+      this.parts = analyze(grid, seams, opts && opts.addons).att.map(fresh);
+      this.seams = (seams || []).slice();
+      this.capsule = this.parts.find((p) => p.type === "capsule");
+      const full = indexCells(this.parts);
+      for (const p of this.parts) { p.side = sideOf(p, full); p.firing = false; p.power = 0; }
+      const count = (t) => this.parts.filter((p) => p.type === t).length;
+      this.startCount = this.parts.length;
+      this.startFins = count("fin");
+      this.startFuel = this.parts.reduce((s, p) => s + p.fuel + p.solid * 30, 0);
+
+      this.pos = { x: 0, y: 0 };
+      this.vel = { x: 0, y: 0 };
+      this.angle = 0;
+      this.angVel = 0;
+      this.com = null;
+      this.refresh();
+      this.relayout();
+      const maxR = Math.max(...this.parts.map((p) => p.r));
+      this.pos.y = -((maxR - this.com.r) * S + S / 2);
+      this.cap0 = this.worldOf(this.capsule).y;
+      this.moonY = this.cap0 - MOON_ALT * PX_PER_M;
+
+      this.state = "pad";          // pad -> flying -> landed / dead -> done
+      this.enginesOn = true;
+      this.hasLifted = false;
+      this.chuteOut = false;
+      this.chuteOpen = 0;
+      this.time = 0;
+      this.warp = 1;
+      this.speed = 0;
+      this.alt = 0;
+      this.maxAlt = 0;
+      this.moonSide = false;
+      this.moonLanded = false;
+      this.landed = false;
+      this.fuelFrac = 1;
+      this.active = 0;
+      this.fallT = 0;
+      this.padT = 0;
+      this.endT = 0;
+      this.pending = null;
+      this.result = null;
+      this.noise = 0; this.noiseTarget = 0; this.noiseT = 0;
+      this.zone = 0;
+      this.sciZones = [];
+      this.stars = [];
+      this.starCount = 0;
+      this.starCoins = 0;
+      this.nextStar = 180 + this.rand() * 120;
+      this.stagesUsed = 0;
+      this.stageAlt = 0;
+      this.crateAlt1 = 0;
+      this.crateAlt2 = 0;
+      this.moonCrates = 0;
+      this.events = [];
+    }
+
+    emit(t, data) { this.events.push(Object.assign({ t }, data)); }
+    flash(msg, kind) { this.emit("flash", { msg, kind: kind || "plain" }); }
+
+    refresh() {
+      this.map = indexCells(this.parts);
+      this.decouplers = countStages(this.parts, this.seams, this.capsule);   // presses of SPACE left
+      this.nseg = assignSegments(this.parts, this.seams);
+      this.bands = liveSeams(this.seams, this.map);
+      this.seams = this.bands.map((s) => s.k);
+      this.cd = dragCoeff(this.parts);
+      const n = (t) => this.parts.filter((p) => has(p, t)).length;
+      this.fins = n("fin"); this.gyros = n("gyro"); this.legs = n("legs");
+      this.scopes = n("scope"); this.chutes = n("chute"); this.crates = n("crate"); this.sciBoxes = n("science");
+    }
+
+    relayout() {
+      const nc = centerOfMass(this.parts);
+      if (this.com) {
+        const o = rot((nc.c - this.com.c) * S, (nc.r - this.com.r) * S, this.angle);
+        this.pos.x += o.x; this.pos.y += o.y;
+      }
+      this.com = nc;
+      let inertia = 0;
+      for (const p of this.parts) {
+        p.lx = (p.c - nc.c) * S;
+        p.ly = (p.r - nc.r) * S;
+        inertia += partMass(p) * ((p.c - nc.c) ** 2 + (p.r - nc.r) ** 2 + 0.2);
+      }
+      this.inertia = inertia;
+      this.stab = stability(this.parts, nc);
+    }
+
+    worldOf(p, ox, oy) {
+      const o = rot(p.lx + (ox || 0), p.ly + (oy || 0), this.angle);
+      return { x: this.pos.x + o.x, y: this.pos.y + o.y };
+    }
+
+    altitude() { return Math.max(0, (this.cap0 - this.worldOf(this.capsule).y) / PX_PER_M); }
+    mass() { let m = 0; for (const p of this.parts) m += partMass(p); return m; }
+    safeSpeed() { return SAFE_SPEED * (this.legs >= 2 ? 2 : 1); }
+    stagesLeft() { return this.decouplers; }
+
+    fuelLeft() {
+      const segFuel = Array(this.nseg).fill(0);
+      let liquid = 0, solid = 0;
+      for (const p of this.parts) {
+        if (p.fuel > 0) { segFuel[p.seg] += p.fuel; liquid += p.fuel; }
+        if (p.type === "booster") solid += p.solid;
+      }
+      for (const p of this.parts) {
+        if (!canFire(p, this.map)) continue;
+        if (p.type === "booster" ? p.solid > 0 : segFuel[p.seg] > 0.01) return true;
+      }
+      return this.decouplers > 0 && liquid + solid > 0.01;
+    }
+
+    // --- things the pilot can do
+    ignite() {
+      if (this.state !== "pad") return;
+      this.state = "flying";
+      const thrust = this.parts.filter((p) => canFire(p, this.map)).reduce((s, p) => s + PARTS[p.type].thrust * (p.type === "vac" ? 0.35 : 1), 0);
+      this.emit("liftoff");
+      if (thrust / (this.mass() * G0) < 1) this.flash("Too heavy to lift off!", "bad");
+      else this.flash("Liftoff!", "gold");
+    }
+
+    stage() {
+      if (this.state !== "flying") return;
+      const drop = nextDrop(this.parts, this.seams, this.capsule);
+      if (!drop) { this.flash("No stages left", "soft"); return; }
+      const th = this.angle * DEG;
+      const back = { x: -Math.sin(th), y: Math.cos(th) };
+      const debris = [];
+      const toss = (type, side, w, push, ring, addon) => debris.push({
+        type, side, addon, x: w.x, y: w.y, angle: this.angle, ring,
+        vx: this.vel.x + back.x * push + (this.rand() - 0.5) * 50, vy: this.vel.y + back.y * push,
+        av: this.angVel + (this.rand() - 0.5) * 120,
+      });
+      for (const p of drop.parts) toss(p.type, p.side, this.worldOf(p), 90, false, p.addon);
+      for (const s of drop.bands)
+        toss("decoupler", s.dir === "v" ? "V" : "H", this.worldOf(s.a, s.dir === "v" ? S / 2 : 0, s.dir === "h" ? S / 2 : 0), 40, true);
+      this.parts = this.parts.filter((p) => !drop.parts.has(p));
+      this.refresh();
+      this.relayout();
+      this.stagesUsed++;
+      this.stageAlt = Math.max(this.stageAlt, this.altitude());
+      this.emit("stage", { debris });
+      this.flash("Stage dropped!", "gold");
+    }
+
+    setAuto(mode) {
+      if (this.state !== "flying" && this.state !== "pad") return;
+      if (!this.computer) { this.flash("No flight computer on board", "soft"); return; }
+      this.auto = mode || AUTO[(AUTO.indexOf(this.auto) + 1) % AUTO.length];
+      this.heldAngle = this.angle;
+      this.flash({ off: "Computer off. You have control.", steady: "Computer: holding steady", brake: "Computer: pointing to brake", land: "Computer: landing for you" }[this.auto], this.auto === "off" ? "soft" : "gold");
+    }
+
+    // Where the ground is, how fast it's coming, and how much room a full burn needs to stop.
+    guidance(alt, rho) {
+      const moon = this.moonSide;
+      let dist = Infinity;
+      for (const p of this.parts) {
+        const y = this.worldOf(p).y;
+        dist = Math.min(dist, moon ? y - 15 - this.moonY : -(y + 15));
+      }
+      const segFuel = new Array(this.nseg).fill(0);
+      for (const p of this.parts) if (p.fuel > 0) segFuel[p.seg] += p.fuel;
+      let thrust = 0, drink = 0;
+      const tanks = new Set();
+      for (const p of this.parts)
+        if ((p.type === "engine" || p.type === "vac") && canFire(p, this.map) && segFuel[p.seg] > 0.01) {
+          thrust += PARTS[p.type].thrust * (p.type === "vac" ? 0.35 + 0.65 * (1 - rho) : 1);
+          drink += PARTS[p.type].burn;
+          tanks.add(p.seg);
+        }
+      let burnLeft = 0;
+      tanks.forEach((seg) => (burnLeft += segFuel[seg]));
+      burnLeft = drink ? burnLeft / drink : 0;                   // seconds of burn left in this stage
+      const v = moon ? -this.vel.y : this.vel.y;                 // speed toward the ground
+      const a = thrust / this.mass() - Math.abs(gravityAt(alt));   // how hard a full burn slows you
+      const need = v <= 0 ? 0 : a > 0 ? (v * v) / (2 * a) : Infinity;
+      const upright = moon ? 180 : 0;
+      const sp = Math.hypot(this.vel.x, this.vel.y);
+      return {
+        dist, v, a, need, thrust, upright,
+        short: v > 30 && a > 0 && burnLeft < (v / a) * 0.9 && this.decouplers === 0,   // not enough fuel left to stop
+        retro: sp > 8 ? Math.atan2(-this.vel.x, this.vel.y) / DEG : upright,   // nose here and the engines fight your motion
+        lead: v > 1 ? (dist - need - 60 - v * 0.15) / v : Infinity,           // seconds until the braking burn must start
+      };
+    }
+
+    // How high you'd get if the engines stopped right now. Reaching TURN_ALT means the Moon catches you.
+    coastPeak() {
+      let alt = this.alt, v = -this.vel.y;
+      if (this.moonSide) return TURN_ALT;
+      if (v <= 0) return alt;
+      const k = (this.cd * DRAG_K) / this.mass(), dt = 0.25;
+      for (let i = 0; i < 800 && v > 0; i++) {
+        const g = gravityAt(alt);
+        if (g <= 0) return TURN_ALT;
+        v -= g * dt;
+        v /= 1 + k * airAt(alt) * Math.abs(v) * dt;
+        alt += (v * dt) / PX_PER_M;
+      }
+      return Math.min(alt, TURN_ALT);
+    }
+
+    toggleEngines() {
+      if (this.state !== "flying") return;
+      this.enginesOn = !this.enginesOn;
+      this.flash(this.enginesOn ? "Engines on" : "Engines off", "soft");
+    }
+
+    deployChute() {
+      if (this.state !== "flying" || !this.hasLifted || this.chuteOut) return;
+      if (!this.chutes) { this.flash("No parachute on board!", "soft"); return; }
+      if (this.moonSide) { this.flash("No air here. Parachutes need air!", "soft"); return; }
+      if (this.altitude() > CHUTE_ALT) { this.flash("The air is too thin for a parachute up here. Wait until 5 km.", "soft"); return; }
+      this.chuteOut = true;
+      this.emit("chute");
+      this.flash("Parachute out!", "gold");
+    }
+
+    // Leave the Moon again. The rocket sits on its tail until the engines lift it.
+    relaunch() {
+      if (this.state !== "parked") return;
+      if (!this.fuelLeft()) { this.flash("No fuel left to leave the Moon", "bad"); return; }
+      this.state = "flying";
+      this.enginesOn = true;
+      this.leaving = true;
+      this.leaveT = 0;
+      this.emit("liftoff", { moon: true });
+      this.flash("Heading home!", "gold");
+    }
+
+    endEarly() {
+      if (this.state === "parked") return this.finish();
+      if (this.state === "flying") this.finish("Flight ended", "You called it a day.", true);
+    }
+
+    // --- endings
+    explode(title, detail) {
+      if (this.state !== "flying") return;
+      const debris = this.parts.map((p) => {
+        const w = this.worldOf(p);
+        return {
+          type: p.type, side: p.side, addon: p.addon, x: w.x, y: w.y, angle: this.angle,
+          vx: this.vel.x * 0.3 + (this.rand() - 0.5) * 520, vy: this.vel.y * 0.3 + (this.rand() - 0.85) * 380 * (this.moonSide ? -1 : 1),
+          av: (this.rand() - 0.5) * 1000,
+        };
+      });
+      this.state = "dead";
+      this.endT = 2.4;
+      this.pending = { title, detail, good: false };
+      this.parts.forEach((p) => (p.firing = false));
+      this.active = 0;
+      this.emit("explode", { x: this.pos.x, y: this.pos.y, debris });
+    }
+
+    touchdown(moon) {
+      this.state = "landed";
+      this.vel = { x: 0, y: 0 };
+      this.speed = 0;
+      this.angVel = 0;
+      this.parts.forEach((p) => (p.firing = false));
+      this.active = 0;
+      this.warp = 1;
+      if (moon) {
+        // not the end: the rocket waits on the Moon, and can lift off again for home
+        this.state = "parked";
+        this.enginesOn = false;
+        this.moonVisits = (this.moonVisits || 0) + 1;
+        this.moonLanded = true;
+        this.moonCrates = this.crates;
+        this.maxAlt = MOON_ALT;
+        if (this.sciBoxes && !this.sciZones.includes(MOON_ZONE)) { this.sciZones.push(MOON_ZONE); this.emit("sci", { zone: MOON_ZONE }); }
+        this.endT = 4.5;
+        this.pending = { title: "The Moon!", detail: "You landed on the Moon. Flag planted, footprints made.", good: true };
+      } else {
+        this.landed = true;
+        this.endT = 1.8;
+        this.pending = this.moonLanded
+          ? { title: "Home from the Moon!", detail: "All the way there and all the way back. Nobody has ever done better.", good: true }
+          : { title: "Touchdown!", detail: "A soft landing. Everyone on board is thrilled.", good: true };
+      }
+      this.emit("land", { moon });
+    }
+
+    finish(title, detail, good) {
+      if (this.state === "done") return;
+      this.state = "done";
+      this.warp = 1;
+      this.result = title ? { title, detail, good } : this.pending;
+      this.emit("done");
+    }
+
+    summary() {
+      return {
+        maxAlt: this.maxAlt, landed: this.landed, moonLanded: this.moonLanded, moonCrates: this.moonCrates,
+        stars: this.starCount, starCoins: this.starCoins, sci: this.sciZones.slice(),
+        stagesUsed: this.stagesUsed, stageAlt: this.stageAlt, partCount: this.startCount, fins: this.startFins,
+        crateAlt1: this.crateAlt1, crateAlt2: this.crateAlt2, time: this.time,
+      };
+    }
+
+    // Real time in, game time out: quiet coasting is sped up.
+    advance(dt, steer) {
+      dt = Math.min(dt, 0.1);
+      const n = Math.max(1, Math.ceil(dt * this.warp * 40));   // steps of 1/40 s or finer, so slow screens still fly in real time
+      const d = (dt * this.warp) / n;
+      for (let i = 0; i < n; i++) this.step(d, steer);
+    }
+
+    step(d, steer) {
+      if (this.state === "done") return;
+      if (this.state === "parked") {
+        // with no way to leave, the flight wraps up by itself; otherwise it waits for the pilot
+        if (!this.fuelLeft()) { this.endT -= d; if (this.endT <= 0) this.finish(); }
+        return;
+      }
+      if (this.state === "dead" || this.state === "landed") {
+        this.endT -= d;
+        if (this.endT <= 0) this.finish();
+        return;
+      }
+      const parts = this.parts, com = this.com, vel = this.vel;
+      const flying = this.state === "flying";
+      if (flying) this.time += d;
+      const alt = this.altitude();
+      const rho = airAt(alt);
+
+      // the flight computer, if there is one and it's switched on
+      const G = (this.guide = this.guidance(alt, rho));
+      if (this.computer && this.auto !== "off" && flying && this.hasLifted) {
+        if (steer) this.heldAngle = this.angle;     // the pilot's hands always win
+        else {
+          let target = this.heldAngle;
+          if (this.auto === "brake") target = G.retro;
+          if (this.auto === "land") {
+            // fight the motion while high up, stand up straight close to the ground
+            const lean = G.dist < 400 || this.speed < 60 ? 12 : G.dist < 1500 ? 45 : 180;
+            target = G.upright + clamp(wrapDeg((G.v > 0 ? G.retro : G.upright) - G.upright), -lean, lean);
+          }
+// in air it grips harder: falling tail-first, the fins are trying to turn the rocket round
+          const grip = rho > 0.02 && !this.chuteOut ? 6 : 20;
+          // with a parachute still packed, fall nose-first: that's the way the air wants the rocket to point
+          if (this.auto === "land" && G.v > 0 && this.chutes && !this.moonSide && !this.chuteOut && this.speed > 100) target = G.retro + 180;
+          steer = clamp(wrapDeg(target - this.angle) / grip - this.angVel / (grip * 3 + 20), -1, 1);
+          if (this.auto === "land" && G.v > 0) {
+            if (this.chutes && !this.moonSide) {
+              // coming in hot it opens the parachute as soon as the air is thick enough; otherwise it waits until lower down
+              if (!this.chuteOut && alt < CHUTE_ALT && (alt < 2500 || this.speed > 600)) this.deployChute();
+            } else {
+              if (!G.thrust && this.decouplers > 0 && (this.moonSide || alt < 4000)) return this.stage();   // let go of a dry stage
+// Falling tail-first through thick air, fins try to flip the rocket over. Past a certain speed they win,
+              // so the computer brakes early to stay under it, long before the landing burn is due.
+              // How fast is too fast depends on the rocket: strong steering (gyros) raises it, big fins lower it.
+              const q = (this.speed * this.speed * rho) / 1e5;
+              const turn = (120 + 25 * this.fins * (0.3 + 0.7 * rho) + 90 * this.gyros) / Math.max(1, Math.sqrt(this.mass() / 6));
+              const cap = this.stab > 0.05 ? clamp((AUTO_HOLD * turn) / (5.6 * this.stab), 1.2, 4) : 4;
+              const tooFast = q > (this.enginesOn ? cap * 0.7 : cap);
+              const due = G.need > G.dist - 60 - G.v * 0.15;
+              this.enginesOn = Math.abs(wrapDeg(target - this.angle)) < (due ? 30 : 15) && G.v > 30 && (tooFast || due);
+            }
+          }
+        }
+      }
+
+      // which motors fire, and what they drink
+      const segFuel = new Array(this.nseg).fill(0);
+      for (const p of parts) if (p.fuel > 0) segFuel[p.seg] += p.fuel;
+      const burn = {};
+      let thrust = 0, torque = 0, active = 0;
+      for (const p of parts) {
+        p.firing = false;
+        if (!flying || !canFire(p, this.map)) continue;
+        const def = PARTS[p.type];
+        let f;
+        if (p.type === "booster") {
+          if (p.solid <= 0) continue;
+          p.solid = Math.max(0, p.solid - d / def.time);
+          f = def.thrust;
+        } else {
+          if (!this.enginesOn || segFuel[p.seg] <= 0.01) continue;
+          burn[p.seg] = (burn[p.seg] || 0) + def.burn * d;
+          f = def.thrust * (p.type === "vac" ? 0.35 + 0.65 * (1 - rho) : 1);
+        }
+        p.firing = true;
+        p.power = f / 1800;
+        thrust += f;
+        torque -= (p.c - com.c) * f;
+        active++;
+      }
+      for (const seg in burn) {
+        const tot = segFuel[seg];
+        const take = Math.min(tot, burn[seg]);
+        for (const p of parts) if (p.fuel > 0 && p.seg == seg) p.fuel = Math.max(0, p.fuel - (take * p.fuel) / tot);
+      }
+      this.active = active;
+      let left = 0;
+      for (const p of parts) left += p.fuel + p.solid * 30;
+      this.fuelFrac = this.startFuel ? left / this.startFuel : 0;
+
+      // forces
+      const m = this.mass();
+      const g = gravityAt(alt);
+      const th = this.angle * DEG;
+      const dir = { x: Math.sin(th), y: -Math.cos(th) };
+      vel.x += (dir.x * thrust / m) * d;
+      vel.y += (dir.y * thrust / m + g) * d;
+      if (this.chuteOut) this.chuteOpen = Math.min(1, this.chuteOpen + d * 1.4);
+      let speed = Math.hypot(vel.x, vel.y);
+      const cd = this.cd + CHUTE_CD * this.chutes * this.chuteOpen;
+      if (speed > 0.1) {
+        const slow = 1 / (1 + (cd * rho * DRAG_K / m) * speed * d);
+        vel.x *= slow; vel.y *= slow; speed *= slow;
+      }
+
+      // turning
+      let stress = 0;
+      if (this.hasLifted) {
+        const finGrip = this.fins * (0.3 + 0.7 * rho);
+        let aa = (torque / this.inertia) * 0.6;
+        aa += (steer * (120 + 25 * finGrip + 90 * this.gyros)) / Math.max(1, Math.sqrt(m / 6));
+        let damp = 1.2 + finGrip * 0.5 + this.gyros * 0.8;
+        if (speed > 30) {
+          const phi = Math.atan2(vel.x, -vel.y) / DEG;
+          const aoa = wrapDeg(phi - this.angle);
+          const q = (speed * speed * rho) / 1e5;
+          aa += this.stab * Math.sin(aoa * DEG) * q * 40 * (1 - this.chuteOpen);
+          this.noiseT -= d;
+          if (this.noiseT <= 0) { this.noiseTarget = this.rand() * 2 - 1; this.noiseT = 0.2 + this.rand() * 0.4; }
+          this.noise = mix(this.noise, this.noiseTarget, Math.min(1, d * 3));
+          aa += this.noise * q * (this.fins ? 4 : 10);
+          stress = Math.abs(Math.sin(aoa * DEG)) * q;
+          if (this.chuteOpen > 0.1) {
+            // hang under the canopy, tail first
+            aa += clamp(wrapDeg(phi + 180 - this.angle) / 40, -1, 1) * 520 * this.chuteOpen;
+            damp += 4 * this.chuteOpen;
+            stress = 0;
+          }
+        }
+        this.angVel += aa * d;
+        this.angVel *= Math.exp(-damp * d);
+        this.angle += this.angVel * d;
+      }
+
+      this.pos.x += vel.x * d;
+      this.pos.y += vel.y * d;
+      this.speed = speed;
+
+      // the ground, and the Moon's ground
+      let lowest = -Infinity, highest = Infinity;
+      for (const p of parts) {
+        const y = this.worldOf(p).y;
+        if (y + 15 > lowest) lowest = y + 15;
+        if (y - 15 < highest) highest = y - 15;
+      }
+      if (lowest > 0) {
+        if (!this.hasLifted) {
+          this.pos.y -= lowest;
+          vel.x = 0; vel.y = Math.min(vel.y, 0);
+          this.speed = Math.abs(vel.y);
+        } else if (speed < this.safeSpeed() && Math.abs(wrapDeg(this.angle)) < (this.legs >= 2 ? 35 : 25)) {
+          this.pos.y -= lowest;
+          this.alt = this.altitude();
+          return this.touchdown(false);
+        } else {
+          return this.explode("Boom!", this.chutes && !this.chuteOut ? "You forgot the parachute! Press P on the way down." : "Met the ground a little too fast.");
+        }
+      }
+      if (this.leaving) {
+        if (highest < this.moonY) {
+          // still standing on the Moon
+          this.pos.y += this.moonY - highest;
+          vel.x = 0; vel.y = Math.max(vel.y, 0);
+          this.speed = Math.abs(vel.y);
+          this.angVel = 0;
+          this.leaveT = active ? 0 : this.leaveT + d;
+          if (this.leaveT > 1.2) { this.state = "parked"; this.leaving = false; this.enginesOn = false; this.flash(this.fuelLeft() ? "Engines off. Still on the Moon." : "Out of fuel. You're staying on the Moon!", "soft"); return; }
+        } else if (highest > this.moonY + 24) this.leaving = false;
+      } else if (this.moonSide && highest < this.moonY) {
+        if (speed < this.safeSpeed() && Math.abs(wrapDeg(this.angle - 180)) < (this.legs >= 2 ? 35 : 25)) {
+          this.pos.y += this.moonY - highest;
+          this.alt = this.altitude();
+          return this.touchdown(true);
+        }
+        return this.explode("New crater!", this.fuelLeft() ? "You hit the Moon too fast. Turn your engines toward it and slow right down." : "Out of fuel above the Moon, with nothing left to slow down. Bring more for the landing.");
+      }
+
+      const now = this.altitude();
+      this.alt = now;
+      if (now > 3) this.hasLifted = true;
+      if (now > this.maxAlt) this.maxAlt = Math.min(now, MOON_ALT);
+      if (this.crates >= 1) this.crateAlt1 = Math.max(this.crateAlt1, now);
+      if (this.crates >= 2) this.crateAlt2 = Math.max(this.crateAlt2, now);
+
+      const z = zoneAt(now);
+      if (z > this.zone) {
+        this.zone = z;
+        this.emit("zone", { zone: z });
+        this.flash("Reached " + ZONES[z].name + "!", "gold");
+      }
+      if (this.hasLifted && this.sciBoxes && !this.sciZones.includes(z)) {
+        this.sciZones.push(z);
+        this.emit("sci", { zone: z });
+      }
+      if (!this.moonSide && now >= TURN_ALT) {
+        this.moonSide = true;
+        this.emit("pull");
+      } else if (this.moonSide && now < TURN_ALT - 200) {
+        this.moonSide = false;
+        this.emit("homeward");
+      }
+
+      // stars to grab on the way up
+      const ahead = Math.max(1100, speed * 1.4);
+      while (vel.y < 0 && this.nextStar * PX_PER_M < now * PX_PER_M + ahead && this.nextStar < TURN_ALT - 1500) {
+        const a = this.nextStar;
+        const spread = 110 + Math.min(240, a * 0.05);
+        const t = speed > 1 ? Math.min(2, (a - now) * PX_PER_M / speed) : 0;
+        this.stars.push({
+          x: this.pos.x + vel.x * t * 0.5 + (this.rand() * 2 - 1) * spread, y: this.cap0 - a * PX_PER_M,
+          coins: a >= 8000 ? 6 : 3, got: false, seed: Math.floor(this.rand() * 1e6),
+        });
+        this.nextStar += 200 + a * 0.07 + this.rand() * (160 + a * 0.05);
+      }
+      for (const s of this.stars) {
+        if (s.got || Math.abs(s.y - this.pos.y) > 400) continue;
+        for (const p of parts) {
+          const w = this.worldOf(p);
+          if ((w.x - s.x) ** 2 + (w.y - s.y) ** 2 < 44 * 44) {
+            s.got = true;
+            this.starCount++;
+            this.starCoins += s.coins;
+            this.emit("star", { x: s.x, y: s.y, coins: s.coins });
+            break;
+          }
+        }
+      }
+
+      // ways to break
+      if (this.hasLifted && Math.abs(this.angVel) > 720)
+        return this.explode("Spun apart!", "It spun so fast it came to pieces. Try fins, or even out your engines.");
+      if (this.hasLifted && speed > 200 && stress > 5)
+        return this.explode("Torn apart!", "Flying sideways through thick air rips rockets in half. Add fins, and steer gently.");
+
+      // ways the flight ends quietly
+      const fuel = this.fuelLeft();
+      if (!this.hasLifted && !fuel) {
+        this.padT += d;
+        if (this.padT > 1.5) return this.finish("Never left the pad", "Not enough push for all that weight. Add engines or take some weight off.", false);
+      }
+      // (over the Moon the fall always plays out: a slow one can still be a landing)
+      if (this.hasLifted && !fuel && !this.moonSide && vel.y > 0 && !this.chutes) {
+        this.fallT += d;
+        if (this.fallT > 2.5) return this.finish("Out of fuel", "The engines are dry and you're coming back down.", true);
+      } else this.fallT = 0;
+
+      // speed up the long quiet stretches
+      let want = 1;
+      if (this.hasLifted && active === 0) {
+        if (this.chuteOpen > 0.5) want = now > 400 ? 8 : now > 40 ? 3 : 1;
+        else if (this.moonSide) want = now < MOON_ALT - (fuel ? 2500 : 500) ? 4 : 1;
+        else if (vel.y < 0) want = now > 8000 ? 6 : now > 1500 ? 4 : 1;
+        else want = now > 3000 ? 5 : 1;
+      }
+      this.warp = want > this.warp ? Math.min(want, this.warp + d) : want;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // What a flight pays
+  // ------------------------------------------------------------
+  function rewards(sum, save) {
+    const lines = [];
+    const newBest = sum.maxAlt > save.best;
+    if (newBest) lines.push(["New height record", Math.max(1, Math.floor((sum.maxAlt - save.best) / 40))]);
+    if (sum.stars) lines.push([sum.stars + " star" + (sum.stars > 1 ? "s" : "") + " grabbed", sum.starCoins]);
+    for (const z of sum.sci) {
+      const first = !save.sci[z];
+      lines.push(["Science: " + ZONES[z].name + (first ? " (first time!)" : ""), ZONES[z].sci * (first ? 3 : 1)]);
+    }
+    if (sum.landed) lines.push(["Safe landing", 10]);
+    if (sum.moonLanded) lines.push(["Moon landing", 50]);
+    if (sum.moonLanded && sum.landed) lines.push(["Home from the Moon", 100]);
+    const missions = MISSIONS.filter((ms) => !save.done[ms.id] && ms.test(sum));
+    for (const ms of missions) lines.push(["Mission: " + ms.name, ms.coins]);
+    return { lines, missions, newBest, total: lines.reduce((s, l) => s + l[1], 0) };
+  }
+
+  const Sim = {
+    S, COLS, ROWS, SMALL, PX_PER_M, G0, TURN_ALT, MOON_ALT, MOON_G, SAFE_SPEED, BIG_COST, DEG,
+    PARTS, ORDER, FREE, ZONES, MOON_ZONE, MISSIONS,
+    clamp, mix, wrapDeg, rot, fmtAlt, airAt, gravityAt, zoneAt, inSmall,
+    CHUTE_ALT, AUTO, HOSTS, cleanAddons, emptyGrid, starterDesign, validGrid, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = Sim;
+  else root.Sim = Sim;
+})(typeof window !== "undefined" ? window : globalThis);
