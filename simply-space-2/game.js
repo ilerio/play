@@ -232,7 +232,7 @@
   // ------------------------------------------------------------
   const KEY = "simplyspace2.save";
   function freshSave() {
-    return { coins: 0, best: 0, owned: Sim.FREE.slice(), big: false, design: Sim.starterDesign(), seams: [], addons: {}, done: {}, sci: {}, moon: 0, finds: {}, flights: 0, mute: false, sel: "tank", placed: false };
+    return { coins: 0, best: 0, owned: Sim.FREE.slice(), big: false, design: Sim.starterDesign(), seams: [], addons: {}, done: {}, sci: {}, moon: 0, finds: {}, flights: 0, mute: false, sel: "tank", placed: false, blueprints: [null, null, null, null] };
   }
   function loadSave() {
     try {
@@ -241,6 +241,13 @@
         const out = Object.assign(freshSave(), s);
         if (!Array.isArray(out.seams)) out.seams = [];
         if (!out.addons || typeof out.addons !== "object" || Array.isArray(out.addons)) out.addons = {};
+        // four saved designs; anything that isn't a proper one becomes an empty slot
+        const kept = Array.isArray(out.blueprints) ? out.blueprints : [];
+        out.blueprints = [0, 1, 2, 3].map((i) => {
+          const b = kept[i];
+          if (!b || !Sim.validGrid(b.design)) return null;
+          return { design: b.design, seams: Array.isArray(b.seams) ? b.seams : [], addons: b.addons && typeof b.addons === "object" && !Array.isArray(b.addons) ? b.addons : {} };
+        });
         // decouplers used to fill a square; now they are bands between squares
         if (out.design.some((row) => row.includes("decoupler"))) {
           const m = Sim.migrate(out.design);
@@ -413,13 +420,24 @@
     const usable = (c, r) => save.big || Sim.inSmall(c, r);
     const ZONE = { x: GX - 8, y: GY - 8, w: GW + 16, h: GH + 16 };
     let tab = "rocket", mPage = 0, time = 0, toast = "", toastT = 0, resetArm = 0, painting = false, bandMode = null;
+    let bpArm = null, bpArmT = 0;   // a blueprint button waiting for a second press
 
-    // tidy a design that no longer fits (a smaller workshop after "start over", parts not owned)
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < COLS; c++) {
-        const t = save.design[r][c];
-        if (t && (!usable(c, r) || !save.owned.includes(t))) save.design[r][c] = null;
-      }
+    // Tidy a design that no longer fits (a smaller workshop after "start over", parts not owned).
+    // Says how many things had to be left out: ones not bought yet, and ones with no room here.
+    function tidy() {
+      let unowned = 0, noRoom = 0;
+      for (let r = 0; r < ROWS; r++)
+        for (let c = 0; c < COLS; c++) {
+          const t = save.design[r][c];
+          if (!t) continue;
+          if (!usable(c, r)) { save.design[r][c] = null; noRoom++; }
+          else if (!save.owned.includes(t)) { save.design[r][c] = null; unowned++; }
+        }
+      for (const k of Object.keys(save.addons || {})) if (!save.owned.includes(save.addons[k])) { delete save.addons[k]; unowned++; }
+      if (!save.owned.includes("decoupler") && save.seams && save.seams.length) { unowned += save.seams.length; save.seams = []; }
+      return { unowned, noRoom };
+    }
+    tidy();
     if (save.sel !== "erase" && !PARTS[save.sel]) save.sel = "tank";
     save.seams = Sim.cleanSeams(save.design, save.seams);
     save.addons = Sim.cleanAddons(save.design, save.addons);
@@ -522,6 +540,59 @@
       });
     }
 
+    // --- blueprints: four slots to keep designs in
+    const partsIn = (d) => d.design.reduce((n, row) => n + row.filter(Boolean).length, 0);
+    const bpKey = (d) => JSON.stringify([d.design, d.seams.slice().sort(), Object.keys(d.addons).sort().map((k) => k + ":" + d.addons[k])]);
+    const copyOf = (d) => ({ design: d.design.map((row) => row.slice()), seams: d.seams.slice(), addons: Object.assign({}, d.addons) });
+    // a small drawing of a design, fitted into a box around (cx, cy)
+    function drawMini(d, cx, cy, maxW, maxH) {
+      const parts = [];
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (d.design[r][c]) parts.push({ c, r, type: d.design[r][c] });
+      if (!parts.length) return;
+      const c0 = Math.min(...parts.map((p) => p.c)), c1 = Math.max(...parts.map((p) => p.c)), r0 = Math.min(...parts.map((p) => p.r)), r1 = Math.max(...parts.map((p) => p.r));
+      const cell = Math.min(maxW / (c1 - c0 + 1), maxH / (r1 - r0 + 1), 17), sc = cell / S;
+      const X = (c) => cx + (c - (c0 + c1 + 1) / 2) * cell, Y = (r) => cy + (r - (r0 + r1 + 1) / 2) * cell;
+      const map = Sim.indexCells(parts);
+      for (const p of parts) sk.blit(ctx, Art.part(p.type, Sim.sideOf(p, map), 0), X(p.c + 0.5), Y(p.r + 0.5), 0, sc);
+      for (const k in d.addons) { const [c, r] = k.split(",").map(Number); Art.addon(ctx, d.addons[k], X(c + 0.5), Y(r + 0.5), 0, sc, 1); }
+      for (const k of d.seams) {
+        const [c, r, dir] = k.split(",");
+        if (dir === "h") sk.blit(ctx, Art.part("decoupler", "H", 0), X(+c + 0.5), Y(+r + 1), 0, sc);
+        else sk.blit(ctx, Art.part("decoupler", "V", 0), X(+c + 1), Y(+r + 0.5), 0, sc);
+      }
+    }
+    function blueprintTab(PX) {
+      const now = bpKey(save), onPad = partsIn(save);
+      const safe = !onPad || save.blueprints.some((b) => b && bpKey(b) === now);   // nothing on the pad would be lost
+      for (let i = 0; i < 4; i++) {
+        const x = PX + 8 + (i % 2) * 144, y = 106 + Math.floor(i / 2) * 170, w = 138, h = 164;
+        const b = save.blueprints[i], same = !!b && bpKey(b) === now;
+        sk.rect(ctx, sk.rng(70 + i), x, y, w, h, { fill: same ? "#fdf3c4" : C.white, lw: same ? 2 : 1.4 });
+        T(String(i + 1), x + 9, y + 21, { size: 18, title: true, color: C.soft });
+        if (b) drawMini(b, x + w / 2, y + 58, w - 30, 96);
+        else T("empty", x + w / 2, y + 64, { size: 17, align: "center", color: C.soft });
+        T(!b ? "" : same ? "on the pad now" : partsIn(b) + " parts", x + w / 2, y + 124, { size: 13.5, align: "center", color: same ? C.good : C.soft });
+        const armed = (kind) => bpArm && bpArm.i === i && bpArm.kind === kind;
+        if (button(armed("save") ? "replace?" : "Save", x + 6, y + h - 34, 60, 28, { size: 15, style: armed("save") ? "red" : "plain", off: same, quiet: true })) {
+          if (!onPad) { Snd.nope(); say("Build a rocket first, then save it."); }
+          else if (b && !armed("save")) { bpArm = { i, kind: "save" }; bpArmT = 3; Snd.click(); say("Blueprint " + (i + 1) + " has a rocket in it. Press again to replace it."); }
+          else { save.blueprints[i] = copyOf(save); bpArm = null; persist(); Snd.place(); say("Saved as blueprint " + (i + 1) + "."); }
+        }
+        if (button(armed("load") ? "sure?" : "Load", x + 72, y + h - 34, 60, 28, { size: 15, style: armed("load") ? "red" : b && !same ? "green" : "plain", off: !b || same, quiet: true })) {
+          if (!safe && !armed("load")) { bpArm = { i, kind: "load" }; bpArmT = 3; Snd.click(); say("The rocket on the pad isn't saved. Press again to swap it anyway."); }
+          else {
+            const d = copyOf(b);
+            save.design = d.design; save.seams = d.seams; save.addons = d.addons;
+            const out = tidy(), lost = out.unowned + out.noRoom, were = lost > 1 ? " things were" : " thing was";
+            changed(); bpArm = null; Snd.place();
+            say(!lost ? "Blueprint " + (i + 1) + " is on the pad."
+              : "Loaded, but " + lost + were + " left out: " + (!out.noRoom ? "not bought yet." : !out.unowned ? "no room in this workshop." : "not bought yet, or no room in this workshop."), lost ? 4.5 : 2.4);
+            if (view.pan) gotoPage(1);
+          }
+        }
+      }
+    }
+
     function launch() {
       if (!info.ok) { Snd.nope(); return; }
       go(FlightScene());
@@ -531,6 +602,7 @@
       time += dt;
       toastT -= dt;
       resetArm -= dt;
+      bpArmT -= dt; if (bpArmT <= 0) bpArm = null;
       paperBG();
 
       // --- header
@@ -542,7 +614,7 @@
         save.mute = !save.mute; Snd.setMute(save.mute); persist();
       }
       if (button(resetArm > 0 ? "really? click again" : "start over", resetArm > 0 ? 520 : 556, 12, resetArm > 0 ? 118 : 82, 28, { size: 14, style: resetArm > 0 ? "red" : "plain" })) {
-        if (resetArm > 0) { const mute = save.mute; save = freshSave(); save.mute = mute; persist(); go(Workshop()); return; }
+        if (resetArm > 0) { const mute = save.mute, kept = save.blueprints; save = freshSave(); save.mute = mute; save.blueprints = kept; persist(); go(Workshop()); return; }   // blueprints are the player's drawings, not progress: they stay
         resetArm = 3;
       }
       coinTag(666, 37, save.coins, 28);
@@ -689,9 +761,10 @@
       // --- right side: rocket facts or missions
       const PX = 648, PW = 298;
       const left = MISSIONS.filter((m) => !save.done[m.id]);
-      if (button("Rocket", PX, 60, 144, 30, { on: tab === "rocket", style: tab === "rocket" ? "on" : "plain", size: 17 })) tab = "rocket";
-      if (button("Missions" + (left.length ? " (" + left.length + ")" : ""), PX + 154, 60, 144, 30, { on: tab === "missions", style: tab === "missions" ? "on" : "plain", size: 17 })) tab = "missions";
-      if (pressed.has("tab")) tab = tab === "rocket" ? "missions" : "rocket";
+      if (button("Rocket", PX, 60, 78, 30, { on: tab === "rocket", style: tab === "rocket" ? "on" : "plain", size: 16 })) tab = "rocket";
+      if (button("Missions" + (left.length ? " (" + left.length + ")" : ""), PX + 84, 60, 112, 30, { on: tab === "missions", style: tab === "missions" ? "on" : "plain", size: 16 })) tab = "missions";
+      if (button("Blueprints", PX + 202, 60, 96, 30, { on: tab === "blueprints", style: tab === "blueprints" ? "on" : "plain", size: 16 })) tab = "blueprints";
+      if (pressed.has("tab")) tab = { rocket: "missions", missions: "blueprints", blueprints: "rocket" }[tab];
       sk.blit(ctx, Art.panel(PW, 350, "paper", 5), PX + PW / 2, 98 + 175);
 
       if (tab === "rocket") {
@@ -730,6 +803,8 @@
           lines.forEach((l, i) => T(l, PX + 32, y + i * 18, { size: 15, color: WCOL[kind] }));
           y += lines.length * 18 + 5;
         }
+      } else if (tab === "blueprints") {
+        blueprintTab(PX);
       } else {
         let y = 122;
         if (!left.length) {
@@ -1713,6 +1788,11 @@
   function tick(ts) {
     const dt = Math.min(0.1, (ts - last) / 1000 || 0);
     last = ts;
+    step(dt);
+    requestAnimationFrame(tick);
+  }
+  // One whole frame: presses, the scene, and the layers on top. (Tests call this to move the game along by hand.)
+  function step(dt) {
     if (view.pan) {
       if (view.goal !== null) {   // gliding to a tab
         const a = 1 - Math.exp(-dt * 12);
@@ -1742,7 +1822,6 @@
     mouse.rclicked = false;
     pressed.clear();
     cv.style.cursor = cursor;
-    requestAnimationFrame(tick);
   }
 
   function start() {
@@ -1757,5 +1836,5 @@
     : Promise.resolve();
   Promise.race([fonts, new Promise((res) => setTimeout(res, 1800))]).then(start);
 
-  window.SS2 = { get save() { return save; }, get scene() { return scene; }, go, Workshop, FlightScene, persist };
+  window.SS2 = { get save() { return save; }, get scene() { return scene; }, go, Workshop, FlightScene, persist, step };
 })();
