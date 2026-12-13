@@ -847,6 +847,11 @@
           pops.push({ x: fl.pos.x + 60, y: fl.pos.y, t: 0, txt: "science!" });
           break;
         case "zone": Snd.zone(); break;
+        case "orbit":
+          Snd.zone(); Snd.star();
+          for (let i = 0; i < 18; i++) { const a = Math.random() * PI * 2; puff(fl.pos.x, fl.pos.y, fl.vel.x + Math.cos(a) * 220, fl.vel.y + Math.sin(a) * 220, 6, 0.9, "gold"); }
+          break;
+        case "lap": Snd.star(); break;
         case "pull":
           flash("The Moon is pulling you in! Flip over and slow down.", "gold");
           Snd.zone();
@@ -867,6 +872,7 @@
       save.coins += rw.total;
       if (sum.maxAlt > save.best) save.best = sum.maxAlt;
       for (const z of sum.sci) save.sci[z] = 1;
+      if (sum.orbitSci) save.sci.orbit = 1;
       for (const m of rw.missions) save.done[m.id] = 1;
       if (sum.moonLanded) save.moon++;
       persist();
@@ -922,8 +928,8 @@
           ctx.fillStyle = "#a9d68f";
           ctx.fillRect(k * Art.STRIP_W - 801, 219, 1602, 1200);
         }
-        sk.blit(ctx, Art.doodle("tower", 0), -96, -138);
-        sk.rect(ctx, sk.rng(3), -120, -1, 240, 11, { fill: C.grey, lw: 1.6 });
+        sk.blit(ctx, Art.doodle("tower", 0), fl.padX - 96, -138);
+        sk.rect(ctx, sk.rng(3), fl.padX - 120, -1, 240, 11, { fill: C.grey, lw: 1.6 });
       }
       if (cam.y < fl.moonY + view + 400) {
         const g = Art.moonGround();
@@ -1073,6 +1079,7 @@
       T(String(fl.stagesLeft()), 106, 150, { size: 16 });
       if (fl.warp > 1.5) T("time x" + Math.round(fl.warp), 214, 150, { size: 15, align: "right", color: C.info });
       drawDial();
+      drawOrbitMap();
       if (fl.starCount) { sk.blit(ctx, Art.doodle("star", 0), 252, 30, 0, 0.6); T("x " + fl.starCount, 268, 37, { size: 20, color: fl.alt > 6500 ? C.white : C.ink }); }
 
       // altitude ruler
@@ -1094,6 +1101,98 @@
       ctx.beginPath(); ctx.arc(x, yOf(fl.alt), 6, 0, PI * 2); ctx.fill(); ctx.stroke();
     }
 
+    const mapOn = () => !!fl.orbit && fl.state === "flying";
+
+    // Round the world: a little Earth, the loop you'd follow if the engines stayed off, and how fast you're going sideways.
+    // The green band is Deep Space, where a loop stays up. Below it is air; above it the Moon takes over.
+    function drawOrbitMap() {
+      const o = fl.orbit;
+      if (!mapOn()) return;
+      // upright, it sits low on the left, just above the buttons, with its words beside it; otherwise next to the dial
+      const tall = H > W, cx = tall ? 68 : 206, cy = tall ? Math.max(350, H - (touch ? 192 : 140) - 62) : 236, R = tall ? 48 : 52;
+      const k = (R - 3) / (Sim.PLANET_R + Sim.ORBIT_HIGH);              // screen px for each meter from the middle of the Earth
+      const re = Sim.PLANET_R * k, rl = (Sim.PLANET_R + Sim.ORBIT_LOW) * k, rh = (Sim.PLANET_R + Sim.ORBIT_HIGH) * k;
+      const spot = (phi, m) => ({ x: cx + Math.sin(phi) * m * k, y: cy - Math.cos(phi) * m * k });
+      ctx.fillStyle = "rgba(255,253,246,0.93)";
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(132,198,111,0.5)";
+      ctx.beginPath(); ctx.arc(cx, cy, rh, 0, PI * 2); ctx.arc(cx, cy, rl, 0, PI * 2, true); ctx.fill();
+      sk.circle(ctx, sk.rng(72), cx, cy, R, { lw: 2 });
+      ctx.fillStyle = C.blue; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(cx, cy, re, 0, PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = C.green;
+      ctx.beginPath(); ctx.ellipse(cx - re * 0.3, cy - re * 0.25, re * 0.42, re * 0.28, -0.5, 0, PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + re * 0.35, cy + re * 0.4, re * 0.3, re * 0.2, 0.6, 0, PI * 2); ctx.fill();
+      // the launch pad, always at the top
+      ctx.fillStyle = C.red;
+      ctx.beginPath(); ctx.moveTo(cx - 3.5, cy - re + 1); ctx.lineTo(cx, cy - re - 7); ctx.lineTo(cx + 3.5, cy - re + 1); ctx.closePath(); ctx.fill();
+      // the loop
+      const col = o.stable ? C.good : o.peri > 0 ? C.warn : C.bad;
+      if (o.p > 1) {
+        const first = fl.theta - o.dir * o.f, top = Sim.PLANET_R + TURN_ALT;
+        ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+        ctx.beginPath();
+        let pen = false;
+        for (let i = 0; i <= 90; i++) {
+          const nu = (i / 90) * PI * 2, den = 1 + o.e * Math.cos(nu), m = den > 0.02 ? o.p / den / PX_PER_M : Infinity;
+          if (m < Sim.PLANET_R || m > top) { pen = false; continue; }
+          const q = spot(first + o.dir * nu, m);
+          if (pen) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y);
+          pen = true;
+        }
+        ctx.stroke();
+      }
+      const me = spot(fl.theta, Sim.PLANET_R + Math.max(0, fl.alt));
+      ctx.fillStyle = C.red; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(me.x, me.y, 4, 0, PI * 2); ctx.fill(); ctx.stroke();
+      // plain words, and the sideways speed against the speed an orbit needs
+      const words = fl.inOrbit ? "in orbit" : o.stable ? "that's an orbit!" : o.peri >= Sim.ORBIT_LOW ? "swings up to the Moon's pull" : o.peri > 500 ? "dips to " + fmtAlt(o.peri) + ": too low" : "";
+      const lx = tall ? cx + R + 12 : cx - R, bw = R * 2, by = tall ? cy - 12 : cy + R + 26;
+      if (words) T(words, tall ? lx : cx, tall ? by - 10 : cy + R + 17, { size: 13, align: tall ? "left" : "center", color: col, halo: C.white, haloW: 4 });
+      const side = Math.abs(fl.vel.x), mark = bw * 0.8, fill = clamp((side / o.vcirc) * mark, 0, bw - 2);
+      ctx.fillStyle = "rgba(255,253,246,0.93)"; ctx.fillRect(lx, by, bw, 10);
+      ctx.fillStyle = side >= o.vcirc * 0.985 ? C.good : C.info; ctx.fillRect(lx + 1, by + 1, fill, 8);
+      sk.rect(ctx, sk.rng(73), lx, by, bw, 10, { lw: 1.3 });
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(lx + mark, by - 4); ctx.lineTo(lx + mark, by + 14); ctx.stroke();
+      const dark = fl.alt > 6500;
+      T("sideways " + Math.round(side / PX_PER_M) + " m/s", lx, by + 26, { size: 13, color: dark ? C.white : C.ink });
+      T("orbit needs " + Math.round(o.vcirc / PX_PER_M), lx, by + 41, { size: 12, color: dark ? C.white : C.soft });
+    }
+
+    // High up, the edge of the world shows along the bottom of the screen, and the land slides by as you go round.
+    function drawLimb() {
+      const show = clamp((fl.alt - 6500) / 7000, 0, 1) * (1 - flip);
+      if (show < 0.01) return;
+      const R = Math.max(W, 760) * 1.5, peek = show * (H > W ? 190 : 120), cx = W / 2, cy = H + R - peek;
+      ctx.save();
+      ctx.fillStyle = "rgba(190,226,247,0.35)";
+      ctx.beginPath(); ctx.arc(cx, cy, R + 9, 0, PI * 2); ctx.fill();
+      ctx.fillStyle = C.blue;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, PI * 2); ctx.fill();
+      ctx.clip();
+      const r = sk.rng(4242), N = 16;
+      for (let i = 0; i < N; i++) {
+        const home = ((i + r() * 0.7) / N) * PI * 2, deep = 16 + r() * 60, wide = 50 + r() * 110, high = 12 + r() * 16, cloud = r() < 0.3;
+        const a = Sim.wrapDeg((home - fl.theta) / DEG) * DEG;
+        if (Math.abs(a) > 0.7) continue;
+        ctx.fillStyle = cloud ? "rgba(255,253,246,0.85)" : C.green;
+        ctx.beginPath(); ctx.ellipse(cx + Math.sin(a) * (R - deep), cy - Math.cos(a) * (R - deep), wide, high, a, 0, PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      // home: the launch tower, a speck on the edge
+      const a = Sim.wrapDeg(-fl.theta / DEG) * DEG;
+      if (Math.abs(a) < 0.7) {
+        ctx.save();
+        ctx.translate(cx + Math.sin(a) * R, cy - Math.cos(a) * R); ctx.rotate(a);
+        ctx.strokeStyle = C.red; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -15); ctx.moveTo(-4, -15); ctx.lineTo(4, -15); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, PI * 2); ctx.stroke();
+    }
+
     // Which way up am I? A dial that always matches the screen: the little rocket is your rocket,
     // the green slice is "upright enough to land", and the ring is where to point the nose to slow down.
     function drawDial() {
@@ -1109,6 +1208,17 @@
       sk.circle(ctx, sk.rng(71), cx, cy, R, { lw: 2 });
       const moving = fl.speed > 12 && fl.state === "flying";
       const off = Sim.wrapDeg(g.retro - fl.angle), lined = Math.abs(off) < 12;
+      const aimO = fl.state === "flying" ? g.orbitAim : null;
+      const linedO = !!aimO && Math.abs(Sim.wrapDeg(aimO.angle - fl.angle)) < 12;
+      if (aimO) {
+        // where to point for the burn that makes an orbit
+        const q = at(aimO.angle + turn, R - 11);
+        ctx.save();
+        ctx.translate(q.x, q.y); ctx.rotate(PI / 4);
+        ctx.fillStyle = linedO ? C.good : C.info; ctx.strokeStyle = C.white; ctx.lineWidth = 2;
+        ctx.fillRect(-6.5, -6.5, 13, 13); ctx.strokeRect(-6.5, -6.5, 13, 13);
+        ctx.restore();
+      }
       if (moving) {
         const m = at(g.retro + 180 + turn, R - 9), q = at(g.retro + turn, R - 11);
         ctx.fillStyle = C.soft; ctx.beginPath(); ctx.arc(m.x, m.y, 3.2, 0, PI * 2); ctx.fill();
@@ -1131,8 +1241,9 @@
 
       // plain words under the dial
       const say = (str, y, col, size) => T(str, 16, y, { size: size || 16, color: col, halo: C.white, haloW: 4 });
-      const falling = g.v > 20 && fl.chuteOpen < 0.1 && fl.state === "flying" && (fl.moonSide || !fl.chutes || fl.chuteOut === false && fl.alt < 3000);
-      let y = cy + R + 20;
+      const round = !!fl.orbit && Math.abs(fl.vel.x) > 600;      // going round the world, not just falling
+      const falling = !round && g.v > 20 && fl.chuteOpen < 0.1 && fl.state === "flying" && (fl.moonSide || !fl.chutes || fl.chuteOut === false && fl.alt < 3000);
+      let y = mapOn() && W > H ? 376 : cy + R + 20;
       if (fl.computer && fl.auto !== "off") { say("computer: " + fl.auto, y, C.info); y += 19; }
       // on the way up: how far would you coast if you stopped the engines now?
       if (fl.scopes && fl.state === "flying" && !fl.moonSide && fl.vel.y < 0 && fl.alt > 300) {
@@ -1141,6 +1252,16 @@
           say("coasting will reach the Moon!", y, C.good); y += 19;
           if (fl.active) { say("engines off (X) saves fuel for landing", y, C.good, 13.5); y += 17; }
         } else { say("coasting reaches " + fmtAlt(peak), y, fl.alt > 6500 ? C.info : C.ink); y += 19; }
+      }
+      if (fl.inOrbit) {
+        say("in orbit!" + (fl.laps ? "  laps: " + fl.laps : ""), y, C.good); y += 19;
+        if (fl.fuelLeft()) { say("to come home: nose on the ring, engines on", y, C.soft, 13); y += 17; }
+        else { say("no fuel left: one lap, then pickup", y, C.soft, 13); y += 17; }
+      } else if (aimO && fl.auto !== "orbit") {
+        const keen = Math.abs(Sim.wrapDeg(fl.angle - g.upright)) > 30 || Math.abs(fl.vel.x) > 200;
+        if (!keen) { say("blue mark: burn there for orbit", y, C.soft, 13); y += 17; }
+        else if (!linedO) { say("aim the nose at the blue mark", y, C.info); y += 19; }
+        else { say(fl.active ? "stay on the blue mark..." : "on the mark. Engines on!", y, C.good); y += 19; }
       }
       if (falling && (fl.moonSide || !fl.chutes)) {
         if (!(fl.computer && fl.auto !== "off")) {
@@ -1260,6 +1381,8 @@
         if (flip > 0) sk.blit(ctx, Art.doodle("earth", boil(time, 3)), W / 2 - 170, 96, 0, 1, flip);
       }
 
+      drawLimb();
+
       // --- the world
       ctx.save();
       ctx.translate(W / 2 + (Math.random() - 0.5) * shake, H / 2 - (H > W ? 50 : 0) + (Math.random() - 0.5) * shake);
@@ -1332,7 +1455,7 @@
         if (fl.computer && button("Computer: " + fl.auto, BX[0], BY, 124, BH, { size: 15.5, sub: "C", style: fl.auto === "off" ? "plain" : "on", quiet: true })) doComp = true;
       }
       if (pad || flying || parked) {
-        if (button(pad ? "back to workshop" : parked ? "end flight here" : "end flight", W - 136, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
+        if (button(pad ? "back to workshop" : parked ? "end flight here" : fl.inOrbit ? "end flight in orbit" : "end flight", W - 136, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
         if (!touch) T("esc", W - 142, 31, { size: 12, align: "right", color: dark ? C.white : C.soft });
       }
 

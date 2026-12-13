@@ -25,6 +25,11 @@
   const BIG_COST = 200;
   const AUTO_HOLD = 0.8;           // how close to its steering limit the flight computer lets a tail-first fall get
   const DEG = Math.PI / 180;
+  // Orbit: go sideways fast enough and the ground curves away as quickly as you fall toward it.
+  const MU = G0 * (PLANET_R * PX_PER_M) ** 2;   // gravity's strength, in px^3/s^2 (gravity is MU / r^2 below the Moon's pull)
+  const ORBIT_LOW = 15000;         // meters; where Deep Space starts. Below it there is still air, and an orbit gets dragged down
+  const ORBIT_HIGH = TURN_ALT - 500;   // above this the Moon starts to pull you away
+  const AROUND = 2 * Math.PI * PLANET_R * PX_PER_M;   // once round the world, measured along the ground (px)
 
   const PARTS = {
     capsule:   { name: "Capsule",      mass: 1.0, cost: 0,   desc: "That's you! Only one. Keep it in one piece." },
@@ -46,7 +51,7 @@
   const ORDER = ["capsule", "tank", "engine", "fin", "nose", "chute", "booster", "decoupler", "crate", "science", "gyro", "legs", "vac", "scope", "computer"];
   // Add-ons (parachute, science box, gyro) can ride on one of these instead of filling a square of their own. One per part.
   const HOSTS = ["capsule", "tank", "crate"];
-  const AUTO = ["off", "steady", "brake", "land"];
+  const AUTO = ["off", "steady", "orbit", "brake", "land"];
   const FREE = ORDER.filter((t) => PARTS[t].cost === 0);
 
   // Places you fly through. `sci` is what a Science Box earns there.
@@ -76,9 +81,13 @@
     { id: "round",   name: "Round Trip",         coins: 80,  desc: "Reach space, then land safely.",         test: (f) => f.maxAlt >= 8000 && f.landed },
     { id: "stars10", name: "Star Hoarder",       coins: 50,  desc: "Grab 10 stars in one flight.",           test: (f) => f.stars >= 10 },
     { id: "deep",    name: "Deep Space",         coins: 90,  desc: "Reach 15 km.",                           test: (f) => f.maxAlt >= 15000 },
+    { id: "side",    name: "Going Sideways",     coins: 60,  desc: "Fly sideways at 250 m/s, above 8 km.",   test: (f) => f.sideSpeed >= 250 },
     { id: "cargo2",  name: "Special Delivery",   coins: 90,  desc: "Carry 2 crates up to space.",            test: (f) => f.crateAlt2 >= 8000 },
     { id: "pull",    name: "Moonshot",           coins: 150, desc: "Fly into the Moon's pull at 25 km.",     test: (f) => f.maxAlt >= TURN_ALT },
+    { id: "orbit",   name: "First Orbit",        coins: 250, desc: "Coast up to Deep Space, then burn sideways to circle the Earth.", test: (f) => f.orbited },
+    { id: "lap",     name: "Once Around",        coins: 120, desc: "Stay in orbit for a whole lap of the Earth.", test: (f) => f.laps >= 1 },
     { id: "moon",    name: "One Small Step",     coins: 300, desc: "Land softly on the Moon.",               test: (f) => f.moonLanded },
+    { id: "deorbit", name: "Back from Orbit",    coins: 300, desc: "Reach orbit, then come home and land safely.", test: (f) => f.orbited && f.landed },
     { id: "home",    name: "There and Back",     coins: 500, desc: "Land on the Moon, then fly home and land safely.", test: (f) => f.moonLanded && f.landed },
     { id: "base",    name: "Moon Base",          coins: 200, desc: "Land a cargo crate on the Moon.",        test: (f) => f.moonLanded && f.moonCrates >= 1 },
   ];
@@ -105,7 +114,8 @@
     return (m / 1000).toFixed(m < 10000 ? 2 : 1) + " km";
   }
 
-  const airAt = (alt) => (alt > 20000 ? 0 : Math.exp(-Math.max(0, alt) / AIR_SCALE));
+  // thinner and thinner on the way up, and the last wisps are gone where Deep Space begins
+  const airAt = (alt) => (alt >= ORBIT_LOW ? 0 : Math.exp(-Math.max(0, alt) / AIR_SCALE) * Math.min(1, (ORBIT_LOW - alt) / 2000));
 
   // Positive pulls toward home, negative toward the Moon.
   function gravityAt(alt) {
@@ -113,6 +123,21 @@
     if (alt < TURN_ALT - 500) return home;
     if (alt > TURN_ALT + 500) return -MOON_G;
     return mix(home, -MOON_G, (alt - (TURN_ALT - 500)) / 1000);
+  }
+
+  // The loop a coasting rocket would follow from here: its lowest and highest points (meters above the ground),
+  // its shape (e, p) and where on it the rocket is now (f). Only true below the Moon's pull.
+  function orbitOf(alt, vx, vy) {
+    const r = (PLANET_R + Math.max(0, alt)) * PX_PER_M, vr = -vy;
+    const h = r * Math.abs(vx), en = (vx * vx + vr * vr) / 2 - MU / r;
+    const e = Math.sqrt(Math.max(0, 1 + (2 * en * h * h) / (MU * MU)));
+    const p = (h * h) / MU;
+    const toAlt = (x) => x / PX_PER_M - PLANET_R;
+    const a = en < 0 ? -MU / (2 * en) : Infinity;
+    const peri = toAlt(en < 0 ? a * (1 - e) : p / (1 + e)), apo = en < 0 ? toAlt(a * (1 + e)) : Infinity;
+    let f = e > 1e-6 && p > 0 ? Math.acos(clamp((p / r - 1) / e, -1, 1)) : 0;
+    if (vr < 0) f = -f;
+    return { peri, apo, e, p, f, dir: vx >= 0 ? 1 : -1, vcirc: Math.sqrt(MU / r), stable: peri >= ORBIT_LOW && apo <= ORBIT_HIGH, snug: peri >= ORBIT_LOW + 200 && apo <= ORBIT_HIGH - 300 };
   }
 
   function zoneAt(alt) {
@@ -470,6 +495,11 @@
       this.crateAlt1 = 0;
       this.crateAlt2 = 0;
       this.moonCrates = 0;
+      this.padX = 0;               // where the launch pad is: flying sideways up high, the ground slides by more slowly
+      this.theta = 0;              // how far round the world, in radians
+      this.orbit = null;           // the loop a coast would follow (see orbitOf), once high enough for it to matter
+      this.inOrbit = false; this.orbited = false; this.orbitCut = false; this.orbitSci = false;
+      this.lap0 = 0; this.laps = 0; this.sideMax = 0; this.deorbiting = false; this.cutArmed = true; this.leaving = false; this.wasStable = false; this.wasSnug = false;
       this.events = [];
     }
 
@@ -566,9 +596,13 @@
     setAuto(mode) {
       if (this.state !== "flying" && this.state !== "pad") return;
       if (!this.computer) { this.flash("No flight computer on board", "soft"); return; }
-      this.auto = mode || AUTO[(AUTO.indexOf(this.auto) + 1) % AUTO.length];
+      let next = mode || AUTO[(AUTO.indexOf(this.auto) + 1) % AUTO.length];
+      // flying to orbit is only on offer on the way up from Earth (or once you're round it)
+      if (!mode && next === "orbit" && (this.moonSide || this.inOrbit || (this.vel.y > 0 && !this.orbit))) next = "brake";
+      this.auto = next;
       this.heldAngle = this.angle;
-      this.flash({ off: "Computer off. You have control.", steady: "Computer: holding steady", brake: "Computer: pointing to brake", land: "Computer: landing for you" }[this.auto], this.auto === "off" ? "soft" : "gold");
+      this.peakT = 0;
+      this.flash({ off: "Computer off. You have control.", steady: "Computer: holding steady", orbit: "Computer: flying to orbit", brake: "Computer: pointing to brake", land: "Computer: landing for you" }[this.auto], this.auto === "off" ? "soft" : "gold");
     }
 
     // Where the ground is, how fast it's coming, and how much room a full burn needs to stop.
@@ -598,24 +632,51 @@
       const upright = moon ? 180 : 0;
       const sp = Math.hypot(this.vel.x, this.vel.y);
       return {
-        dist, v, a, need, thrust, upright,
+        dist, v, a, need, thrust, upright, orbitAim: this.orbitAim(alt, thrust),
         short: v > 30 && a > 0 && burnLeft < (v / a) * 0.9 && this.decouplers === 0,   // not enough fuel left to stop
         retro: sp > 8 ? Math.atan2(-this.vel.x, this.vel.y) / DEG : upright,   // nose here and the engines fight your motion
         lead: v > 1 ? (dist - need - 60 - v * 0.15) / v : Infinity,           // seconds until the braking burn must start
       };
     }
 
+    // Where to point the nose for the burn that turns a high climb into an orbit: mostly sideways, tipped up or
+    // down just enough to hold a height inside the orbit band while the speed builds. Null when it's no use.
+    orbitAim(alt, thrust) {
+      const o = this.orbit;
+      if (!o || this.moonSide || alt < ORBIT_LOW - 2500 || alt > ORBIT_HIGH || o.snug || this.inOrbit) return null;
+      if (this.leaving || this.auto === "land" || this.auto === "brake") return null;   // on the way home: no use pointing back up
+      const vt = Math.abs(this.vel.x), vr = -this.vel.y;
+      if (vr < -600) return null;                                                   // dropping too fast to catch
+      const r = (PLANET_R + alt) * PX_PER_M;
+      const dir = vt > 40 ? o.dir : Math.sin(this.angle * DEG) < 0 ? -1 : 1;     // the way you're already going, or leaning
+      const acc = Math.max(100, (thrust || 0) / this.mass());
+      // Clear of the air but swinging too high: push toward a plain round loop at this height (that mostly means braking)
+      if (o.peri >= ORBIT_LOW) return { angle: Math.atan2(dir * (o.vcirc - vt), -vr) / DEG, speed: o.vcirc, T: 0, even: true };
+      const T = Math.max(1.5, (o.vcirc - vt) / acc);                               // roughly how long the burn has left
+      // settle at a height inside the band with no climb left by the time the speed is there
+      const end = alt + (vr * T) / 2 / PX_PER_M;
+      // too soon? A burn can only soak up so much climb, so coast until the climb has eased (unless the top of the band is near)
+      if (vt < 400 && end < ORBIT_HIGH - 2500 && (vr > 0.25 * (o.vcirc - vt) || end < ORBIT_LOW + 1500)) return null;
+      const level = clamp(end, ORBIT_LOW + 2500, ORBIT_HIGH - 2000);
+      const fix = (6 * (level - alt) * PX_PER_M) / (T * T) - (4 * vr) / T;
+      const up = clamp(fix + MU / (r * r) - (vt * vt) / r, -0.85 * acc, 0.85 * acc);  // ...and carry what gravity still takes
+      const along = clamp((o.vcirc - vt) / 0.5, 0.02 * acc, acc);
+      return { angle: dir * Math.atan2(along, up) / DEG, speed: o.vcirc, T };
+    }
+
     // How high you'd get if the engines stopped right now. Reaching TURN_ALT means the Moon catches you.
     coastPeak() {
-      let alt = this.alt, v = -this.vel.y;
+      let alt = this.alt, v = -this.vel.y, vt = Math.abs(this.vel.x);
       if (this.moonSide) return TURN_ALT;
       if (v <= 0) return alt;
       const k = (this.cd * DRAG_K) / this.mass(), dt = 0.25;
       for (let i = 0; i < 800 && v > 0; i++) {
-        const g = gravityAt(alt);
+        const g = gravityAt(alt), r = (PLANET_R + alt) * PX_PER_M;
         if (g <= 0) return TURN_ALT;
-        v -= g * dt;
-        v /= 1 + k * airAt(alt) * Math.abs(v) * dt;
+        v += ((vt * vt) / r - g) * dt;
+        vt -= ((v * vt) / r) * dt;
+        const slow = 1 + k * airAt(alt) * Math.hypot(v, vt) * dt;
+        v /= slow; vt /= slow;
         alt += (v * dt) / PX_PER_M;
       }
       return Math.min(alt, TURN_ALT);
@@ -651,6 +712,7 @@
 
     endEarly() {
       if (this.state === "parked") return this.finish();
+      if (this.state === "flying" && this.inOrbit) return this.finish("In orbit!", "You left the rocket circling the Earth. A pickup ship is on its way for the crew.", true);
       if (this.state === "flying") this.finish("Flight ended", "You called it a day.", true);
     }
 
@@ -716,6 +778,7 @@
         stars: this.starCount, starCoins: this.starCoins, sci: this.sciZones.slice(),
         stagesUsed: this.stagesUsed, stageAlt: this.stageAlt, partCount: this.startCount, fins: this.startFins,
         crateAlt1: this.crateAlt1, crateAlt2: this.crateAlt2, time: this.time,
+        orbited: this.orbited, laps: this.laps, sideSpeed: this.sideMax, orbitSci: this.orbitSci,
       };
     }
 
@@ -745,6 +808,31 @@
       const alt = this.altitude();
       const rho = airAt(alt);
 
+      // Below the Moon's pull and above the thick air: is this path a loop that stays up?
+      const curve = clamp((TURN_ALT + 500 - alt) / 1000, 0, 1);   // the ground curves away... until the Moon takes over
+      this.orbit = flying && this.hasLifted && curve >= 1 && alt > 8000 ? orbitOf(alt, vel.x, vel.y) : null;
+      // (a loop already being ridden gets a little slack, so it doesn't flicker in and out on the edge of the band)
+      if (this.orbit && this.inOrbit && this.orbit.peri >= ORBIT_LOW - 150 && this.orbit.apo <= ORBIT_HIGH + 100) this.orbit.stable = true;
+      const stable = !!this.orbit && this.orbit.stable, snug = !!this.orbit && this.orbit.snug;
+      // The moment the loop clears the air, the engines stop by themselves: a moment longer would fling you out of it.
+      // If the loop is lopsided and reaches up into the Moon's pull, they stop once more when it has been evened out.
+      // Once you've been in orbit the engines are yours again (to go to the Moon, or home), unless the loop goes lopsided.
+      const clear = !!this.orbit && this.orbit.peri >= ORBIT_LOW + 200;
+      if (this.orbit && this.orbit.peri >= ORBIT_LOW && this.orbit.apo > ORBIT_HIGH) this.cutArmed = true;
+      if (clear && !this.orbitCut) {
+        if (this.cutArmed && this.enginesOn && this.active > 0) {
+          this.enginesOn = false;
+          this.flash(stable ? "Orbit speed! Engines off." : "Orbit speed, but the loop swings too high. Even it out!", "gold");
+        }
+        this.orbitCut = true;
+      } else if (!this.orbit || this.orbit.peri < ORBIT_LOW - 1000) this.orbitCut = false;
+      // braking out of an orbit on purpose? Then the pilot is going home, and the orbit mark keeps quiet
+      if (stable) this.leaving = false;
+      else if (this.wasStable && this.active > 0 && Math.sin(this.angle * DEG) * vel.x - Math.cos(this.angle * DEG) * vel.y < 0) this.leaving = true;
+      if (snug && !this.wasSnug && this.cutArmed && this.enginesOn && this.active > 0) { this.enginesOn = false; this.flash("That's a clean loop. Engines off.", "gold"); }
+      this.wasStable = stable; this.wasSnug = snug;
+      if (this.orbit) this.sideMax = Math.max(this.sideMax, Math.abs(vel.x) / PX_PER_M);
+
       // the flight computer, if there is one and it's switched on
       const G = (this.guide = this.guidance(alt, rho));
       if (this.computer && this.auto !== "off" && flying && this.hasLifted) {
@@ -757,12 +845,38 @@
             const lean = G.dist < 400 || this.speed < 60 ? 12 : G.dist < 1500 ? 45 : 180;
             target = G.upright + clamp(wrapDeg((G.v > 0 ? G.retro : G.upright) - G.upright), -lean, lean);
           }
+          let toOrbit = false;
+          if (this.auto === "orbit") {
+            // straight up until the coast will top out in the orbit band; lean over on the way; then burn sideways
+            toOrbit = true;
+            if (!G.thrust && this.decouplers > 0 && this.hasLifted && alt > 200) return this.stage();   // let go of a dry stage
+            if (this.inOrbit || (this.orbit && this.orbit.snug)) { target = this.heldAngle = G.retro + 180; toOrbit = false; }   // nose first, round and round
+            else if (G.orbitAim) { target = G.orbitAim.angle; this.enginesOn = Math.abs(wrapDeg(target - this.angle)) < 25; }
+            else if (vel.y > 0 && alt < ORBIT_LOW - 2500 && this.maxAlt > 3000) {
+              this.auto = "land"; toOrbit = false;
+              this.flash("Computer: can't make orbit. Landing instead.", "soft");
+            } else {
+              this.peakT -= d;
+              if (this.peakT <= 0) { this.peakT = 0.1; this.peakNow = this.coastPeak(); }
+              this.enginesOn = alt < 2500 || this.peakNow < ORBIT_LOW + 5000;
+              target = alt > 13000 && !this.enginesOn ? (Math.sin(this.heldAngle * DEG) < 0 ? -90 : 90) : G.upright;
+            }
+          }
+          // coming home from orbit starts with a burn against the motion, until the loop dips well into the air
+          const deorbit = this.auto === "land" && !!this.orbit && this.orbit.peri > 11000 && Math.abs(vel.x) > 800 && rho < 0.02;
+          if (deorbit) target = G.retro;
 // in air it grips harder: falling tail-first, the fins are trying to turn the rocket round
           const grip = rho > 0.02 && !this.chuteOut ? 6 : 20;
           // with a parachute still packed, fall nose-first: that's the way the air wants the rocket to point
           if (this.auto === "land" && G.v > 0 && this.chutes && !this.moonSide && !this.chuteOut && this.speed > 100) target = G.retro + 180;
           steer = clamp(wrapDeg(target - this.angle) / grip - this.angVel / (grip * 3 + 20), -1, 1);
-          if (this.auto === "land" && G.v > 0) {
+          if (deorbit) {
+            if (!G.thrust && this.decouplers > 0) return this.stage();
+            this.enginesOn = Math.abs(wrapDeg(target - this.angle)) < 15;
+            this.deorbiting = true;
+          } else if (this.deorbiting) { this.deorbiting = false; this.enginesOn = false; }
+          else if (toOrbit) { /* engines already set above */ }
+          else if (this.auto === "land" && G.v > 0) {
             if (this.chutes && !this.moonSide) {
               // coming in hot it opens the parachute as soon as the air is thick enough; otherwise it waits until lower down
               if (!this.chuteOut && alt < CHUTE_ALT && (alt < 2500 || this.speed > 600)) this.deployChute();
@@ -824,6 +938,33 @@
       const dir = { x: Math.sin(th), y: -Math.cos(th) };
       vel.x += (dir.x * thrust / m) * d;
       vel.y += (dir.y * thrust / m + g) * d;
+      if (curve > 0 && this.hasLifted) {
+        // the two things that make an orbit: sideways speed lifts you, and climbing trades sideways speed away
+        const rr = (PLANET_R + alt) * PX_PER_M, vx = vel.x;
+        vel.y -= ((curve * vx * vx) / rr) * d;
+        vel.x *= 1 + curve * (rr / (rr - vel.y * d) - 1);     // written this way, a coasting loop keeps its shape lap after lap
+        this.theta += (vx * d) / rr;
+        this.padX += vx * d * (1 - (PLANET_R * PX_PER_M) / rr);
+        if (this.pos.x - this.padX > AROUND / 2) this.padX += AROUND;
+        else if (this.pos.x - this.padX < -AROUND / 2) this.padX -= AROUND;
+      }
+      // in orbit: the loop stays up and nothing is pushing
+      const inOrbit = stable && active === 0;
+      if (inOrbit && !this.inOrbit) {
+        if (!this.orbited) {
+          this.orbited = true;
+          this.lap0 = this.theta;
+          this.emit("orbit");
+          this.flash("You're in orbit!", "gold");
+          if (this.sciBoxes && !this.orbitSci) { this.orbitSci = true; this.emit("sci", { zone: "orbit" }); }
+        }
+      }
+      this.inOrbit = inOrbit;
+      if (inOrbit) this.cutArmed = false;
+      if (this.orbited && inOrbit) {
+        const laps = Math.floor(Math.abs(this.theta - this.lap0) / (2 * Math.PI));
+        if (laps > this.laps) { this.laps = laps; this.emit("lap", { laps }); this.flash(laps === 1 ? "Once around the world!" : laps + " times around the world!", "gold"); }
+      }
       if (this.chuteOut) this.chuteOpen = Math.min(1, this.chuteOpen + d * 1.4);
       let speed = Math.hypot(vel.x, vel.y);
       const cd = this.cd + CHUTE_CD * this.chutes * this.chuteOpen;
@@ -968,7 +1109,11 @@
         if (this.padT > 1.5) return this.finish("Never left the pad", "Not enough push for all that weight. Add engines or take some weight off.", false);
       }
       // (over the Moon the fall always plays out: a slow one can still be a landing)
-      if (this.hasLifted && !fuel && !this.moonSide && vel.y > 0 && !this.chutes) {
+      if (this.inOrbit && !fuel) {
+        // nothing left to come down with: ride one lap, then the flight is over
+        if (this.laps >= 1) return this.finish("In orbit!", "Round and round with empty tanks. A pickup ship is on its way for the crew.", true);
+        this.fallT = 0;
+      } else if (this.hasLifted && !fuel && !this.moonSide && vel.y > 0 && !this.chutes) {
         this.fallT += d;
         if (this.fallT > 2.5) return this.finish("Out of fuel", "The engines are dry and you're coming back down.", true);
       } else this.fallT = 0;
@@ -980,6 +1125,11 @@
         else if (this.moonSide) want = now < MOON_ALT - (fuel ? 2500 : 500) ? 4 : 1;
         else if (vel.y < 0) want = now > 8000 ? 6 : now > 1500 ? 4 : 1;
         else want = now > 3000 ? 5 : 1;
+        if (this.inOrbit) want = fuel ? 12 : 30;
+        // nearly an orbit, skimming the air: it takes many laps to come down, so hurry them along
+        else if (this.orbit && this.orbit.peri > 9000 && active === 0 && Math.abs(vel.x) > 1200 && alt > 13000) want = fuel ? 8 : 30;
+        // near the top of a climb that could become an orbit, slow down: this is where the sideways burn goes
+        else if (G.orbitAim && (this.auto === "orbit" || Math.abs(wrapDeg(this.angle)) > 30)) want = Math.min(want, 2);
       }
       this.warp = want > this.warp ? Math.min(want, this.warp + d) : want;
     }
@@ -1000,6 +1150,10 @@
     if (sum.landed) lines.push(["Safe landing", 10]);
     if (sum.moonLanded) lines.push(["Moon landing", 50]);
     if (sum.moonLanded && sum.landed) lines.push(["Home from the Moon", 100]);
+    if (sum.orbitSci) lines.push(["Science: Orbit" + (save.sci.orbit ? "" : " (first time!)"), 60 * (save.sci.orbit ? 1 : 3)]);
+    if (sum.orbited) lines.push(["Reached orbit", 40]);
+    if (sum.laps) lines.push([sum.laps + " lap" + (sum.laps > 1 ? "s" : "") + " of the Earth", 15 * Math.min(sum.laps, 4)]);
+    if (sum.orbited && sum.landed) lines.push(["Home from orbit", 60]);
     const missions = MISSIONS.filter((ms) => !save.done[ms.id] && ms.test(sum));
     for (const ms of missions) lines.push(["Mission: " + ms.name, ms.coins]);
     return { lines, missions, newBest, total: lines.reduce((s, l) => s + l[1], 0) };
@@ -1009,7 +1163,7 @@
     S, COLS, ROWS, SMALL, PX_PER_M, G0, TURN_ALT, MOON_ALT, MOON_G, SAFE_SPEED, BIG_COST, DEG,
     PARTS, ORDER, FREE, ZONES, MOON_ZONE, MISSIONS,
     clamp, mix, wrapDeg, rot, fmtAlt, airAt, gravityAt, zoneAt, inSmall,
-    CHUTE_ALT, AUTO, HOSTS, cleanAddons, emptyGrid, starterDesign, validGrid, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
+    CHUTE_ALT, AUTO, HOSTS, PLANET_R, ORBIT_LOW, ORBIT_HIGH, orbitOf, cleanAddons, emptyGrid, starterDesign, validGrid, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = Sim;
   else root.Sim = Sim;
