@@ -46,9 +46,10 @@
     legs:      { name: "Landing Legs", mass: 0.3, cost: 100, desc: "Springy legs for bumpy landings. Use two, down low." },
     vac:       { name: "Space Engine", mass: 0.8, cost: 220, thrust: 600, burn: 3, desc: "Weak, but sips fuel. Best above the air." },
     scope:     { name: "Coast Meter",  mass: 0.1, cost: 120, addon: true, desc: "Shows how high you'd coast if the engines stopped now. Clips onto a capsule, tank or crate." },
+    rover:     { name: "Moon Rover",   mass: 1.0, cost: 400, desc: "Carry it to the Moon and land. Then go for a drive: pick up rocks and look for strange sights." },
     computer:  { name: "Flight Computer", mass: 0, cost: 1000, upgrade: true, desc: "Fits inside the capsule. Press C in flight: it holds you steady, points you for braking, or lands for you." },
   };
-  const ORDER = ["capsule", "tank", "engine", "fin", "nose", "chute", "booster", "decoupler", "crate", "science", "gyro", "legs", "vac", "scope", "computer"];
+  const ORDER = ["capsule", "tank", "engine", "fin", "nose", "chute", "booster", "decoupler", "crate", "science", "gyro", "legs", "vac", "scope", "rover", "computer"];
   // Add-ons (parachute, science box, gyro) can ride on one of these instead of filling a square of their own. One per part.
   const HOSTS = ["capsule", "tank", "crate"];
   const AUTO = ["off", "steady", "orbit", "brake", "land"];
@@ -90,6 +91,10 @@
     { id: "deorbit", name: "Back from Orbit",    coins: 300, desc: "Reach orbit, then come home and land safely.", test: (f) => f.orbited && f.landed },
     { id: "home",    name: "There and Back",     coins: 500, desc: "Land on the Moon, then fly home and land safely.", test: (f) => f.moonLanded && f.landed },
     { id: "base",    name: "Moon Base",          coins: 200, desc: "Land a cargo crate on the Moon.",        test: (f) => f.moonLanded && f.moonCrates >= 1 },
+    { id: "wheels",  name: "Moon Wheels",        coins: 80,  desc: "Land a Moon Rover on the Moon and drive 100 m.", test: (f) => f.roverDist >= 100 },
+    { id: "rocks",   name: "Rock Hound",         coins: 100, desc: "Pick up 5 Moon rocks in one flight.",    test: (f) => f.rocksFound >= 5 },
+    { id: "sights",  name: "Sightseer",          coins: 200, desc: "Find 3 different sights on the Moon.",   test: (f) => f.sightsTotal >= 3 },
+    { id: "rockhome", name: "Souvenirs",         coins: 250, desc: "Bring 3 Moon rocks all the way home.",   test: (f) => f.rocksHome >= 3 },
   ];
 
   // ------------------------------------------------------------
@@ -123,6 +128,58 @@
     if (alt < TURN_ALT - 500) return home;
     if (alt > TURN_ALT + 500) return -MOON_G;
     return mix(home, -MOON_G, (alt - (TURN_ALT - 500)) / 1000);
+  }
+
+  // ------------------------------------------------------------
+  // The Moon's ground, for the rover
+  // ------------------------------------------------------------
+  const ROVER = { accel: 620, top: 300, g: 460, hop: 250, battery: 36, rack: 6 };   // px and seconds; its own snappy gravity, or a hop would last half a minute
+  // Strange things to find, by how far along the Moon they are from straight above the launch pad (meters).
+  const SIGHTS = [
+    { id: "beacon",   name: "the Blinking Beacon", m: 260,   coins: 60 },
+    { id: "probe",    name: "the Old Probe",       m: -820,  coins: 80 },
+    { id: "slab",     name: "the Mystery Slab",    m: 1150,  coins: 100 },
+    { id: "arch",     name: "the Stone Arch",      m: -1750, coins: 120 },
+    { id: "crystals", name: "the Glowing Crystals", m: 2050, coins: 140 },
+    { id: "golf",     name: "the Lost Golf Ball",  m: -2700, coins: 160 },
+    { id: "cheese",   name: "a Slice of Cheese",   m: 3000,  coins: 200 },
+  ].map((o) => Object.assign(o, { x: o.m * PX_PER_M }));
+  const MOON_CELL = 560;
+  const level = (dist, a, b) => { const t = clamp((dist - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  // The gentle roll of the ground as it is drawn (art.js draws the same wave).
+  function moonWave(x) {
+    const xs = x - Math.round(x / 1600) * 1600, u = (x / 1600) * Math.PI * 2;
+    return (10 + 9 * Math.sin(u * 4 + 2) + 6 * Math.sin(u * 9)) * level(Math.abs(xs), 0, 320) * 1.5;
+  }
+  // What stands in each stretch of ground: a mound, a crater's rims or a boulder, and maybe a loose rock to pick up.
+  const moonCells = new Map();
+  function moonCell(k) {
+    let c = moonCells.get(k);
+    if (c) return c;
+    let a = (k * 2654435761) >>> 0;
+    const r = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    r();
+    const x0 = k * MOON_CELL, mid = x0 + MOON_CELL * (0.3 + 0.4 * r()), pick = r();
+    c = { k, bumps: [], crater: null, rock: null };
+    if (pick < 0.42) { const w = 120 + r() * 120; c.bumps.push({ x: mid, w, h: Math.min(0.42 * w, 24 + r() * 44), kind: "mound" }); }
+    else if (pick < 0.66) { const R = 70 + r() * 50, h = 14 + r() * 8; c.crater = { x: mid, R }; c.bumps.push({ x: mid - R, w: 46, h, kind: "rim" }, { x: mid + R, w: 46, h, kind: "rim" }); }
+    else if (pick < 0.8) c.bumps.push({ x: mid, w: 26 + r() * 10, h: 20 + r() * 10, kind: "boulder" });
+    if (r() < 0.62) c.rock = { x: x0 + 30 + r() * (MOON_CELL - 60), look: Math.floor(r() * 3) };
+    if (moonCells.size > 600) moonCells.clear();
+    moonCells.set(k, c);
+    return c;
+  }
+  // How high the ground stands at x. It is kept level around the places in `flats` (the rocket, the sights).
+  function moonGroundAt(x, landX) {
+    const c = Math.floor(x / MOON_CELL);
+    let h = 0;
+    for (let k = c - 1; k <= c + 1; k++) for (const b of moonCell(k).bumps) {
+      const u = (x - b.x) / b.w;
+      if (u > -1 && u < 1) h += b.h * (0.5 + 0.5 * Math.cos(Math.PI * u));
+    }
+    let keep = level(Math.abs(x - landX), 140, 380);
+    if (h > 0) for (const sg of SIGHTS) keep = Math.min(keep, level(Math.abs(x - sg.x), 70, 220));
+    return moonWave(x) + h * keep;
   }
 
   // The loop a coasting rocket would follow from here: its lowest and highest points (meters above the ground),
@@ -495,11 +552,15 @@
       this.crateAlt1 = 0;
       this.crateAlt2 = 0;
       this.moonCrates = 0;
+      // the Moon rover: what it found, and how much battery it has left for this trip
+      this.rover = null; this.roverBattery = ROVER.battery; this.roverDead = false; this.roverDist = 0; this.landX = 0;
+      this.rocksFound = 0; this.rocksLoaded = 0; this.rocksGot = {}; this.sights = [];
+      this.known = (opts && opts.finds) || {};      // sights found on earlier flights
       this.padX = 0;               // where the launch pad is: flying sideways up high, the ground slides by more slowly
       this.theta = 0;              // how far round the world, in radians
       this.orbit = null;           // the loop a coast would follow (see orbitOf), once high enough for it to matter
       this.inOrbit = false; this.orbited = false; this.orbitCut = false; this.orbitSci = false;
-      this.lap0 = 0; this.laps = 0; this.sideMax = 0; this.deorbiting = false; this.cutArmed = true; this.leaving = false; this.wasStable = false; this.wasSnug = false;
+      this.lap0 = 0; this.laps = 0; this.sideMax = 0; this.deorbiting = false; this.cutArmed = true; this.goingHome = false; this.wasStable = false; this.wasSnug = false;
       this.events = [];
     }
 
@@ -515,7 +576,7 @@
       this.cd = dragCoeff(this.parts);
       const n = (t) => this.parts.filter((p) => has(p, t)).length;
       this.fins = n("fin"); this.gyros = n("gyro"); this.legs = n("legs");
-      this.scopes = n("scope"); this.chutes = n("chute"); this.crates = n("crate"); this.sciBoxes = n("science");
+      this.scopes = n("scope"); this.chutes = n("chute"); this.crates = n("crate"); this.rovers = n("rover"); this.sciBoxes = n("science");
     }
 
     relayout() {
@@ -644,7 +705,7 @@
     orbitAim(alt, thrust) {
       const o = this.orbit;
       if (!o || this.moonSide || alt < ORBIT_LOW - 2500 || alt > ORBIT_HIGH || o.snug || this.inOrbit) return null;
-      if (this.leaving || this.auto === "land" || this.auto === "brake") return null;   // on the way home: no use pointing back up
+      if (this.goingHome || this.auto === "land" || this.auto === "brake") return null;   // on the way home: no use pointing back up
       const vt = Math.abs(this.vel.x), vr = -this.vel.y;
       if (vr < -600) return null;                                                   // dropping too fast to catch
       const r = (PLANET_R + alt) * PX_PER_M;
@@ -698,6 +759,121 @@
       this.flash("Parachute out!", "gold");
     }
 
+    // --- the Moon rover
+    canDrive() { return this.state === "parked" && this.moonLanded && this.rovers > 0 && !this.roverDead && this.roverBattery > 0.5; }
+
+    groundAt(x) { return moonGroundAt(x, this.landX); }
+
+    // The loose rock in stretch k of the ground, if it's still there to pick up.
+    rockIn(k) {
+      const rock = moonCell(k).rock;
+      if (!rock || this.rocksGot[k] || Math.abs(rock.x - this.landX) < 170) return null;
+      return rock;
+    }
+
+    drive() {
+      if (!this.canDrive()) return;
+      // it rolls out beside the rocket, on the side away from the flag
+      const home = this.landX - 84;
+      const old = this.rover;
+      this.rover = { x: home, y: this.groundAt(home), vx: 0, vy: 0, onGround: true, face: 1, tilt: 0, spin: old ? old.spin : 0, carried: 0, home, out: true, away: false, deadT: 0, warned: 0, air: 0 };
+      this.state = "roving";
+      this.warp = 1;
+      this.emit("rover");
+      this.flash("Off we go! Mind the battery.", "gold");
+    }
+
+    hop() {
+      const R = this.rover;
+      if (this.state !== "roving" || !R.onGround || this.roverBattery <= 0) return;
+      R.vy = ROVER.hop + Math.max(0, R.vy * 0.5);
+      R.y += 1.5;
+      R.onGround = false;
+      this.emit("hop");
+    }
+
+    // Close to the rocket, the drive can be called off at any time.
+    parkRover() { if (this.state === "roving" && this.rover.onGround && Math.abs(this.rover.x - this.rover.home) < 200) this.roverBack(true); }
+
+    // The drive is over: back on board with the rocks, or left out there with a flat battery.
+    roverBack(loaded) {
+      const R = this.rover;
+      if (loaded) {
+        this.rocksLoaded += R.carried;
+        this.flash(R.carried ? "Rover back on board with " + R.carried + " rock" + (R.carried > 1 ? "s" : "") + "!" : "Rover back on board.", "gold");
+        R.out = false;
+      } else {
+        this.roverDead = true;
+        R.out = true; R.vx = 0;
+        this.flash(R.carried ? "Battery flat! The crew walks back. The rocks stay behind." : "Battery flat! The crew walks back to the rocket.", "bad");
+      }
+      R.carried = 0;
+      this.state = "parked";
+      this.endT = 3.5;
+      this.emit(loaded ? "roverHome" : "roverLost");
+    }
+
+    // Driving on the Moon. The view is turned over up here, so right on the screen is toward smaller x.
+    rove(d, steer) {
+      const R = this.rover, G = ROVER.g;
+      this.time += d;
+      this.warp = 1;
+      const live = this.roverBattery > 0;
+      if (steer && live) {
+        this.roverBattery = Math.max(0, this.roverBattery - d);
+        R.vx -= steer * (R.onGround ? ROVER.accel : ROVER.accel * 0.3) * d;
+        R.face = steer > 0 ? 1 : -1;
+      } else if (R.onGround) R.vx *= Math.exp(-3 * d);
+      R.vx = clamp(R.vx, -ROVER.top, ROVER.top);
+      if (R.onGround) {
+        // wheels follow the ground; uphill is slower, and a crest taken fast enough sends it sailing
+        const sl = (this.groundAt(R.x + 4) - this.groundAt(R.x - 4)) / 8;
+        R.vx -= ((G * 0.5 * sl) / Math.sqrt(1 + sl * sl)) * d;
+        R.vy = clamp(sl * R.vx, -400, 300);
+        R.tilt = sl;
+        R.air = 0;
+      } else { R.air += d; R.tilt *= Math.exp(-2 * d); }
+      R.x += R.vx * d;
+      R.y += R.vy * d - 0.5 * G * d * d;
+      R.vy -= G * d;
+      const g = this.groundAt(R.x);
+      if (R.y <= g + 0.6) {
+        if (!R.onGround && R.air > 0.25) this.emit("thump", { x: R.x, h: g });
+        R.y = g; R.onGround = true;
+      } else R.onGround = false;
+      R.spin += (R.vx * d) / 9;
+
+      const far = Math.abs(R.x - R.home);
+      this.roverDist = Math.max(this.roverDist, far / PX_PER_M);
+      if (far > 260) R.away = true;
+      // rocks: drive over them, up to a rack full
+      const cell = Math.floor(R.x / MOON_CELL);
+      for (let k = cell - 1; k <= cell + 1; k++) {
+        const rock = this.rockIn(k);
+        if (!rock || Math.abs(rock.x - R.x) > 26 || R.y - this.groundAt(rock.x) > 34) continue;
+        if (R.carried >= ROVER.rack) { if (!R.full) { R.full = true; this.flash("The rack is full! Take them back to the rocket.", "soft"); } continue; }
+        this.rocksGot[k] = 1; R.carried++; this.rocksFound++;
+        this.emit("rock", { x: rock.x, h: this.groundAt(rock.x), n: R.carried });
+      }
+      // sights
+      for (const sg of SIGHTS) {
+        if (Math.abs(sg.x - R.x) > 64 || this.sights.includes(sg.id)) continue;
+        this.sights.push(sg.id);
+        const first = !this.known[sg.id];
+        this.emit("sight", { id: sg.id, first });
+        this.flash(first ? "You found " + sg.name + "!" : "Here's " + sg.name + " again.", first ? "gold" : "soft");
+      }
+      // battery: a nudge at half, a shout when it's now or never, and the walk home when it's flat
+      const need = (far / ROVER.top) * 1.25;
+      if (R.warned < 1 && this.roverBattery < ROVER.battery / 2) { R.warned = 1; if (far > 200 && this.roverBattery > need + 4) this.flash("Half the battery is gone.", "soft"); }
+      if (R.warned < 2 && far > 300 && this.roverBattery < need + 2.5) { R.warned = 2; this.flash("Turn back now to make it to the rocket!", "bad"); }
+      if (R.away && far < 46 && R.onGround) return this.roverBack(true);
+      if (!live && R.onGround && Math.abs(R.vx) < 10) {
+        R.deadT += d;
+        if (R.deadT > 1.1) return this.roverBack(far < 90);
+      }
+    }
+
     // Leave the Moon again. The rocket sits on its tail until the engines lift it.
     relaunch() {
       if (this.state !== "parked") return;
@@ -711,6 +887,7 @@
     }
 
     endEarly() {
+      if (this.state === "roving") { this.roverBack(Math.abs(this.rover.x - this.rover.home) < 90); return this.finish(); }
       if (this.state === "parked") return this.finish();
       if (this.state === "flying" && this.inOrbit) return this.finish("In orbit!", "You left the rocket circling the Earth. A pickup ship is on its way for the crew.", true);
       if (this.state === "flying") this.finish("Flight ended", "You called it a day.", true);
@@ -750,6 +927,7 @@
         this.moonVisits = (this.moonVisits || 0) + 1;
         this.moonLanded = true;
         this.moonCrates = this.crates;
+        this.landX = this.pos.x;
         this.maxAlt = MOON_ALT;
         if (this.sciBoxes && !this.sciZones.includes(MOON_ZONE)) { this.sciZones.push(MOON_ZONE); this.emit("sci", { zone: MOON_ZONE }); }
         this.endT = 4.5;
@@ -779,6 +957,7 @@
         stagesUsed: this.stagesUsed, stageAlt: this.stageAlt, partCount: this.startCount, fins: this.startFins,
         crateAlt1: this.crateAlt1, crateAlt2: this.crateAlt2, time: this.time,
         orbited: this.orbited, laps: this.laps, sideSpeed: this.sideMax, orbitSci: this.orbitSci,
+        roverDist: this.roverDist, rocksFound: this.rocksFound, rocksHome: this.landed ? this.rocksLoaded : 0, sights: this.sights.slice(),
       };
     }
 
@@ -792,9 +971,10 @@
 
     step(d, steer) {
       if (this.state === "done") return;
+      if (this.state === "roving") return this.rove(d, steer);
       if (this.state === "parked") {
-        // with no way to leave, the flight wraps up by itself; otherwise it waits for the pilot
-        if (!this.fuelLeft()) { this.endT -= d; if (this.endT <= 0) this.finish(); }
+        // with no way to leave and nothing to drive, the flight wraps up by itself; otherwise it waits for the pilot
+        if (!this.fuelLeft() && !this.canDrive()) { this.endT -= d; if (this.endT <= 0) this.finish(); }
         return;
       }
       if (this.state === "dead" || this.state === "landed") {
@@ -827,8 +1007,8 @@
         this.orbitCut = true;
       } else if (!this.orbit || this.orbit.peri < ORBIT_LOW - 1000) this.orbitCut = false;
       // braking out of an orbit on purpose? Then the pilot is going home, and the orbit mark keeps quiet
-      if (stable) this.leaving = false;
-      else if (this.wasStable && this.active > 0 && Math.sin(this.angle * DEG) * vel.x - Math.cos(this.angle * DEG) * vel.y < 0) this.leaving = true;
+      if (stable) this.goingHome = false;
+      else if (this.wasStable && this.active > 0 && Math.sin(this.angle * DEG) * vel.x - Math.cos(this.angle * DEG) * vel.y < 0) this.goingHome = true;
       if (snug && !this.wasSnug && this.cutArmed && this.enginesOn && this.active > 0) { this.enginesOn = false; this.flash("That's a clean loop. Engines off.", "gold"); }
       this.wasStable = stable; this.wasSnug = snug;
       if (this.orbit) this.sideMax = Math.max(this.sideMax, Math.abs(vel.x) / PX_PER_M);
@@ -1026,6 +1206,7 @@
           return this.explode("Boom!", this.chutes && !this.chuteOut ? "You forgot the parachute! Press P on the way down." : "Met the ground a little too fast.");
         }
       }
+      if (this.moonSide && !this.leaving) this.landX = this.pos.x;   // the ground levels out under wherever you're coming down
       if (this.leaving) {
         if (highest < this.moonY) {
           // still standing on the Moon
@@ -1154,6 +1335,15 @@
     if (sum.orbited) lines.push(["Reached orbit", 40]);
     if (sum.laps) lines.push([sum.laps + " lap" + (sum.laps > 1 ? "s" : "") + " of the Earth", 15 * Math.min(sum.laps, 4)]);
     if (sum.orbited && sum.landed) lines.push(["Home from orbit", 60]);
+    const finds = save.finds || {};
+    if (sum.rocksHome) lines.push([sum.rocksHome + " Moon rock" + (sum.rocksHome > 1 ? "s" : "") + " brought home", 15 * sum.rocksHome]);
+    const onSpot = (sum.rocksFound || 0) - (sum.rocksHome || 0);
+    if (onSpot > 0) lines.push([onSpot + " Moon rock" + (onSpot > 1 ? "s" : "") + " studied on the spot", 5 * onSpot]);
+    for (const id of sum.sights || []) {
+      const sg = SIGHTS.find((o) => o.id === id);
+      if (sg && !finds[id]) lines.push(["Found " + sg.name, sg.coins]);
+    }
+    sum = Object.assign({}, sum, { sightsTotal: new Set(Object.keys(finds).concat(sum.sights || [])).size });
     const missions = MISSIONS.filter((ms) => !save.done[ms.id] && ms.test(sum));
     for (const ms of missions) lines.push(["Mission: " + ms.name, ms.coins]);
     return { lines, missions, newBest, total: lines.reduce((s, l) => s + l[1], 0) };
@@ -1163,7 +1353,7 @@
     S, COLS, ROWS, SMALL, PX_PER_M, G0, TURN_ALT, MOON_ALT, MOON_G, SAFE_SPEED, BIG_COST, DEG,
     PARTS, ORDER, FREE, ZONES, MOON_ZONE, MISSIONS,
     clamp, mix, wrapDeg, rot, fmtAlt, airAt, gravityAt, zoneAt, inSmall,
-    CHUTE_ALT, AUTO, HOSTS, PLANET_R, ORBIT_LOW, ORBIT_HIGH, orbitOf, cleanAddons, emptyGrid, starterDesign, validGrid, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
+    CHUTE_ALT, AUTO, HOSTS, ROVER, SIGHTS, MOON_CELL, moonCell, moonGroundAt, PLANET_R, ORBIT_LOW, ORBIT_HIGH, orbitOf, cleanAddons, emptyGrid, starterDesign, validGrid, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = Sim;
   else root.Sim = Sim;

@@ -112,6 +112,13 @@ const Art = (function () {
         dot(-7, 8, 1.4, C.red); dot(-2, 8, 1.4, C.yellow); dot(3, 8, 1.4, C.green);
         L(-6, -11, -9, -16, { lw: 1.2 }); L(6, -11, 9, -16, { lw: 1.2 });
         break;
+      case "rover":
+        P([[-14, -13], [14, -13], [14, 15], [-14, 15]], { fill: "#e9e6f2", hatch: SH });
+        P([[-9, -3], [9, -3], [9, 4], [-9, 4]], { fill: C.white, lw: 1.2 });
+        P([[-6, -3], [-3, -8], [3, -8], [5, -3]], { fill: C.orange, lw: 1.1 });
+        sk.circle(c, r, -6, 8, 4, { fill: C.dark, lw: 1.2 }); sk.circle(c, r, 6, 8, 4, { fill: C.dark, lw: 1.2 });
+        L(7, -3, 9, -10, { lw: 1.1 }); dot(9.5, -11, 1.8, C.yellow);
+        break;
       case "crate":
         P([[-14, -13], [14, -13], [14, 15], [-14, 15]], { fill: C.brown, hatch: SH });
         P([[-10, -9], [10, -9], [10, 11], [-10, 11]], { lw: 1.1 });
@@ -275,6 +282,69 @@ const Art = (function () {
       sk.line(c, r, -12, 30, -12, -28, { lw: 2 });
       sk.poly(c, r, [[-12, -28], [18, -24], [14, -14], [18, -6], [-12, -6]], { fill: C.red, lw: 1.5 });
       sk.poly(c, r, starPts(5, 5, 2.2).map((p) => [p[0] + 1, p[1] - 16]), { fill: C.yellow, stroke: false, rough: 0.4 });
+    }],
+    // --- the Moon rover (drawn facing right, wheels separate so they can turn) and what it finds
+    rover: [76, 52, (c, r) => {
+      sk.line(c, r, -19, 9, -20, 17, { lw: 2.2 }); sk.line(c, r, 19, 9, 20, 17, { lw: 2.2 });
+      sk.rrect(c, r, -26, -3, 52, 13, 4, { fill: C.white, lw: 1.6 });
+      sk.poly(c, r, [[-22, -3], [-22, -10], [-2, -10], [-2, -3]], { fill: C.grey, lw: 1.3 });
+      sk.poly(c, r, [[2, -3], [5, -11], [15, -11], [19, -3]], { fill: C.orange, lw: 1.3 });
+      sk.line(c, r, 22, -3, 26, -19, { lw: 1.4 });
+      sk.ellipse(c, r, 28, -20, 5, 3.5, { fill: C.yellow, lw: 1.1 });
+      sk.rrect(c, r, 19, 1, 8, 5, 2, { fill: C.sky, lw: 1 });
+    }],
+    wheel: [26, 26, (c, r) => {
+      sk.circle(c, r, 0, 0, 9, { fill: C.dark, lw: 1.7 });
+      sk.circle(c, r, 0, 0, 3.2, { fill: C.grey, lw: 1 });
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * PI * 2 + 0.4; sk.line(c, r, Math.cos(a) * 4, Math.sin(a) * 4, Math.cos(a) * 8, Math.sin(a) * 8, { lw: 1, color: C.grey, passes: 1 }); }
+    }],
+    moonrock: [34, 28, (c, r) => {
+      sk.poly(c, r, [[-11, 8], [-9, -2], [-2, -8], [7, -6], [11, 2], [9, 8]], { fill: "#b9b4c4", lw: 1.5, hatch: { color: "rgba(47,43,58,0.22)", gap: 3.5, from: 0.55 } });
+      sk.poly(c, r, starPts(5, 4, 1.8).map((p) => [p[0] + 5, p[1] - 9]), { fill: C.yellow, stroke: false, rough: 0.3 });
+    }],
+    beacon: [50, 100, (c, r) => {
+      sk.line(c, r, 0, 44, 0, -26, { lw: 3, color: "#c8c6c1" });
+      sk.line(c, r, 0, 20, -14, 44, { lw: 2.2, color: "#c8c6c1" }); sk.line(c, r, 0, 20, 14, 44, { lw: 2.2, color: "#c8c6c1" });
+      sk.rrect(c, r, -7, -6, 14, 12, 2, { fill: C.grey, lw: 1.3 });
+      sk.circle(c, r, 0, -32, 7, { fill: C.red, lw: 1.5 });
+    }],
+    probe: [96, 84, (c, r) => {
+      const leg = { lw: 2.6, color: "#c8c6c1" };
+      sk.line(c, r, -14, 12, -30, 36, leg); sk.line(c, r, 14, 12, 30, 36, leg); sk.line(c, r, 0, 14, 0, 34, leg);
+      sk.line(c, r, -36, 36, -24, 36, leg); sk.line(c, r, 24, 36, 36, 36, leg);
+      sk.poly(c, r, [[-18, -10], [18, -10], [22, 14], [-22, 14]], { fill: C.gold, lw: 1.6, hatch: { color: "rgba(47,43,58,0.25)", gap: 4, from: 0.5 } });
+      sk.line(c, r, -8, -10, -22, -26, { lw: 2, color: "#c8c6c1" });
+      sk.ellipse(c, r, -25, -29, 11, 6, { fill: C.white, lw: 1.3 });
+      sk.line(c, r, 10, -10, 16, -30, { lw: 1.8, color: "#c8c6c1" }); sk.line(c, r, 16, -30, 26, -24, { lw: 1.8, color: "#c8c6c1" });
+      sk.rrect(c, r, 22, -4, 20, 9, 2, { fill: C.navy, lw: 1.2 });
+    }],
+    slab: [50, 120, (c, r) => {
+      sk.poly(c, r, [[-13, 54], [-13, -52], [13, -52], [13, 54]], { fill: "#5d5676", lw: 1.8, hatch: { color: "rgba(255,253,246,0.2)", gap: 5, from: 0 } });
+      sk.line(c, r, -8, -44, -8, 40, { lw: 1.4, color: "rgba(255,253,246,0.55)", passes: 1 });
+      sk.line(c, r, -13, -52, 13, -52, { lw: 1.6, color: "rgba(255,253,246,0.6)", passes: 1 });
+    }],
+    arch: [130, 100, (c, r) => {
+      sk.poly(c, r, [[-52, 44], [-48, 0], [-30, -30], [0, -40], [30, -32], [50, -2], [54, 44], [30, 44], [28, 12], [14, -10], [-4, -14], [-20, -4], [-26, 16], [-28, 44]],
+        { fill: "#c8c6c1", lw: 1.8, smooth: true, hatch: { color: "rgba(47,43,58,0.2)", gap: 5, from: 0.5 } });
+    }],
+    crystals: [90, 90, (c, r) => {
+      sk.poly(c, r, [[-26, 38], [-34, 4], [-24, -14], [-14, 6], [-12, 38]], { fill: C.teal, lw: 1.5 });
+      sk.poly(c, r, [[-8, 38], [-10, -18], [2, -40], [12, -16], [10, 38]], { fill: "#9ce3dc", lw: 1.6 });
+      sk.poly(c, r, [[12, 38], [18, 2], [30, -10], [34, 12], [30, 38]], { fill: C.purple, lw: 1.5 });
+      sk.line(c, r, 2, -40, 1, 30, { lw: 1, color: "rgba(255,253,246,0.8)", passes: 1 });
+      sk.line(c, r, -24, -14, -22, 30, { lw: 1, color: "rgba(255,253,246,0.7)", passes: 1 });
+    }],
+    golf: [60, 96, (c, r) => {
+      sk.line(c, r, 6, 42, 6, -38, { lw: 2.6, color: "#dedcd6" });
+      sk.poly(c, r, [[6, -38], [26, -31], [6, -24]], { fill: C.red, lw: 1.3 });
+      sk.ellipse(c, r, 6, 43, 12, 3, { fill: "#c8c6c1", lw: 1.1 });
+      sk.circle(c, r, -14, 36, 7, { fill: C.white, lw: 1.5 });
+      for (const [x, y] of [[-16, 34], [-12, 35], [-14, 39], [-17, 38]]) { c.fillStyle = "rgba(47,43,58,0.4)"; c.beginPath(); c.arc(x, y, 0.9, 0, PI * 2); c.fill(); }
+    }],
+    cheese: [96, 70, (c, r) => {
+      sk.poly(c, r, [[-38, 28], [-38, 4], [30, -26], [38, 28]], { fill: C.yellow, lw: 1.8 });
+      sk.line(c, r, -38, 4, 38, 4, { lw: 1.2 });
+      for (const [x, y, q] of [[-22, 16, 4.5], [0, 18, 3.5], [18, 14, 5], [12, -6, 3.5], [26, 22, 2.5]]) sk.circle(c, r, x, y, q, { fill: "#e9b83a", lw: 1.1 });
     }],
     astro: [44, 60, (c, r) => {
       sk.line(c, r, -5, 14, -7, 26, { lw: 2.4 }); sk.line(c, r, 5, 14, 7, 26, { lw: 2.4 });

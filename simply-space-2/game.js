@@ -232,7 +232,7 @@
   // ------------------------------------------------------------
   const KEY = "simplyspace2.save";
   function freshSave() {
-    return { coins: 0, best: 0, owned: Sim.FREE.slice(), big: false, design: Sim.starterDesign(), seams: [], addons: {}, done: {}, sci: {}, moon: 0, flights: 0, mute: false, sel: "tank", placed: false };
+    return { coins: 0, best: 0, owned: Sim.FREE.slice(), big: false, design: Sim.starterDesign(), seams: [], addons: {}, done: {}, sci: {}, moon: 0, finds: {}, flights: 0, mute: false, sel: "tank", placed: false };
   }
   function loadSave() {
     try {
@@ -556,19 +556,19 @@
       };
       const items = ORDER.concat(["erase"]);
       items.forEach((type, i) => {
-        const x = 14 + (i % 2) * 142, y = 60 + Math.floor(i / 2) * 48, w = 136, h = 43;
+        const x = 14 + (i % 2) * 142, y = 58 + Math.floor(i / 2) * 43.5, w = 136, h = 39;
         const owned = type === "erase" || save.owned.includes(type);
         const sel = save.sel === type, hov = over(x, y, w, h);
         sk.blit(ctx, Art.panel(w, h, sel ? "note" : owned ? "paper" : "kraft", i), x + w / 2 + (sel ? 2 : 0), y + h / 2 - (hov && !sel ? 1.5 : 0));
         if (type === "erase") {
           sk.blit(ctx, Art.doodle("eraser"), x + 26, y + h / 2);
-          T("Eraser", x + 50, y + 19, { size: 17 });
-          T(touch ? "tap parts to remove" : "key E, or right-click", x + 50, y + 34, { size: 11.5, color: C.soft });
+          T("Eraser", x + 50, y + 17, { size: 17 });
+          T(touch ? "tap parts to remove" : "key E, or right-click", x + 50, y + 31, { size: 11.5, color: C.soft });
         } else {
-          sk.blit(ctx, Art.part(type, sideFor(type), 0), x + 26, y + h / 2, 0, 0.82, owned ? 1 : 0.5);
-          T(PARTS[type].name, x + 50, y + 19, { size: type === "computer" ? 14.5 : 16.5, color: owned ? C.ink : C.soft });
-          if (owned) { if (PARTS[type].upgrade) T("fitted", x + 50, y + 34, { size: 12, color: C.good }); else if (i < 9 && !touch) T("key " + (i + 1), x + 50, y + 34, { size: 12, color: C.soft }); }
-          else coinTag(x + 58, y + 36, PARTS[type].cost, 14, save.coins >= PARTS[type].cost ? C.good : C.soft);
+          sk.blit(ctx, Art.part(type, sideFor(type), 0), x + 26, y + h / 2, 0, 0.78, owned ? 1 : 0.5);
+          T(PARTS[type].name, x + 50, y + 17, { size: type === "computer" ? 14.5 : 16.5, color: owned ? C.ink : C.soft });
+          if (owned) { if (PARTS[type].upgrade) T("fitted", x + 50, y + 31, { size: 12, color: C.good }); else if (i < 9 && !touch) T("key " + (i + 1), x + 50, y + 31, { size: 12, color: C.soft }); }
+          else coinTag(x + 58, y + 33, PARTS[type].cost, 14, save.coins >= PARTS[type].cost ? C.good : C.soft);
         }
         if (hov) { cursor = "pointer"; if (mouse.clicked) { mouse.clicked = false; pick(type); } }
       });
@@ -787,7 +787,7 @@
   }
 
   function FlightScene() {
-    const fl = new Sim.Flight(save.design, undefined, save.seams, { computer: save.owned.includes("computer"), addons: save.addons });
+    const fl = new Sim.Flight(save.design, undefined, save.seams, { computer: save.owned.includes("computer"), addons: save.addons, finds: save.finds || {} });
     const fx = [], debris = [], pops = [];
     const streaks = Array.from({ length: 16 }, () => ({ x: Math.random() * W, y: Math.random() * H, l: 0.5 + Math.random() }));
     // big rockets are seen from further back; the view closes in as stages drop away
@@ -797,7 +797,7 @@
       return clamp(330 / ((hi - lo + 1) * S), 0.62, 1);
     }
     let zoom = zoomWant(), flip = 0, time = 0, shake = 0, boom = null, moonParty = 0, flagX = null;
-    let flashMsg = "", flashKind = "plain", flashT = 0, chuteNag = false, flameSeed = 1, flameT = 0, smokeAcc = 0;
+    let roveCam = 0, flashMsg = "", flashKind = "plain", flashT = 0, chuteNag = false, flameSeed = 1, flameT = 0, smokeAcc = 0;
     const cam = { x: fl.pos.x, y: fl.pos.y - 60 };
     const hadChute = fl.chutes > 0;
     save.flights++;
@@ -852,6 +852,21 @@
           for (let i = 0; i < 18; i++) { const a = Math.random() * PI * 2; puff(fl.pos.x, fl.pos.y, fl.vel.x + Math.cos(a) * 220, fl.vel.y + Math.sin(a) * 220, 6, 0.9, "gold"); }
           break;
         case "lap": Snd.star(); break;
+        case "rover": Snd.stage(); break;
+        case "hop": Snd.click(); break;
+        case "thump":
+          for (let i = 0; i < 7; i++) puff(e.x + (Math.random() - 0.5) * 44, fl.moonY + e.h + 4, (Math.random() - 0.5) * 220, Math.random() * 50, 6 + Math.random() * 6, 0.7, "dust");
+          break;
+        case "rock":
+          Snd.star();
+          pops.push({ x: e.x, y: fl.moonY + e.h + 30, t: 0, txt: "rock " + e.n + " of " + Sim.ROVER.rack });
+          break;
+        case "sight":
+          Snd.zone(); if (e.first) Snd.star();
+          for (let i = 0; i < 16; i++) { const a = Math.random() * PI * 2; puff(fl.rover.x, fl.moonY + fl.rover.y + 40, Math.cos(a) * 200, Math.sin(a) * 200, 6, 0.9, "gold"); }
+          break;
+        case "roverHome": Snd.land(); break;
+        case "roverLost": Snd.nope(); break;
         case "pull":
           flash("The Moon is pulling you in! Flip over and slow down.", "gold");
           Snd.zone();
@@ -873,6 +888,8 @@
       if (sum.maxAlt > save.best) save.best = sum.maxAlt;
       for (const z of sum.sci) save.sci[z] = 1;
       if (sum.orbitSci) save.sci.orbit = 1;
+      save.finds = save.finds || {};
+      for (const id of sum.sights) save.finds[id] = 1;
       for (const m of rw.missions) save.done[m.id] = 1;
       if (sum.moonLanded) save.moon++;
       persist();
@@ -941,6 +958,7 @@
           ctx.fillStyle = "#dedcd6";
           ctx.fillRect(k * Art.STRIP_W - 801, 249, 1602, 1200);
         }
+        drawMoonThings();
         if (flagX !== null) sk.blit(ctx, Art.doodle("flag", boil(time, 4)), flagX, -30, 0, 1);
         if (moonParty > 0) {
           const fx0 = fl.pos.x + 74;
@@ -948,7 +966,7 @@
           if (up > 0) sk.blit(ctx, Art.doodle("flag", boil(time, 4)), fx0 + 40, -34 * up + 4, 0, 1);
           const hop = Math.abs(Math.sin(moonParty * 5)) * 16;
           const walk = clamp(moonParty * 0.9, 0, 1);
-          sk.blit(ctx, Art.doodle("astro", boil(time, 4)), fl.pos.x + 20 + walk * 50, -28 - hop, 0, 1);
+          if (fl.state !== "roving") sk.blit(ctx, Art.doodle("astro", boil(time, 4)), fl.pos.x + 20 + walk * 50, -28 - hop, 0, 1);
         }
         ctx.restore();
       }
@@ -999,6 +1017,54 @@
       }
     }
 
+    // Everything standing on the Moon, drawn in the Moon's own frame: x as in the world, and up is negative y.
+    // (The view is turned over up here, which mirrors this frame left to right on the screen.)
+    function drawMoonThings() {
+      const CELL = Sim.MOON_CELL, span = 1050 / zoom, near = Math.abs(fl.pos.y - fl.moonY) < 2600;
+      if (!near) return;
+      const top = (x) => -fl.groundAt(x);
+      for (let k = Math.floor((cam.x - span) / CELL) - 1; k <= Math.floor((cam.x + span) / CELL) + 1; k++) {
+        const cell = Sim.moonCell(k);
+        if (cell.crater && fl.groundAt(cell.crater.x - cell.crater.R) - fl.groundAt(cell.crater.x) > 4)
+          sk.ellipse(ctx, sk.rng(k * 13 + 5), cell.crater.x, top(cell.crater.x) + 7, cell.crater.R * 0.72, 6, { fill: "#c8c6c1", lw: 1.2 });
+        for (const b of cell.bumps) {
+          const pts = [];
+          for (let i = 0; i <= 14; i++) { const x = b.x - b.w + (i / 14) * 2 * b.w; pts.push([x, top(x)]); }
+          if (fl.groundAt(b.x) - (fl.groundAt(b.x - b.w) + fl.groundAt(b.x + b.w)) / 2 < 3) continue;     // flattened away
+          ctx.fillStyle = b.kind === "boulder" ? "#c8c6c1" : "#dedcd6";
+          ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1] + 14);
+          for (const p of pts) ctx.lineTo(p[0], p[1]);
+          ctx.lineTo(pts[14][0], pts[14][1] + 14); ctx.closePath(); ctx.fill();
+          sk.poly(ctx, sk.rng(k * 31 + Math.round(b.x)), pts, { open: true, smooth: true, lw: 1.8 });
+        }
+        const rock = fl.rockIn(k);
+        if (rock) sk.blit(ctx, Art.doodle("moonrock", 0), rock.x, top(rock.x) - 8 + Math.sin(time * 2 + k) * 1.5, (rock.look - 1) * 0.35, 0.85 + rock.look * 0.12);
+      }
+      for (const sg of Sim.SIGHTS) {
+        if (Math.abs(sg.x - cam.x) > span + 200) continue;
+        const d = Art.doodle(sg.id, 0), y = top(sg.x), half = { beacon: 44, probe: 36, slab: 54, arch: 44, crystals: 38, golf: 44, cheese: 28 }[sg.id];
+        sk.blit(ctx, d, sg.x, y - half);
+        if (sg.id === "beacon") { ctx.fillStyle = "rgba(255,120,90," + (0.25 + 0.45 * Math.max(0, Math.sin(time * 4))) + ")"; ctx.beginPath(); ctx.arc(sg.x, y - 76, 15, 0, PI * 2); ctx.fill(); }
+        if (sg.id === "crystals") { ctx.fillStyle = "rgba(160,240,230," + (0.12 + 0.1 * Math.sin(time * 2)) + ")"; ctx.beginPath(); ctx.arc(sg.x, y - 40, 52, 0, PI * 2); ctx.fill(); }
+        if ((save.finds && save.finds[sg.id]) || fl.sights.includes(sg.id)) sk.blit(ctx, Art.doodle("flag", boil(time, 4)), sg.x + 58, y - 15, 0, 0.5);
+      }
+      const R = fl.rover;
+      if (R && R.out) {
+        ctx.save();
+        ctx.translate(R.x, -R.y - 27);
+        ctx.rotate(-Math.atan(R.tilt));
+        ctx.scale(R.face > 0 ? -1 : 1, 1);           // the sprite faces right; this frame is mirrored on the screen
+        const f = boil(time, 4), driving = fl.state === "roving";
+        sk.blit(ctx, Art.doodle("wheel", 0), -20, 18, R.spin);
+        sk.blit(ctx, Art.doodle("wheel", 0), 20, 18, R.spin);
+        if (driving) sk.blit(ctx, Art.doodle("astro", f), 9, -24 + (R.onGround ? Math.sin(time * 22) * Math.min(1.2, Math.abs(R.vx) / 200) : -2), 0.12, 0.6);
+        sk.blit(ctx, Art.doodle("rover", driving ? f : 0), 0, 0);
+        for (let i = 0; i < R.carried; i++) sk.blit(ctx, Art.doodle("moonrock", 0), -19 + (i % 3) * 7, -14 - Math.floor(i / 3) * 6, i, 0.42);
+        if (driving && fl.roverBattery > 0) { ctx.fillStyle = "rgba(255,244,170,0.5)"; ctx.beginPath(); ctx.moveTo(27, 3); ctx.lineTo(70, -6); ctx.lineTo(70, 16); ctx.closePath(); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+
     // While you're falling with no parachute: a ring beside the rocket to aim the nose at, and a dot showing where the nose is.
     function drawAim() {
       const g = fl.guide;
@@ -1043,7 +1109,10 @@
         sk.blit(ctx, Art.doodle("star", boil(time + s.seed, 4)), s.x, s.y + Math.sin(time * 2.4 + s.seed) * 5, Math.sin(time * 1.7 + s.seed) * 0.2, 1 + 0.06 * Math.sin(time * 5 + s.seed));
       }
       for (const p of pops) {
-        T(p.txt, p.x, p.y - 30 - p.t * 60, { size: 24, title: true, align: "center", color: C.warn, halo: C.white, haloW: 5 });
+        ctx.save();
+        ctx.translate(p.x, p.y); ctx.rotate(-camRot());
+        T(p.txt, 0, -30 - p.t * 60, { size: 24, title: true, align: "center", color: C.warn, halo: C.white, haloW: 5 });
+        ctx.restore();
       }
       if (boom) {
         const s = Math.min(1, boom.t * 7) * (1 + 0.04 * Math.sin(time * 30)) / zoom;
@@ -1051,7 +1120,31 @@
       }
     }
 
+    // While driving: battery, rocks on the rack, the way back to the rocket, and the nearest thing not yet found.
+    function drawRoverHud() {
+      const R = fl.rover, bat = clamp(fl.roverBattery / Sim.ROVER.battery, 0, 1);
+      sk.blit(ctx, Art.panel(214, 150, "paper", 21), 12 + 107, 12 + 75);
+      sk.blit(ctx, Art.tape(60, 4), 119, 13, 0.03);
+      T("Moon rover", 26, 50, { size: 27, title: true });
+      T("Battery", 26, 78, { size: 16, color: C.soft });
+      if (bat > 0.005) { ctx.fillStyle = bat > 0.3 ? C.green : C.red; ctx.fillRect(93, 67, 120 * bat, 11); }
+      sk.rect(ctx, sk.rng(9), 92, 66, 122, 13, { lw: 1.4 });
+      T("Rocks", 26, 103, { size: 16, color: C.soft });
+      T(R.carried + " of " + Sim.ROVER.rack, 92, 103, { size: 16, color: R.carried >= Sim.ROVER.rack ? C.good : C.ink });
+      // on the turned-over Moon, smaller x is to the right
+      const way = (dx) => (Math.abs(dx) < 40 ? "here" : Math.round(Math.abs(dx) / PX_PER_M) + " m " + (dx < 0 ? ">" : "<"));
+      const home = R.home - R.x, tight = fl.roverBattery < (Math.abs(home) / Sim.ROVER.top) * 1.25 + 2.5 && Math.abs(home) > 300;
+      T("Rocket", 26, 127, { size: 16, color: C.soft });
+      T(way(home), 92, 127, { size: 16, color: tight ? C.bad : C.ink });
+      let best = null;
+      for (const sg of Sim.SIGHTS) if (!(save.finds && save.finds[sg.id]) && !fl.sights.includes(sg.id) && (!best || Math.abs(sg.x - R.x) < Math.abs(best.x - R.x))) best = sg;
+      T("Signal", 26, 150, { size: 16, color: C.soft });
+      T(best ? way(best.x - R.x) : "all found!", 92, 150, { size: 16, color: C.info });
+      if (fl.starCount) { sk.blit(ctx, Art.doodle("star", 0), 252, 30, 0, 0.6); T("x " + fl.starCount, 268, 37, { size: 20, color: C.white }); }
+    }
+
     function drawHud() {
+      if (fl.state === "roving") return drawRoverHud();
       const moonSide = fl.moonSide;
       sk.blit(ctx, Art.panel(214, 150, "paper", 21), 12 + 107, 12 + 75);
       sk.blit(ctx, Art.tape(60, 4), 119, 13, 0.03);
@@ -1283,7 +1376,7 @@
     function frame(dt) {
       time += dt;
       // --- controls
-      const flying = fl.state === "flying", pad = fl.state === "pad", parked = fl.state === "parked";
+      const flying = fl.state === "flying", pad = fl.state === "pad", parked = fl.state === "parked", roving = fl.state === "roving";
       let steer = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);
       // bigger buttons under thumbs
       const tallF = H > W;
@@ -1295,7 +1388,7 @@
       if (held(14, SB.y, SB.w, SB.h)) steer -= 1;
       if (held(SB.x2, SB.y, SB.w, SB.h)) steer += 1;
       steer = clamp(steer, -1, 1);
-      let doMain = pressed.has("space"), doEng = pressed.has("x"), doChute = pressed.has("p"), doEnd = pressed.has("escape"), doComp = pressed.has("c");
+      let doMain = pressed.has("space"), doEng = pressed.has("x"), doChute = pressed.has("p"), doEnd = pressed.has("escape"), doComp = pressed.has("c"), doDrive = pressed.has("r");
 
       fl.advance(dt, steer);
       for (const e of fl.events) handle(e);
@@ -1355,11 +1448,21 @@
       // --- camera
       const wantFlip = clamp((fl.alt - (TURN_ALT - 1200)) / 2400, 0, 1);
       flip = wantFlip * wantFlip * (3 - 2 * wantFlip);
-      if (fl.state !== "dead") {
-        cam.x = fl.pos.x;
-        cam.y = fl.pos.y - 60 * Math.cos(camRot());
+      if (fl.state === "roving") {
+        // follow the rover, looking a little ahead, with the ground low on the screen
+        const R = fl.rover, k = Math.min(1, dt * 4.5);
+        cam.x = mix(cam.x, R.x + R.vx * 0.35, k);
+        cam.y = mix(cam.y, fl.moonY + 135 + R.y * 0.6, k);
+        roveCam = 1.6;
+        if (R.onGround && Math.abs(R.vx) > 110 && Math.random() < dt * 22) puff(R.x + Math.sign(R.vx) * -22, fl.moonY + R.y + 3, -R.vx * 0.25, 15 + Math.random() * 35, 4 + Math.random() * 4, 0.55, "dust");
+      } else if (fl.state !== "dead") {
+        // ...and glide back to the rocket afterwards
+        const k = roveCam > 0 ? Math.min(1, dt * 4) : 1;
+        roveCam = Math.max(0, roveCam - dt);
+        cam.x = mix(cam.x, fl.pos.x, k);
+        cam.y = mix(cam.y, fl.pos.y - 60 * Math.cos(camRot()), k);
       }
-      zoom = mix(zoom, zoomWant(), Math.min(1, dt * 1.2));
+      zoom = mix(zoom, fl.state === "roving" ? 0.88 : zoomWant(), Math.min(1, dt * 1.2));
       const view = Math.max(520, H * 0.8) / zoom;
 
       // --- sky
@@ -1433,7 +1536,8 @@
       if (parked && moonParty > 2.5) {
         const can = fl.fuelLeft();
         T(can ? "Press SPACE to fly home" : "No fuel to fly home. This is the end of the trip!", tallF ? W / 2 : W / 2 + 30, tallF ? 344 : 200, { size: tallF ? (can ? 25 : 17) : can ? 32 : 24, title: true, align: "center", color: can ? C.bad : C.ink, halo: C.white, haloW: 7 });
-        if (can) T("or end the flight here and keep your Moon landing", tallF ? W / 2 : W / 2 + 30, tallF ? 370 : 228, { size: tallF ? 15.5 : 17, align: "center", color: C.ink, halo: C.white, haloW: 5 });
+        if (can || fl.canDrive()) T(can ? "or end the flight here and keep your Moon landing" : "Go for a drive first, then end the flight here", tallF ? W / 2 : W / 2 + 30, tallF ? 370 : 228, { size: tallF ? 15.5 : 17, align: "center", color: C.ink, halo: C.white, haloW: 5 });
+        if (fl.canDrive()) T(fl.rover ? (touch ? "Battery left. Tap Drive rover to go again!" : "Battery left. Press R to drive again!") : touch ? "The rover is ready. Tap Drive rover!" : "The rover is ready. Press R to drive!", tallF ? W / 2 : W / 2 + 30, tallF ? 396 : 256, { size: tallF ? 17 : 20, title: true, align: "center", color: C.info, halo: C.white, haloW: 6 });
       }
       if (pad) {
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 5);
@@ -1448,18 +1552,23 @@
         if (button("LIFT OFF!", MX, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
       } else if (parked) {
         if (fl.fuelLeft() && button("FLY HOME", MX, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
+        if (fl.canDrive() && button("Drive rover", BX[2], BY, 124, BH, { size: 17, sub: "R", style: "green", quiet: true })) doDrive = true;
+      } else if (roving) {
+        if (button("HOP", MX, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
+        if (Math.abs(fl.rover.x - fl.rover.home) < 200 && button("Park rover", BX[2], BY, 124, BH, { size: 17, sub: "R", style: "green", quiet: true })) doDrive = true;
       } else if (flying) {
         if (fl.decouplers > 0 && button("DROP STAGE", MX, MY, 176, MH, { style: "go", size: 25, sub: "space", quiet: true })) doMain = true;
         if (button(fl.enginesOn ? "Engines off" : "Engines on", BX[2], BY, 124, BH, { size: 17, sub: "X", style: fl.enginesOn ? "plain" : "red", quiet: true })) doEng = true;
         if (fl.chutes > 0 && !fl.chuteOut && !fl.moonSide && button("Parachute", BX[1], BY, 124, BH, { size: 17, sub: "P", style: "green", quiet: true })) doChute = true;
         if (fl.computer && button("Computer: " + fl.auto, BX[0], BY, 124, BH, { size: 15.5, sub: "C", style: fl.auto === "off" ? "plain" : "on", quiet: true })) doComp = true;
       }
-      if (pad || flying || parked) {
-        if (button(pad ? "back to workshop" : parked ? "end flight here" : fl.inOrbit ? "end flight in orbit" : "end flight", W - 136, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
+      if (pad || flying || parked || roving) {
+        if (button(pad ? "back to workshop" : parked || roving ? "end flight here" : fl.inOrbit ? "end flight in orbit" : "end flight", W - 136, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
         if (!touch) T("esc", W - 142, 31, { size: 12, align: "right", color: dark ? C.white : C.soft });
       }
 
-      if (doMain) { if (pad) fl.ignite(); else if (parked) fl.relaunch(); else fl.stage(); }
+      if (doMain) { if (pad) fl.ignite(); else if (roving) fl.hop(); else if (parked) fl.relaunch(); else fl.stage(); }
+      if (doDrive) { if (roving) fl.parkRover(); else if (parked) fl.drive(); }
       if (doEng) fl.toggleEngines();
       if (doChute) fl.deployChute();
       if (doComp && flying) fl.setAuto();
