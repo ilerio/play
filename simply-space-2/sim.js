@@ -22,7 +22,7 @@
   const CHUTE_CD = 230;            // one open parachute carries about four tons
   const SAFE_SPEED = 70;           // px/s; landing legs double it
   const CHUTE_ALT = 5000;          // meters; above this the air is too thin to fill a parachute
-  const BIG_COST = 200;
+  const BIG_COST = 500;
   const AUTO_HOLD = 0.8;           // how close to its steering limit the flight computer lets a tail-first fall get
   const DEG = Math.PI / 180;
   // Orbit: go sideways fast enough and the ground curves away as quickly as you fall toward it.
@@ -36,18 +36,18 @@
     tank:      { name: "Fuel Tank",    mass: 0.3, cost: 0,   fuel: 45, desc: "Feeds the engines in its own stage." },
     engine:    { name: "Engine",       mass: 1.0, cost: 0,   thrust: 1800, burn: 25, desc: "Push! Only fires with open space below it." },
     fin:       { name: "Fin",          mass: 0.2, cost: 0,   desc: "Keeps you pointing straight. Put fins low down." },
-    nose:      { name: "Nose Cone",    mass: 0.3, cost: 25,  desc: "A pointy top slips through the air." },
-    chute:     { name: "Parachute",    mass: 0.2, cost: 40,  addon: true, desc: "Press P on the way down, below 5 km where the air is thick. One carries about 4 tons. Packs onto a capsule, tank or crate." },
-    booster:   { name: "Booster",      mass: 0.7, cost: 50,  solid: 1.2, thrust: 2200, time: 3, desc: "A big firework. Strong, short, can't be switched off!" },
-    decoupler: { name: "Decoupler",    mass: 0,   cost: 90,  seam: true, desc: "A band on the line where two parts meet. SPACE splits the rocket there." },
-    crate:     { name: "Cargo Crate",  mass: 1.5, cost: 20,  desc: "Heavy cargo. Some missions ask you to carry it." },
-    science:   { name: "Science Box",  mass: 0.4, cost: 80,  addon: true, desc: "Studies every new place you reach. Pays coins. Sticks onto a capsule, tank or crate." },
-    gyro:      { name: "Gyro Wheel",   mass: 0.5, cost: 110, addon: true, desc: "Steers anywhere, even where there's no air. Fits onto a capsule, tank or crate." },
-    legs:      { name: "Landing Legs", mass: 0.3, cost: 100, desc: "Springy legs for bumpy landings. Use two, down low." },
-    vac:       { name: "Space Engine", mass: 0.8, cost: 220, thrust: 600, burn: 3, desc: "Weak, but sips fuel. Best above the air." },
-    scope:     { name: "Coast Meter",  mass: 0.1, cost: 120, addon: true, desc: "Shows how high you'd coast if the engines stopped now. Clips onto a capsule, tank or crate." },
-    rover:     { name: "Moon Rover",   mass: 1.0, cost: 400, desc: "Carry it to the Moon and land. Then go for a drive: pick up rocks and look for strange sights." },
-    computer:  { name: "Flight Computer", mass: 0, cost: 1000, upgrade: true, desc: "Fits inside the capsule. Press C in flight: it holds you steady, points you for braking, or lands for you." },
+    nose:      { name: "Nose Cone",    mass: 0.3, cost: 40,  desc: "A pointy top slips through the air." },
+    chute:     { name: "Parachute",    mass: 0.2, cost: 60,  addon: true, desc: "Press P on the way down, below 5 km where the air is thick. One carries about 4 tons. Packs onto a capsule, tank or crate." },
+    booster:   { name: "Booster",      mass: 0.7, cost: 80,  solid: 1.2, thrust: 2200, time: 3, desc: "A big firework. Strong, short, can't be switched off!" },
+    decoupler: { name: "Decoupler",    mass: 0,   cost: 200, seam: true, desc: "A band on the line where two parts meet. SPACE splits the rocket there." },
+    crate:     { name: "Cargo Crate",  mass: 1.5, cost: 30,  desc: "Heavy cargo. Some missions ask you to carry it." },
+    science:   { name: "Science Box",  mass: 0.4, cost: 150, addon: true, desc: "Studies every new place you reach. Pays coins. Sticks onto a capsule, tank or crate." },
+    gyro:      { name: "Gyro Wheel",   mass: 0.5, cost: 350, addon: true, desc: "Steers anywhere, even where there's no air. Fits onto a capsule, tank or crate." },
+    legs:      { name: "Landing Legs", mass: 0.3, cost: 250, desc: "Springy legs for bumpy landings. Use two, down low." },
+    vac:       { name: "Space Engine", mass: 0.8, cost: 500, thrust: 600, burn: 3, desc: "Weak, but sips fuel. Best above the air." },
+    scope:     { name: "Coast Meter",  mass: 0.1, cost: 200, addon: true, desc: "Shows how high you'd coast if the engines stopped now. Clips onto a capsule, tank or crate." },
+    rover:     { name: "Moon Rover",   mass: 1.0, cost: 800, desc: "Carry it to the Moon and land. Then go for a drive: pick up rocks and look for strange sights." },
+    computer:  { name: "Flight Computer", mass: 0, cost: 2000, upgrade: true, desc: "Fits inside the capsule. Press C in flight: it holds you steady, points you for braking, or lands for you." },
   };
   const ORDER = ["capsule", "tank", "engine", "fin", "nose", "chute", "booster", "decoupler", "crate", "science", "gyro", "legs", "vac", "scope", "rover", "computer"];
   // Add-ons (parachute, science box, gyro) can ride on one of these instead of filling a square of their own. One per part.
@@ -73,28 +73,54 @@
     { id: "stars3",  name: "Star Catcher",       coins: 15,  desc: "Grab 3 stars in one flight.",            test: (f) => f.stars >= 3 },
     { id: "soft",    name: "Soft Touch",         coins: 25,  desc: "Land safely. A parachute helps!",        test: (f) => f.landed },
     { id: "high",    name: "High Sky",           coins: 30,  desc: "Reach 3 km.",                            test: (f) => f.maxAlt >= 3000 },
+    { id: "bullseye", name: "Bullseye",           coins: 30,  desc: "Reach 3 km, then land within 50 m of the launch pad.", test: (f) => f.landed && f.maxAlt >= 3000 && f.landDist >= 0 && f.landDist <= 50 },
     { id: "stage",   name: "Drop It!",           coins: 30,  desc: "Drop a stage higher than 500 m.",        test: (f) => f.stageAlt >= 500 },
     { id: "crate",   name: "Heavy Lifting",      coins: 35,  desc: "Carry a cargo crate above 2 km.",        test: (f) => f.crateAlt1 >= 2000 },
     { id: "light",   name: "Featherweight",      coins: 35,  desc: "Reach 2 km with 7 parts or fewer.",      test: (f) => f.maxAlt >= 2000 && f.partCount <= 7 },
     { id: "nofin",   name: "Look, No Fins!",     coins: 30,  desc: "Reach 1 km without a single fin.",       test: (f) => f.maxAlt >= 1000 && f.fins === 0 },
+    { id: "firework", name: "Firework",           coins: 25,  desc: "Reach 3 km on boosters alone. No engines!", test: (f) => f.engines === 0 && f.maxAlt >= 3000 },
+    { id: "nosilk",   name: "No Silk",            coins: 50,  desc: "Reach 1 km, then land safely with no parachute on board.", test: (f) => f.landed && f.chutes === 0 && f.maxAlt >= 1000 },
     { id: "space",   name: "Edge of Space",      coins: 60,  desc: "Reach 8 km.",                            test: (f) => f.maxAlt >= 8000 },
     { id: "sci4",    name: "Science Fair",       coins: 50,  desc: "Study 4 different places in one flight.", test: (f) => f.sci.length >= 4 },
     { id: "round",   name: "Round Trip",         coins: 80,  desc: "Reach space, then land safely.",         test: (f) => f.maxAlt >= 8000 && f.landed },
     { id: "stars10", name: "Star Hoarder",       coins: 50,  desc: "Grab 10 stars in one flight.",           test: (f) => f.stars >= 10 },
+    { id: "arrow",    name: "Straight Arrow",     coins: 40,  desc: "Reach space without touching the steering.", test: (f) => f.handsAlt >= 8000 },
+    { id: "triple",   name: "Triple Decker",      coins: 40,  desc: "Drop 3 stages in one flight.", test: (f) => f.stagesUsed >= 3 },
+    { id: "pocket",   name: "Pocket Rocket",      coins: 60,  desc: "Reach space with 12 parts or fewer.", test: (f) => f.maxAlt >= 8000 && f.partCount <= 12 },
     { id: "deep",    name: "Deep Space",         coins: 90,  desc: "Reach 15 km.",                           test: (f) => f.maxAlt >= 15000 },
     { id: "side",    name: "Going Sideways",     coins: 60,  desc: "Fly sideways at 250 m/s, above 8 km.",   test: (f) => f.sideSpeed >= 250 },
+    { id: "far",      name: "Far From Home",      coins: 40,  desc: "Land safely more than 2 km from the launch pad.", test: (f) => f.landed && f.landDist >= 2000 },
     { id: "cargo2",  name: "Special Delivery",   coins: 90,  desc: "Carry 2 crates up to space.",            test: (f) => f.crateAlt2 >= 8000 },
+    { id: "hang",     name: "Hang Time",          coins: 50,  desc: "Stay above the Edge of Space for a whole minute, without orbiting.", test: (f) => f.spaceTime >= 60 && !f.orbited },
     { id: "pull",    name: "Moonshot",           coins: 150, desc: "Fly into the Moon's pull at 25 km.",     test: (f) => f.maxAlt >= TURN_ALT },
+    { id: "stars15",  name: "Star Sweep",         coins: 60,  desc: "Grab 15 stars in one flight.", test: (f) => f.stars >= 15 },
+    { id: "hauler",   name: "Heavy Hauler",       coins: 80,  desc: "Carry 4 crates up to space.", test: (f) => f.crateAlt4 >= 8000 },
     { id: "orbit",   name: "First Orbit",        coins: 250, desc: "Coast up to Deep Space, then burn sideways to circle the Earth.", test: (f) => f.orbited },
     { id: "lap",     name: "Once Around",        coins: 120, desc: "Stay in orbit for a whole lap of the Earth.", test: (f) => f.laps >= 1 },
+    { id: "circle",   name: "Perfect Circle",     coins: 100, desc: "Orbit with the high and low points less than 1 km apart.", test: (f) => f.spread <= 1000 },
     { id: "moon",    name: "One Small Step",     coins: 300, desc: "Land softly on the Moon.",               test: (f) => f.moonLanded },
     { id: "deorbit", name: "Back from Orbit",    coins: 300, desc: "Reach orbit, then come home and land safely.", test: (f) => f.orbited && f.landed },
+    { id: "courier",  name: "Space Courier",      coins: 120, desc: "Take a cargo crate to orbit and land it safely.", test: (f) => f.orbited && f.landCrates >= 1 },
+    { id: "port",     name: "Home Port",          coins: 150, desc: "Come back from orbit and land within 2 km of the launch pad.", test: (f) => f.orbited && f.landed && f.landDist >= 0 && f.landDist <= 2000 },
+    { id: "laps4",    name: "Four Times Around",  coins: 100, desc: "Go round the Earth 4 times in one flight.", test: (f) => f.laps >= 4 },
+    { id: "hands",    name: "Hands Off",          coins: 120, desc: "Land on the Moon without ever switching the computer on.", test: (f) => f.moonByHand },
     { id: "home",    name: "There and Back",     coins: 500, desc: "Land on the Moon, then fly home and land safely.", test: (f) => f.moonLanded && f.landed },
     { id: "base",    name: "Moon Base",          coins: 200, desc: "Land a cargo crate on the Moon.",        test: (f) => f.moonLanded && f.moonCrates >= 1 },
+    { id: "flags",    name: "Two Flags",          coins: 150, desc: "Land on the Moon, hop at least 200 m and land again.", test: (f) => f.moonSpots >= 2 },
+    { id: "pinpoint", name: "Pinpoint",           coins: 100, desc: "Land the rocket within 100 m of a Moon sight.", test: (f) => f.moonNear <= 100 },
     { id: "wheels",  name: "Moon Wheels",        coins: 80,  desc: "Land a Moon Rover on the Moon and drive 100 m.", test: (f) => f.roverDist >= 100 },
     { id: "rocks",   name: "Rock Hound",         coins: 100, desc: "Pick up 5 Moon rocks in one flight.",    test: (f) => f.rocksFound >= 5 },
+    { id: "bigair",   name: "Big Air",            coins: 40,  desc: "Keep the rover off the ground for 2 seconds in one jump.", test: (f) => f.roverAir >= 2 },
     { id: "sights",  name: "Sightseer",          coins: 200, desc: "Find 3 different sights on the Moon.",   test: (f) => f.sightsTotal >= 3 },
     { id: "rockhome", name: "Souvenirs",         coins: 250, desc: "Bring 3 Moon rocks all the way home.",   test: (f) => f.rocksHome >= 3 },
+    { id: "sunday",   name: "Sunday Drive",       coins: 100, desc: "Drive 1 km from the rocket and get back on board.", test: (f) => f.roverTrip >= 1000 },
+    { id: "fumes",    name: "On Fumes",           coins: 50,  desc: "Drive 300 m out and get back with under 2 seconds of battery.", test: (f) => f.roverFumes },
+    { id: "litter",   name: "Litterbug",          coins: 10,  desc: "Come home without your rover. Oops.", test: (f) => f.landed && f.roverLost },
+    { id: "rack",     name: "Full Rack",          coins: 200, desc: "Bring 6 Moon rocks all the way home.", test: (f) => f.rocksHome >= 6 },
+    { id: "tourist",  name: "Moon Tourist",       coins: 300, desc: "Find all 7 sights on the Moon.", test: (f) => f.sightsTotal >= 7 },
+    { id: "sling",    name: "Slingshot",          coins: 250, desc: "Go into orbit, then fly on and land on the Moon.", test: (f) => f.slingshot },
+    { id: "knowitall", name: "Know-It-All",        coins: 100, desc: "Study all 7 places and orbit in one flight.", test: (f) => f.sci.length >= 7 && f.orbitSci },
+    { id: "tour",     name: "Grand Tour",         coins: 400, desc: "Orbit, a Moon landing and a safe landing at home, all in one flight.", test: (f) => f.orbited && f.moonLanded && f.landed },
   ];
 
   // ------------------------------------------------------------
@@ -551,7 +577,19 @@
       this.stageAlt = 0;
       this.crateAlt1 = 0;
       this.crateAlt2 = 0;
+      this.crateAlt4 = 0;
       this.moonCrates = 0;
+      // for the missions: what was on board at the start, and what the pilot did and didn't do
+      this.startChutes = this.chutes; this.startEngines = count("engine") + count("vac");
+      this.steered = false; this.autoUsed = false; this.handsAlt = 0;   // how high it got with nobody steering
+      this.spaceTime = 0;          // seconds spent above the Edge of Space, on the Earth side
+      this.landDist = -1;          // how far from the launch pad it came down (m)
+      this.landCrates = 0;
+      this.minSpread = Infinity;   // the roundest orbit so far: high point minus low point (m)
+      this.moonSpots = [];         // where it has landed on the Moon
+      this.moonNear = Infinity;    // the closest it has landed to one of the sights (m)
+      this.moonByHand = false; this.slingshot = false;
+      this.roverTrip = 0; this.roverAir = 0; this.roverFumes = false;
       // the Moon rover: what it found, and how much battery it has left for this trip
       this.rover = null; this.roverBattery = ROVER.battery; this.roverDead = false; this.roverDist = 0; this.landX = 0;
       this.rocksFound = 0; this.rocksLoaded = 0; this.rocksGot = {}; this.sights = [];
@@ -800,6 +838,8 @@
       const R = this.rover;
       if (loaded) {
         this.rocksLoaded += R.carried;
+        this.roverTrip = Math.max(this.roverTrip, R.farMax || 0);
+        if ((R.farMax || 0) >= 300 && this.roverBattery < 2) this.roverFumes = true;
         this.flash(R.carried ? "Rover back on board with " + R.carried + " rock" + (R.carried > 1 ? "s" : "") + "!" : "Rover back on board.", "gold");
         R.out = false;
       } else {
@@ -832,7 +872,7 @@
         R.vy = clamp(sl * R.vx, -400, 300);
         R.tilt = sl;
         R.air = 0;
-      } else { R.air += d; R.tilt *= Math.exp(-2 * d); }
+      } else { R.air += d; R.tilt *= Math.exp(-2 * d); this.roverAir = Math.max(this.roverAir, R.air); }
       R.x += R.vx * d;
       R.y += R.vy * d - 0.5 * G * d * d;
       R.vy -= G * d;
@@ -845,6 +885,7 @@
 
       const far = Math.abs(R.x - R.home);
       this.roverDist = Math.max(this.roverDist, far / PX_PER_M);
+      R.farMax = Math.max(R.farMax || 0, far / PX_PER_M);
       if (far > 260) R.away = true;
       // rocks: drive over them, up to a rack full
       const cell = Math.floor(R.x / MOON_CELL);
@@ -928,16 +969,22 @@
         this.moonLanded = true;
         this.moonCrates = this.crates;
         this.landX = this.pos.x;
+        if (this.moonSpots.every((x) => Math.abs(x - this.landX) >= 200 * PX_PER_M)) this.moonSpots.push(this.landX);
+        for (const sg of SIGHTS) this.moonNear = Math.min(this.moonNear, Math.abs(sg.x - this.landX) / PX_PER_M);
+        if (!this.autoUsed) this.moonByHand = true;
+        if (this.orbited) this.slingshot = true;
         this.maxAlt = MOON_ALT;
         if (this.sciBoxes && !this.sciZones.includes(MOON_ZONE)) { this.sciZones.push(MOON_ZONE); this.emit("sci", { zone: MOON_ZONE }); }
         this.endT = 4.5;
         this.pending = { title: "The Moon!", detail: "You landed on the Moon. Flag planted, footprints made.", good: true };
       } else {
         this.landed = true;
+        this.landDist = Math.abs(this.pos.x - this.padX) / PX_PER_M;
+        this.landCrates = this.crates;
         this.endT = 1.8;
         this.pending = this.moonLanded
           ? { title: "Home from the Moon!", detail: "All the way there and all the way back. Nobody has ever done better.", good: true }
-          : { title: "Touchdown!", detail: "A soft landing. Everyone on board is thrilled.", good: true };
+          : { title: "Touchdown!", detail: "A soft landing, " + fmtAlt(this.landDist) + " from the launch pad. Everyone on board is thrilled.", good: true };
       }
       this.emit("land", { moon });
     }
@@ -957,6 +1004,10 @@
         stagesUsed: this.stagesUsed, stageAlt: this.stageAlt, partCount: this.startCount, fins: this.startFins,
         crateAlt1: this.crateAlt1, crateAlt2: this.crateAlt2, time: this.time,
         orbited: this.orbited, laps: this.laps, sideSpeed: this.sideMax, orbitSci: this.orbitSci,
+        engines: this.startEngines, chutes: this.startChutes, handsAlt: this.handsAlt, byHand: !this.autoUsed, crateAlt4: this.crateAlt4,
+        spaceTime: this.spaceTime, landDist: this.landed ? this.landDist : -1, landCrates: this.landed ? this.landCrates : 0,
+        spread: this.minSpread, moonSpots: this.moonSpots.length, moonNear: this.moonNear, moonByHand: this.moonByHand, slingshot: this.slingshot,
+        roverTrip: this.roverTrip, roverAir: this.roverAir, roverFumes: this.roverFumes, roverLost: this.roverDead,
         roverDist: this.roverDist, rocksFound: this.rocksFound, rocksHome: this.landed ? this.rocksLoaded : 0, sights: this.sights.slice(),
       };
     }
@@ -1140,6 +1191,7 @@
         }
       }
       this.inOrbit = inOrbit;
+      if (inOrbit) this.minSpread = Math.min(this.minSpread, this.orbit.apo - this.orbit.peri);
       if (inOrbit) this.cutArmed = false;
       if (this.orbited && inOrbit) {
         const laps = Math.floor(Math.abs(this.theta - this.lap0) / (2 * Math.PI));
@@ -1232,6 +1284,13 @@
       if (now > this.maxAlt) this.maxAlt = Math.min(now, MOON_ALT);
       if (this.crates >= 1) this.crateAlt1 = Math.max(this.crateAlt1, now);
       if (this.crates >= 2) this.crateAlt2 = Math.max(this.crateAlt2, now);
+      if (this.crates >= 4) this.crateAlt4 = Math.max(this.crateAlt4, now);
+      if (flying && this.hasLifted) {
+        if (steer) this.steered = true;
+        if (this.auto !== "off") this.autoUsed = true;
+        if (!this.steered && !this.autoUsed) this.handsAlt = Math.max(this.handsAlt, Math.min(now, MOON_ALT));
+        if (!this.moonSide && now >= 8000) this.spaceTime += d;
+      }
 
       const z = zoneAt(now);
       if (z > this.zone) {

@@ -412,7 +412,7 @@
     const CELL = 34, GX = 327, GY = 60, GW = COLS * CELL, GH = ROWS * CELL;
     const usable = (c, r) => save.big || Sim.inSmall(c, r);
     const ZONE = { x: GX - 8, y: GY - 8, w: GW + 16, h: GH + 16 };
-    let tab = "rocket", time = 0, toast = "", toastT = 0, resetArm = 0, painting = false, bandMode = null;
+    let tab = "rocket", mPage = 0, time = 0, toast = "", toastT = 0, resetArm = 0, painting = false, bandMode = null;
 
     // tidy a design that no longer fits (a smaller workshop after "start over", parts not owned)
     for (let r = 0; r < ROWS; r++)
@@ -737,7 +737,10 @@
           T("You are a space legend.", PX + PW / 2, 230, { size: 17, align: "center" });
           sk.blit(ctx, Art.doodle("star", boil(time)), PX + PW / 2, 290, 0, 2);
         }
-        for (const m of left.slice(0, 5)) {
+        // five at a time; "more" turns the page, so one tricky mission never hides the rest
+        const pages = Math.ceil(left.length / 5);
+        if (mPage >= pages) mPage = 0;
+        for (const m of left.slice(mPage * 5, mPage * 5 + 5)) {
           sk.blit(ctx, Art.doodle("box"), PX + 24, y - 5);
           T(m.name, PX + 42, y, { size: 18 });
           coinTag(PX + PW - 48, y, m.coins, 15);
@@ -745,6 +748,7 @@
           y += 62;
         }
         T("done " + (MISSIONS.length - left.length) + " of " + MISSIONS.length, PX + PW - 14, 440, { size: 14, align: "right", color: C.soft });
+        if (pages > 1 && button("more  (" + (mPage + 1) + " of " + pages + ")", PX + 10, 423, 128, 24, { size: 14 })) mPage = (mPage + 1) % pages;
       }
 
       if (button("Clear", PX, 458, 144, 34, { size: 16 })) { save.design = Sim.emptyGrid(); save.seams = []; save.addons = {}; changed(); }
