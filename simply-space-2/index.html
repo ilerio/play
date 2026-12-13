@@ -22,9 +22,23 @@
 </head>
 <body>
   <canvas id="game" width="960" height="600"></canvas>
-  <script src="sim.js"></script>
-  <script src="sketch.js"></script>
-  <script src="art.js"></script>
-  <script src="game.js"></script>
+  <script>
+    // Loads the game's files in order, asking the server each time whether a file has changed.
+    // Without this a browser can keep an old copy of one file next to new copies of the others,
+    // and the game runs half old and half new (new parts with no drawing, for one).
+    (async function () {
+      const files = ["sim.js", "sketch.js", "art.js", "game.js"];
+      const run = (file, text) => new Promise((done, fail) => {
+        const s = document.createElement("script");
+        if (text != null) { s.text = text + "\n//# sourceURL=" + file; document.body.appendChild(s); done(); }
+        else { s.src = file; s.onload = done; s.onerror = fail; document.body.appendChild(s); }   // opened straight from a folder: no fetch there
+      });
+      let texts = null;
+      try {
+        texts = await Promise.all(files.map((f) => fetch(f, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(f); return r.text(); })));
+      } catch (e) {}
+      for (let i = 0; i < files.length; i++) await run(files[i], texts && texts[i]);
+    })();
+  </script>
 </body>
 </html>

@@ -53,6 +53,16 @@ const Art = (function () {
         P([[-11, 1], [-5.5, -5], [0, 1], [5.5, -5], [11, 1]], { open: true, stroke: C.red, lw: 2.2 });
         P([[-6, 9], [6, 9], [10, 16], [-10, 16]], { fill: C.dark });
         break;
+      case "booster2": case "booster4":   // the bottom square of a longer booster
+        P([[-11, -16], [11, -16], [11, 9], [-11, 9]], { fill: C.white, hatch: SH });
+        P([[-11, 1], [-5.5, -5], [0, 1], [5.5, -5], [11, 1]], { open: true, stroke: C.red, lw: 2.2 });
+        P([[-6, 9], [6, 9], [10, 16], [-10, 16]], { fill: C.dark });
+        break;
+      case "bcase":   // its upper squares: the top one ("T") has the red cap, the others a ring
+        P([[-11, -16], [11, -16], [11, 16], [-11, 16]], { fill: C.white, hatch: SH });
+        if (side === "T") P([[-11, -16], [11, -16], [11, -10], [-11, -10]], { fill: C.red, lw: 1.1 });
+        else P([[-11, -3], [11, -3], [11, 2], [-11, 2]], { fill: C.grey, lw: 1 });
+        break;
       case "fin":
         if (side === "C") P([[-4, -14], [4, -14], [5, 16], [-5, 16]], { fill: C.red, hatch: { color: C.shade, gap: 4 } });
         else P([[-16, -14], [-10, -12], [13, 9], [13, 16], [-16, 16]], { fill: C.red, hatch: { color: C.shade, gap: 4, from: 0.3 } });

@@ -38,7 +38,11 @@
     fin:       { name: "Fin",          mass: 0.2, cost: 0,   desc: "Keeps you pointing straight. Put fins low down." },
     nose:      { name: "Nose Cone",    mass: 0.3, cost: 40,  desc: "A pointy top slips through the air." },
     chute:     { name: "Parachute",    mass: 0.2, cost: 60,  addon: true, desc: "Press P on the way down, below 5 km where the air is thick. One carries about 4 tons. Packs onto a capsule, tank or crate." },
-    booster:   { name: "Booster",      mass: 0.7, cost: 80,  solid: 1.2, thrust: 2200, time: 3, desc: "A big firework. Strong, short, can't be switched off!" },
+    booster:   { name: "Booster",      mass: 0.7, cost: 80,  solid: 1.2, thrust: 2200, time: 3, subs: ["booster", "booster2", "booster4"], short: "Short", desc: "A big firework. Strong, short, can't be switched off!" },
+    // Longer boosters: the same push for longer. One part that fills several squares, bottom square first.
+    booster2:  { name: "Medium Booster", mass: 0.7, cost: 200, solid: 1.2, thrust: 2200, time: 6.6,  len: 2, base: "booster", needs: "booster",  short: "Medium", desc: "Two squares tall. Burns more than twice as long." },
+    booster4:  { name: "Long Booster",   mass: 0.7, cost: 500, solid: 1.2, thrust: 2200, time: 13.5, len: 4, base: "booster", needs: "booster2", short: "Long",   desc: "Four squares tall. Burns four and a half times as long!" },
+    bcase:     { name: "Booster",      mass: 0.7, cost: 0,   solid: 1.2, body: true, desc: "The upper squares of a longer booster." },
     decoupler: { name: "Decoupler",    mass: 0,   cost: 200, seam: true, desc: "A band on the line where two parts meet. SPACE splits the rocket there." },
     crate:     { name: "Cargo Crate",  mass: 1.5, cost: 30,  desc: "Heavy cargo. Some missions ask you to carry it." },
     science:   { name: "Science Box",  mass: 0.4, cost: 150, addon: true, desc: "Studies every new place you reach. Pays coins. Sticks onto a capsule, tank or crate." },
@@ -47,7 +51,7 @@
     vac:       { name: "Space Engine", mass: 0.8, cost: 500, thrust: 600, burn: 3, desc: "Weak, but sips fuel. Best above the air." },
     scope:     { name: "Coast Meter",  mass: 0.1, cost: 200, addon: true, desc: "Shows how high you'd coast if the engines stopped now. Clips onto a capsule, tank or crate." },
     rover:     { name: "Moon Rover",   mass: 1.0, cost: 800, desc: "Carry it to the Moon and land. Then go for a drive: pick up rocks and look for strange sights." },
-    computer:  { name: "Flight Computer", mass: 0, cost: 2000, upgrade: true, desc: "Fits inside the capsule. Press C in flight: it holds you steady, points you for braking, or lands for you." },
+    computer:  { name: "Flight Computer", mass: 0, cost: 4000, upgrade: true, desc: "Fits inside the capsule. Press C in flight: it holds you steady, points you for braking, or lands for you." },
   };
   const ORDER = ["capsule", "tank", "engine", "fin", "nose", "chute", "booster", "decoupler", "crate", "science", "gyro", "legs", "vac", "scope", "rover", "computer"];
   // Add-ons (parachute, science box, gyro) can ride on one of these instead of filling a square of their own. One per part.
@@ -257,6 +261,7 @@
       const c = +cs, r = +rs, dc = dir === "v" ? 1 : 0, dr = dir === "h" ? 1 : 0;
       if (!dc && !dr) continue;
       const a = map.get(key(c, r)), b = map.get(key(c + dc, r + dr));
+      if (dr && a && a.type === "bcase") continue;   // that line is inside a long booster
       if (a && b && joins(a, dc, dr) && joins(b, -dc, -dr)) out.push({ k: seamKey(c, r, dc, dr), a, b, dir, pos: r + (dr ? 1 : 0.5) });
     }
     return out;
@@ -303,6 +308,56 @@
   function validGrid(g) {
     return Array.isArray(g) && g.length === ROWS &&
       g.every((row) => Array.isArray(row) && row.length === COLS && row.every((t) => t === null || (!!PARTS[t] && !PARTS[t].upgrade)));
+  }
+
+  // Sub-items: some parts come in sizes ("booster", then "booster2", "booster4"), bought one after the other.
+  const familyOf = (t) => (PARTS[t] && PARTS[t].base) || t;
+  const subsOf = (t) => (PARTS[familyOf(t)] && PARTS[familyOf(t)].subs) || null;
+  const lenOf = (t) => (PARTS[t] && PARTS[t].len) || 1;
+
+  // A long part is kept as its bottom square (the type itself) with "bcase" squares stacked on top of it.
+  // Every square a part fills, bottom first, given any one of its squares.
+  function footprint(grid, c, r) {
+    if (!grid[r] || !grid[r][c]) return [];
+    let b = r;
+    while (grid[b][c] === "bcase" && b + 1 < ROWS && grid[b + 1][c]) b++;
+    const out = [];
+    for (let k = 0; k < lenOf(grid[b][c]) && b - k >= 0; k++) out.push({ c, r: b - k });
+    return out.some((q) => q.r === r) ? out : [{ c, r }];
+  }
+  function eraseAt(grid, c, r) {
+    for (const q of footprint(grid, c, r)) grid[q.r][q.c] = null;
+  }
+  // Does a part of this type fit with its bottom in square (c, r)? `usable` says which squares are open to build in.
+  function fits(c, r, t, usable) {
+    for (let k = 0; k < lenOf(t); k++) if (r - k < 0 || r >= ROWS || c < 0 || c >= COLS || (usable && !usable(c, r - k))) return false;
+    return true;
+  }
+  // Put a part down with its bottom in square (c, r), clearing whatever was in the way. False if it doesn't fit.
+  function placeAt(grid, c, r, t, usable) {
+    if (!fits(c, r, t, usable)) return false;
+    for (let k = 0; k < lenOf(t); k++) eraseAt(grid, c, r - k);
+    grid[r][c] = t;
+    for (let k = 1; k < lenOf(t); k++) grid[r - k][c] = "bcase";
+    return true;
+  }
+  // Takes out long parts that are not whole (a bottom without its upper squares, or upper squares without a bottom).
+  function cleanLong(grid) {
+    const mine = new Set();
+    let lost = 0;
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++) {
+        const L = lenOf(grid[r][c]);
+        if (L < 2) continue;
+        let whole = true;
+        for (let k = 1; k < L; k++) if (r - k < 0 || grid[r - k][c] !== "bcase") whole = false;
+        if (whole) for (let k = 1; k < L; k++) mine.add(key(c, r - k));
+        else { grid[r][c] = null; lost++; }
+      }
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        if (grid[r][c] === "bcase" && !mine.has(key(c, r))) grid[r][c] = null;
+    return lost;
   }
 
   function cellsFromGrid(grid, addons) {
@@ -410,7 +465,8 @@
     return { m, c: c / m, r: r / m };
   }
 
-  const isMotor = (t) => t === "engine" || t === "vac" || t === "booster";
+  const isSolid = (t) => !!PARTS[t].time;        // a booster of any length (its bottom square)
+  const isMotor = (t) => !!PARTS[t].thrust;
   const canFire = (p, map) => isMotor(p.type) && !map.has(key(p.c, p.r + 1));
 
   // Which way a part faces, from its neighbours. Fins and legs stick out away from the rocket.
@@ -418,6 +474,7 @@
     const solid = (c) => { const n = map.get(key(c, p.r)); return !!n && joins(n, 1, 0); };
     const L = solid(p.c - 1), R = solid(p.c + 1);
     if (p.type === "fin" || p.type === "legs") return R && !L ? "L" : L && !R ? "R" : "C";
+    if (p.type === "bcase") { const up = map.get(key(p.c, p.r - 1)); return up && up.type === "bcase" ? "" : "T"; }   // the top square has the cap
     return "";
   }
 
@@ -478,7 +535,7 @@
 
     const motors = res.att.filter((p) => isMotor(p.type));
     const open = motors.filter((p) => canFire(p, map));
-    const fueled = open.filter((p) => p.type === "booster" || segFuel[p.seg] > 0);
+    const fueled = open.filter((p) => isSolid(p.type) || segFuel[p.seg] > 0);
     const push = (p) => PARTS[p.type].thrust * (p.type === "vac" ? 0.35 : 1);
 
     res.mass = com.m;
@@ -487,9 +544,9 @@
     res.fuel = segFuel.reduce((a, b) => a + b, 0);
     res.stab = stability(res.att, com);
     const segBurn = {};
-    fueled.forEach((e) => { if (e.type !== "booster") segBurn[e.seg] = (segBurn[e.seg] || 0) + PARTS[e.type].burn; });
+    fueled.forEach((e) => { if (!isSolid(e.type)) segBurn[e.seg] = (segBurn[e.seg] || 0) + PARTS[e.type].burn; });
     res.burn = Math.max(0, ...Object.keys(segBurn).map((s) => segFuel[s] / segBurn[s]),
-      ...fueled.filter((e) => e.type === "booster").map(() => PARTS.booster.time));
+      ...fueled.filter((e) => isSolid(e.type)).map((e) => PARTS[e.type].time));
     res.ok = open.length > 0;
 
     const W = res.warnings;
@@ -649,16 +706,30 @@
       let liquid = 0, solid = 0;
       for (const p of this.parts) {
         if (p.fuel > 0) { segFuel[p.seg] += p.fuel; liquid += p.fuel; }
-        if (p.type === "booster") solid += p.solid;
+        if (PARTS[p.type].solid) solid += p.solid;
       }
       for (const p of this.parts) {
         if (!canFire(p, this.map)) continue;
-        if (p.type === "booster" ? p.solid > 0 : segFuel[p.seg] > 0.01) return true;
+        if (isSolid(p.type) ? p.solid > 0 : segFuel[p.seg] > 0.01) return true;
       }
       return this.decouplers > 0 && liquid + solid > 0.01;
     }
 
+    takeStar(s) {
+      s.got = true;
+      this.starCount++;
+      this.starCoins += s.coins;
+      this.emit("star", { x: s.x, y: s.y, coins: s.coins });
+    }
+
     // --- things the pilot can do
+    // A star can be grabbed by pointing at it as well as by flying through it, but only once the rocket is in the air.
+    grabStar(s) {
+      if (this.state !== "flying" || !s || s.got || !this.stars.includes(s)) return false;
+      this.takeStar(s);
+      return true;
+    }
+
     ignite() {
       if (this.state !== "pad") return;
       this.state = "flying";
@@ -1137,9 +1208,10 @@
         if (!flying || !canFire(p, this.map)) continue;
         const def = PARTS[p.type];
         let f;
-        if (p.type === "booster") {
+        if (isSolid(p.type)) {
           if (p.solid <= 0) continue;
           p.solid = Math.max(0, p.solid - d / def.time);
+          for (let k = 1; k < lenOf(p.type); k++) { const q = this.map.get(key(p.c, p.r - k)); if (q) q.solid = p.solid; }   // a long booster burns down as one
           f = def.thrust;
         } else {
           if (!this.enginesOn || segFuel[p.seg] <= 0.01) continue;
@@ -1326,13 +1398,7 @@
         if (s.got || Math.abs(s.y - this.pos.y) > 400) continue;
         for (const p of parts) {
           const w = this.worldOf(p);
-          if ((w.x - s.x) ** 2 + (w.y - s.y) ** 2 < 44 * 44) {
-            s.got = true;
-            this.starCount++;
-            this.starCoins += s.coins;
-            this.emit("star", { x: s.x, y: s.y, coins: s.coins });
-            break;
-          }
+          if ((w.x - s.x) ** 2 + (w.y - s.y) ** 2 < 44 * 44) { this.takeStar(s); break; }
         }
       }
 
@@ -1412,7 +1478,7 @@
     S, COLS, ROWS, SMALL, PX_PER_M, G0, TURN_ALT, MOON_ALT, MOON_G, SAFE_SPEED, BIG_COST, DEG,
     PARTS, ORDER, FREE, ZONES, MOON_ZONE, MISSIONS,
     clamp, mix, wrapDeg, rot, fmtAlt, airAt, gravityAt, zoneAt, inSmall,
-    CHUTE_ALT, AUTO, HOSTS, ROVER, SIGHTS, MOON_CELL, moonCell, moonGroundAt, PLANET_R, ORBIT_LOW, ORBIT_HIGH, orbitOf, cleanAddons, emptyGrid, starterDesign, validGrid, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
+    CHUTE_ALT, AUTO, HOSTS, ROVER, SIGHTS, MOON_CELL, moonCell, moonGroundAt, PLANET_R, ORBIT_LOW, ORBIT_HIGH, orbitOf, cleanAddons, emptyGrid, starterDesign, validGrid, familyOf, subsOf, lenOf, footprint, eraseAt, fits, placeAt, cleanLong, indexCells, seamKey, cleanSeams, migrate, sideOf, analyze, partMass, rewards, Flight,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = Sim;
   else root.Sim = Sim;

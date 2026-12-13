@@ -421,6 +421,7 @@
     const ZONE = { x: GX - 8, y: GY - 8, w: GW + 16, h: GH + 16 };
     let tab = "rocket", mPage = 0, time = 0, toast = "", toastT = 0, resetArm = 0, painting = false, bandMode = null;
     let bpArm = null, bpArmT = 0;   // a blueprint button waiting for a second press
+    const lastSub = {};             // the size last picked in each family of parts (short, medium or long booster)
 
     // Tidy a design that no longer fits (a smaller workshop after "start over", parts not owned).
     // Says how many things had to be left out: ones not bought yet, and ones with no room here.
@@ -431,8 +432,9 @@
           const t = save.design[r][c];
           if (!t) continue;
           if (!usable(c, r)) { save.design[r][c] = null; noRoom++; }
-          else if (!save.owned.includes(t)) { save.design[r][c] = null; unowned++; }
+          else if (!PARTS[t].body && !save.owned.includes(t)) { save.design[r][c] = null; unowned++; }
         }
+      Sim.cleanLong(save.design);
       for (const k of Object.keys(save.addons || {})) if (!save.owned.includes(save.addons[k])) { delete save.addons[k]; unowned++; }
       if (!save.owned.includes("decoupler") && save.seams && save.seams.length) { unowned += save.seams.length; save.seams = []; }
       return { unowned, noRoom };
@@ -491,15 +493,21 @@
     function setCell(c, r, t) {
       const g = save.design;
       if (g[r][c] === t) return;
+      if (t && !Sim.fits(c, r, t, usable)) {
+        painting = false; Snd.nope();
+        say("The " + PARTS[t].name + " is " + Sim.lenOf(t) + " squares tall. Pick the square for its bottom, with room above.", 3.5);
+        return;
+      }
       if (t === "capsule") for (const row of g) for (let i = 0; i < COLS; i++) if (row[i] === "capsule") row[i] = null;
-      g[r][c] = t;
+      if (t) Sim.placeAt(g, c, r, t, usable); else Sim.eraseAt(g, c, r);   // a long part goes down, or comes off, whole
       save.placed = true;
       if (t) Snd.place(); else Snd.erase();
       changed();
     }
 
     function buy(type) {
-      const cost = PARTS[type].cost;
+      const cost = PARTS[type].cost, needs = PARTS[type].needs;
+      if (needs && !save.owned.includes(needs)) { Snd.nope(); say("Unlock the " + PARTS[needs].name + " first."); return; }
       if (save.coins < cost) { Snd.nope(); say("Not enough coins yet. Fly some missions!"); return; }
       save.coins -= cost;
       save.owned.push(type);
@@ -621,16 +629,21 @@
       T("best " + fmtAlt(save.best), 944, 36, { size: 17, align: "right", color: C.soft });
 
       // --- parts drawer
-      const pick = (t) => {
-        save.sel = t; persist(); Snd.click();
+      const pick = (t, stay) => {
+        save.sel = t; lastSub[Sim.familyOf(t)] = t; persist(); Snd.click();
         // upright: once you have something to build with, slide over to the grid
-        if (view.pan && (t === "erase" || (save.owned.includes(t) && !PARTS[t].upgrade))) gotoPage(1);
+        if (view.pan && !stay && (t === "erase" || (save.owned.includes(t) && !PARTS[t].upgrade))) gotoPage(1);
+      };
+      // a part that comes in sizes: the drawer entry gives back the size used last, and stays put so a size can be picked
+      const pickFamily = (type) => {
+        const last = lastSub[type];
+        pick(Sim.familyOf(save.sel) === type ? save.sel : last && save.owned.includes(last) ? last : type, true);
       };
       const items = ORDER.concat(["erase"]);
       items.forEach((type, i) => {
         const x = 14 + (i % 2) * 142, y = 58 + Math.floor(i / 2) * 43.5, w = 136, h = 39;
         const owned = type === "erase" || save.owned.includes(type);
-        const sel = save.sel === type, hov = over(x, y, w, h);
+        const sel = Sim.familyOf(save.sel) === type, hov = over(x, y, w, h);
         sk.blit(ctx, Art.panel(w, h, sel ? "note" : owned ? "paper" : "kraft", i), x + w / 2 + (sel ? 2 : 0), y + h / 2 - (hov && !sel ? 1.5 : 0));
         if (type === "erase") {
           sk.blit(ctx, Art.doodle("eraser"), x + 26, y + h / 2);
@@ -642,9 +655,15 @@
           if (owned) { if (PARTS[type].upgrade) T("fitted", x + 50, y + 31, { size: 12, color: C.good }); else if (i < 9 && !touch) T("key " + (i + 1), x + 50, y + 31, { size: 12, color: C.soft }); }
           else coinTag(x + 58, y + 33, PARTS[type].cost, 14, save.coins >= PARTS[type].cost ? C.good : C.soft);
         }
-        if (hov) { cursor = "pointer"; if (mouse.clicked) { mouse.clicked = false; pick(type); } }
+        if (hov) { cursor = "pointer"; if (mouse.clicked) { mouse.clicked = false; if (type !== "erase" && Sim.subsOf(type)) pickFamily(type); else pick(type); } }
       });
-      for (let i = 0; i < 9; i++) if (pressed.has(String(i + 1)) && save.owned.includes(ORDER[i])) pick(ORDER[i]);
+      for (let i = 0; i < 9; i++) if (pressed.has(String(i + 1)) && save.owned.includes(ORDER[i])) {
+        // pressing the key again steps through the sizes you own
+        const have = (Sim.subsOf(ORDER[i]) || []).filter((v) => save.owned.includes(v));
+        if (have.length > 1 && Sim.familyOf(save.sel) === ORDER[i]) pick(have[(have.indexOf(save.sel) + 1) % have.length]);
+        else if (have.length > 1) pickFamily(ORDER[i]);
+        else pick(ORDER[i]);
+      }
       if (pressed.has("e") || pressed.has("0")) pick("erase");
 
       // --- the note about the chosen part
@@ -656,14 +675,23 @@
         sk.wrap(ctx, touch ? "Tap a part to rub it out. Tap a decoupler band to take just the band off." : "Click a part to rub it out. Right-clicking does the same with any part picked.", 250, 15.5).forEach((l, i) => T(l, 28, 504 + i * 19, { size: 15.5 }));
       } else {
         const d = PARTS[sel], owned = save.owned.includes(sel);
-        T(d.name, 28, 482, { size: 23, title: true });
-        T(d.upgrade ? "needs no square" : d.seam ? "goes between parts" : d.addon ? "add-on, " + d.mass.toFixed(1) + " t" : "weighs " + d.mass.toFixed(1) + " t", 278, 482, { size: 14, align: "right", color: C.soft });
-        sk.wrap(ctx, tw(d.desc), 250, d.upgrade ? 14 : 15.5).forEach((l, i) => T(l, 28, 503 + i * (d.upgrade ? 16 : 19), { size: d.upgrade ? 14 : 15.5 }));
+        const subs = Sim.subsOf(sel), len = Sim.lenOf(sel), small = d.upgrade || !!subs;
+        T(d.name, 28, 482, { size: subs ? 21 : 23, title: true });
+        T(d.upgrade ? "needs no square" : d.seam ? "goes between parts" : d.addon ? "add-on, " + d.mass.toFixed(1) + " t" : len > 1 ? len + " squares, " + (d.mass * len).toFixed(1) + " t" : "weighs " + d.mass.toFixed(1) + " t", 278, 482, { size: 14, align: "right", color: C.soft });
+        sk.wrap(ctx, tw(d.desc), 250, small ? 14 : 15.5).forEach((l, i) => T(l, 28, (subs ? 500 : 503) + i * (small ? 16 : 19), { size: small ? 14 : 15.5 }));
         if (d.upgrade && owned) T("Fitted in your capsule, ready to fly.", 28, 574, { size: 15, color: C.good });
+        // sizes of this part: bought one after the other, smallest first
+        if (subs) subs.forEach((v, i) => {
+          const x = 28 + i * 84, has = save.owned.includes(v);
+          if (button(PARTS[v].short, x, 525, 82, 25, { size: 15, on: sel === v, style: sel === v ? "on" : "plain", quiet: true })) pick(v, !has);
+          if (!has) sk.blit(ctx, Art.doodle("lock"), x + 70, 537, 0, 0.5, 0.8);
+        });
         if (!owned) {
-          const can = save.coins >= d.cost;
-          if (button(can ? "Buy for " + d.cost + " coins" : "Costs " + d.cost + " coins", 28, 548, 250, 32, { style: can ? "go" : "plain", size: 17, off: !can, quiet: true })) buy(sel);
-          else if (!can && over(28, 548, 250, 32) && mouse.clicked) { mouse.clicked = false; buy(sel); }
+          const can = save.coins >= d.cost, wait = d.needs && !save.owned.includes(d.needs);
+          const by = subs ? 555 : 548, bh = subs ? 28 : 32;
+          const label = wait ? "Unlock the " + PARTS[d.needs].short + " one first" : can ? "Buy for " + d.cost + " coins" : "Costs " + d.cost + " coins";
+          if (button(label, 28, by, 250, bh, { style: can && !wait ? "go" : "plain", size: subs ? 15.5 : 17, off: !can || wait, quiet: true })) buy(sel);
+          else if ((!can || wait) && over(28, by, 250, bh) && mouse.clicked) { mouse.clicked = false; buy(sel); }
         }
       }
 
@@ -732,12 +760,18 @@
           const rides = !erasing && PARTS[sel].addon && save.owned.includes(sel) && Sim.HOSTS.includes(save.design[r][c]);
           if (rides && save.addons[c + "," + r] !== sel && !addMode) Art.addon(ctx, sel, x + CELL / 2, y + CELL / 2, 0, sc, 0.5);
           if (rides && mouse.clicked) addMode = save.addons[c + "," + r] === sel ? "off" : "on";
-          if (!erasing && sel !== "decoupler" && !PARTS[sel].upgrade && !save.design[r][c] && save.owned.includes(sel)) {
-            const ghost = Object.assign({ c, r, type: sel });
-            const m2 = new Map(map); m2.set(c + "," + r, ghost);
-            sk.blit(ctx, Art.part(sel, Sim.sideOf(ghost, m2), 0), x + CELL / 2, y + CELL / 2, 0, sc, 0.4);
+          const placing = !erasing && sel !== "decoupler" && !PARTS[sel].upgrade && save.owned.includes(sel) && !rides;
+          const tall = placing ? Sim.lenOf(sel) : 1, room = !placing || Sim.fits(c, r, sel, usable);
+          if (placing && !save.design[r][c] && room) {
+            const m2 = new Map(map), ghosts = [];
+            for (let k = 0; k < tall; k++) { const g = { c, r: r - k, type: k ? "bcase" : sel }; m2.set(c + "," + (r - k), g); ghosts.push(g); }
+            for (const g of ghosts) sk.blit(ctx, Art.part(g.type, Sim.sideOf(g, m2), 0), x + CELL / 2, GY + g.r * CELL + CELL / 2, 0, sc, 0.4);
           }
-          sk.rect(ctx, sk.rng(60 + boil(time, 6)), x + 1, y + 1, CELL - 2, CELL - 2, { stroke: erasing ? C.bad : C.warn, lw: 2.2 });
+          // the outline covers every square the part fills (or, when rubbing out, every square that will go)
+          let top = r, rows = 1;
+          if (erasing) { const fp = Sim.footprint(save.design, c, r); if (fp.length > 1) { top = Math.min(...fp.map((q) => q.r)); rows = fp.length; } }
+          else if (tall > 1 && room) { top = r - tall + 1; rows = tall; }
+          sk.rect(ctx, sk.rng(60 + boil(time, 6)), x + 1, GY + top * CELL + 1, CELL - 2, rows * CELL - 2, { stroke: erasing || !room ? C.bad : C.warn, lw: 2.2 });
           if (mouse.clicked || mouse.right || mouse.rclicked) { painting = true; mouse.clicked = false; }
           if (painting) {
             if (erasing) setCell(c, r, null);
@@ -1078,7 +1112,7 @@
           if (p.firing) {
             ctx.save();
             ctx.translate(p.lx, p.ly + 14);
-            Art.flame(ctx, sk.rng(flameSeed * 31 + p.c * 7 + p.r), p.type, 1);
+            Art.flame(ctx, sk.rng(flameSeed * 31 + p.c * 7 + p.r), PARTS[p.type].time ? "booster" : p.type, 1);
             ctx.restore();
           }
         }
@@ -1089,7 +1123,7 @@
             ctx.fillStyle = "#4b475a";
             ctx.fillRect(p.lx - 2.9, p.ly - 11.9, 5.8, 23.6 * (1 - p.fuel / PARTS.tank.fuel));
           }
-          if (p.type === "booster" && p.solid <= 0) { ctx.fillStyle = "rgba(47,43,58,0.25)"; ctx.fillRect(p.lx - 11, p.ly - 16, 22, 25); }
+          if (PARTS[p.type].solid && p.solid <= 0) { ctx.fillStyle = "rgba(47,43,58,0.25)"; ctx.fillRect(p.lx - 11, p.ly - 16, 22, p.type === "bcase" ? 32 : 25); }
         }
         for (const b of fl.bands) sk.blit(ctx, Art.part("decoupler", b.dir === "v" ? "V" : "H", f), (b.a.lx + b.b.lx) / 2, (b.a.ly + b.b.ly) / 2);
         ctx.restore();
@@ -1646,6 +1680,19 @@
         if (!touch) T("esc", W - 142, 31, { size: 12, align: "right", color: dark ? C.white : C.soft });
       }
 
+      // stars can be grabbed with a click or a tap, as well as by flying through them (the buttons above get the press first)
+      if (flying) {
+        const a = -camRot(), sx = mouse.x - W / 2, sy = mouse.y - (H / 2 - (H > W ? 50 : 0));
+        const wx = cam.x + (sx * Math.cos(a) - sy * Math.sin(a)) / zoom, wy = cam.y + (sx * Math.sin(a) + sy * Math.cos(a)) / zoom;
+        let hit = null, best = Math.max(24, (touch ? 46 : 32) / zoom) ** 2;   // a finger gets more room than a mouse
+        for (const s of fl.stars) {
+          if (s.got) continue;
+          const d = (s.x - wx) ** 2 + (s.y - wy) ** 2;
+          if (d < best) { best = d; hit = s; }
+        }
+        if (hit) { cursor = "pointer"; if (mouse.clicked) { mouse.clicked = false; fl.grabStar(hit); } }
+      }
+
       if (doMain) { if (pad) fl.ignite(); else if (roving) fl.hop(); else if (parked) fl.relaunch(); else fl.stage(); }
       if (doDrive) { if (roving) fl.parkRover(); else if (parked) fl.drive(); }
       if (doEng) fl.toggleEngines();
@@ -1667,7 +1714,8 @@
   function Results(R) {
     let time = 0, lastTick = 0;
     const { result, sum, rw } = R;
-    const afford = ORDER.filter((t) => !save.owned.includes(t) && PARTS[t].cost <= save.coins && PARTS[t].cost > R.oldCoins).map((t) => PARTS[t].name);
+    const shop = ORDER.concat(ORDER.flatMap((t) => (PARTS[t].subs || []).filter((v) => v !== t)));   // every part, and every size of it
+    const afford = shop.filter((t) => !save.owned.includes(t) && (!PARTS[t].needs || save.owned.includes(PARTS[t].needs)) && PARTS[t].cost <= save.coins && PARTS[t].cost > R.oldCoins).map((t) => PARTS[t].name);
     if (!save.big && save.coins >= BIG_COST && R.oldCoins < BIG_COST) afford.push("the bigger workshop");
 
     function frame(dt) {
