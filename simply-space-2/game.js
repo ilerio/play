@@ -4,7 +4,7 @@
   "use strict";
   const sk = Sketch, C = Art.C;
   const { PARTS, ORDER, ZONES, MISSIONS, COLS, ROWS, S, PX_PER_M, TURN_ALT, MOON_ALT, BIG_COST, DEG, clamp, mix, fmtAlt } = Sim;
-  const W = 960, H = 600;
+  let W = 960, H = 600;   // the drawing space: wide normally, tall when the screen is held upright
   const PI = Math.PI;
 
   // ------------------------------------------------------------
@@ -14,36 +14,68 @@
   const ctx = cv.getContext("2d");
   let SC = 1, layers = {}, grainPattern = null, cursor = "default";
 
+  // The view. Normally the whole 960 x 600 scene fits the window. On an upright screen the workshop
+  // keeps its wide layout and is seen through a camera you can slide and pinch (view.pan), with tabs
+  // along the bottom; the flight and results screens lay themselves out tall instead.
+  const BAR = 54;
+  const PAGES = [["Parts", 153], ["Build", 480], ["Launch", 797]];
+  const view = { pan: false, x: 0, y: 0, z: 1, base: 1, cw: 960, ch: 600, goal: null, home: 480, key: "" };
+  const winW = () => view.cw / (view.base * view.z);
+  const winH = () => (view.ch - (view.pan ? BAR : 0)) / (view.base * view.z);
+  function clampView() {
+    if (!view.pan) return;
+    view.z = clamp(view.z, Math.min(1, view.cw / W / view.base), Math.max(1.2, 2.6 / view.base));
+    const ww = winW(), wh = winH();
+    view.x = ww >= W ? (W - ww) / 2 : clamp(view.x, 0, W - ww);
+    view.y = wh >= H ? (H - wh) / 2 : clamp(view.y, 0, H - wh);
+  }
+  function gotoPage(i) { view.goal = PAGES[i][1]; view.home = PAGES[i][1]; }
+  function applyView() { const k = SC * view.z; ctx.setTransform(k, 0, 0, k, -view.x * k, -view.y * k); }
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const s = Math.min(window.innerWidth / W, window.innerHeight / H);
-    cv.style.width = Math.floor(W * s) + "px";
-    cv.style.height = Math.floor(H * s) + "px";
-    cv.width = Math.max(320, Math.round(W * s * dpr));
-    cv.height = Math.round((cv.width * H) / W);
-    SC = cv.width / W;
+    const vw = Math.max(50, window.innerWidth), vh = Math.max(50, window.innerHeight);
+    const tall = vh > vw * 1.25, pan = tall && !!(scene && scene.pan);
+    const key = [tall, pan, vw, vh, dpr].join();
+    if (key === view.key) return;
+    if (view.pan) view.home = view.x + winW() / 2;
+    view.key = key;
+    view.pan = pan; view.x = 0; view.y = 0; view.z = 1; view.goal = null;
+    let cw = vw, ch = vh;
+    if (!tall) {
+      W = 960; H = 600;
+      const s = Math.min(vw / W, vh / H);
+      cw = Math.floor(W * s); ch = Math.floor(H * s);
+      view.base = cw / W;
+    } else if (pan) {
+      W = 960; H = 600;
+      view.base = Math.min((vh - BAR) / H, vw / 332);
+    } else {
+      W = 440; H = Math.round((W * vh) / vw);
+      view.base = vw / W;
+    }
+    view.cw = cw; view.ch = ch;
+    cv.style.width = cw + "px";
+    cv.style.height = ch + "px";
+    const pw = Math.max(320, Math.round(cw * dpr)), ph = Math.round((pw * ch) / cw);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    SC = (pw / cw) * view.base;
     sk.setQuality(clamp(Math.ceil(SC), 2, 3));
     layers = {};
+    if (pan) { view.x = view.home - winW() / 2; clampView(); }
   }
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", () => setTimeout(resize, 250));
   if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
 
-  // Phones: play sideways, and go full screen where the browser allows it.
-  const sideways = window.matchMedia ? window.matchMedia("(orientation: portrait) and (pointer: coarse)") : { matches: false };
+  // Full screen, where the browser allows it.
   const rootEl = document.documentElement;
   const fullReq = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   function fullscreen() {
     if (!fullReq || isFull()) return;
-    try {
-      Promise.resolve(fullReq.call(rootEl)).then(() => {
-        if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(() => {});
-      }).catch(() => {});
-    } catch {}
+    try { Promise.resolve(fullReq.call(rootEl)).catch(() => {}); } catch {}
   }
-  const turnEl = document.getElementById("turn");
-  if (turnEl) turnEl.addEventListener("click", fullscreen);
 
   // ------------------------------------------------------------
   // Input
@@ -58,17 +90,55 @@
   let tapZone = null, aim = null;
   const inZone = (p) => !!tapZone && p.x >= tapZone.x && p.x < tapZone.x + tapZone.w && p.y >= tapZone.y && p.y < tapZone.y + tapZone.h;
 
-  function local(e) {
+  function scr(e) {
     const b = cv.getBoundingClientRect();
-    return { x: ((e.clientX - b.left) * W) / b.width, y: ((e.clientY - b.top) * H) / b.height };
+    return { sx: e.clientX - b.left, sy: e.clientY - b.top };
   }
+  function local(e) {
+    const q = scr(e), k = view.base * view.z;
+    return { x: view.x + q.sx / k, y: view.y + q.sy / k };
+  }
+
+  // With the camera (view.pan): a press that doesn't move is a tap, one that moves slides the view,
+  // two fingers slide and pinch. Each finger down is kept here.
+  const touches = new Map();
+  let pinch = null;
+  function pinchNow() {
+    const [a, b] = [...touches.values()];
+    return { d: Math.max(20, Math.hypot(a.sx - b.sx, a.sy - b.sy)), mx: (a.sx + b.sx) / 2, my: (a.sy + b.sy) / 2 };
+  }
+  function barRects() {
+    const g = 6, w = (view.cw - 84 - g * 4) / 3;
+    return PAGES.map((p, i) => ({ x: g + i * (w + g), y: view.ch - BAR + 6, w, h: BAR - 12 }));
+  }
+
   cv.addEventListener("pointerdown", (e) => {
-    const p = local(e);
-    if (e.pointerType === "touch") touch = true; else if (e.pointerType === "mouse") touch = false;
+    const p = local(e), q = scr(e), finger = e.pointerType === "touch";
+    if (finger) touch = true; else if (e.pointerType === "mouse") touch = false;
     mouse.x = p.x; mouse.y = p.y;
     Snd.wake();
     e.preventDefault();
-    if (e.pointerType === "touch" && inZone(p)) {
+    if (view.pan && e.button !== 2) {
+      if (q.sy >= view.ch - BAR) {
+        const i = barRects().findIndex((r) => q.sx >= r.x - 3 && q.sx < r.x + r.w + 3);
+        if (i >= 0) { gotoPage(i); Snd.click(); }
+        if (finger) { mouse.x = -1; mouse.y = -1; }
+        return;
+      }
+      if (finger || !inZone(p)) {
+        try { cv.setPointerCapture(e.pointerId); } catch {}
+        view.goal = null;
+        touches.set(e.pointerId, { sx: q.sx, sy: q.sy, x0: q.sx, y0: q.sy, mode: "tap" });
+        if (touches.size >= 2) {
+          aim = null;
+          for (const t of touches.values()) t.mode = "pan";
+          const g = pinchNow(), k = view.base * view.z;
+          pinch = { d: g.d, z: view.z, lx: view.x + g.mx / k, ly: view.y + g.my / k };
+        } else if (finger && inZone(p)) { touches.get(e.pointerId).mode = "aim"; aim = e.pointerId; }
+        return;
+      }
+    }
+    if (finger && inZone(p)) {
       if (aim === null) aim = e.pointerId;
       try { cv.setPointerCapture(e.pointerId); } catch {}
       return;
@@ -79,11 +149,44 @@
     try { cv.setPointerCapture(e.pointerId); } catch {}
   });
   cv.addEventListener("pointermove", (e) => {
+    const t = touches.get(e.pointerId);
+    if (t) {
+      const q = scr(e);
+      if (pinch && touches.size >= 2) {
+        t.sx = q.sx; t.sy = q.sy;
+        const g = pinchNow();
+        view.z = (pinch.z * g.d) / pinch.d;
+        clampView();
+        const k = view.base * view.z;
+        view.x = pinch.lx - g.mx / k; view.y = pinch.ly - g.my / k;
+        clampView();
+        return;
+      }
+      if (t.mode === "tap" && Math.hypot(q.sx - t.x0, q.sy - t.y0) > 9) t.mode = "pan";
+      if (t.mode === "pan") {
+        const k = view.base * view.z;
+        view.x -= (q.sx - t.sx) / k; view.y -= (q.sy - t.sy) / k;
+        clampView();
+      }
+      t.sx = q.sx; t.sy = q.sy;
+      if (t.mode !== "aim") return;
+    }
     const p = local(e);
     mouse.x = p.x; mouse.y = p.y;
     if (fingers.has(e.pointerId)) fingers.set(e.pointerId, p);
   });
   const lift = (e) => {
+    const t = touches.get(e.pointerId);
+    if (t) {
+      touches.delete(e.pointerId);
+      const p = local(e);
+      if (e.type === "pointerup" && (t.mode === "tap" || (t.mode === "aim" && aim === e.pointerId && inZone(p)))) clicks.push(p);
+      if (aim === e.pointerId) aim = null;
+      pinch = null;
+      for (const o of touches.values()) o.mode = "pan";
+      if (!touches.size && e.pointerType === "touch") { mouse.x = -1; mouse.y = -1; }
+      return;
+    }
     if (e.pointerId === aim) {
       aim = null;
       const p = local(e);
@@ -98,6 +201,13 @@
   };
   cv.addEventListener("pointerup", lift);
   cv.addEventListener("pointercancel", lift);
+  cv.addEventListener("wheel", (e) => {
+    if (!view.pan) return;
+    e.preventDefault();
+    view.goal = null;
+    view.x += (e.deltaX + e.deltaY) / (view.base * view.z);
+    clampView();
+  }, { passive: false });
   cv.addEventListener("contextmenu", (e) => e.preventDefault());
 
   const keyName = (e) => (e.key === " " ? "space" : e.key.toLowerCase());
@@ -109,7 +219,7 @@
     Snd.wake();
   });
   window.addEventListener("keyup", (e) => keys.delete(keyName(e)));
-  window.addEventListener("blur", () => { keys.clear(); fingers.clear(); mouse.down = false; mouse.right = false; });
+  window.addEventListener("blur", () => { keys.clear(); fingers.clear(); touches.clear(); pinch = null; aim = null; mouse.down = false; mouse.right = false; });
 
   const over = (x, y, w, h) => mouse.x >= x && mouse.x < x + w && mouse.y >= y && mouse.y < y + h;
   function held(x, y, w, h) {
@@ -262,7 +372,7 @@
   function paperBG() {
     if (!layers.paper) {
       const c2 = document.createElement("canvas");
-      c2.width = cv.width; c2.height = cv.height;
+      c2.width = Math.round(W * SC); c2.height = Math.round(H * SC);
       const c = c2.getContext("2d");
       c.scale(SC, SC);
       c.fillStyle = C.paper;
@@ -439,7 +549,11 @@
       T("best " + fmtAlt(save.best), 944, 36, { size: 17, align: "right", color: C.soft });
 
       // --- parts drawer
-      const pick = (t) => { save.sel = t; persist(); Snd.click(); };
+      const pick = (t) => {
+        save.sel = t; persist(); Snd.click();
+        // upright: once you have something to build with, slide over to the grid
+        if (view.pan && (t === "erase" || (save.owned.includes(t) && !PARTS[t].upgrade))) gotoPage(1);
+      };
       const items = ORDER.concat(["erase"]);
       items.forEach((type, i) => {
         const x = 14 + (i % 2) * 142, y = 60 + Math.floor(i / 2) * 48, w = 136, h = 43;
@@ -643,14 +757,15 @@
         const w = sk.width(ctx, toast, 17) + 36;
         ctx.save();
         ctx.globalAlpha = clamp(toastT * 2, 0, 1);
-        sk.blit(ctx, Art.panel(Math.ceil(w / 10) * 10, 36, "green", 3), GX + GW / 2, GY + GH - 40);
-        T(toast, GX + GW / 2, GY + GH - 34, { size: 17, align: "center" });
+        const tx = view.pan ? clamp(view.x + winW() / 2, w / 2 + 6, W - w / 2 - 6) : GX + GW / 2;
+        sk.blit(ctx, Art.panel(Math.ceil(w / 10) * 10, 36, "green", 3), tx, GY + GH - 40);
+        T(toast, tx, GY + GH - 34, { size: 17, align: "center" });
         ctx.restore();
       }
       Snd.engine(0);
     }
 
-    return { frame, zone: ZONE };
+    return { frame, zone: ZONE, pan: true };
   }
 
   // ------------------------------------------------------------
@@ -962,7 +1077,7 @@
 
       // altitude ruler
       const dark = fl.alt > 6500, col = dark ? C.white : C.ink;
-      const x = 934, top = 86, bot = 440;
+      const x = W - 26, top = 86, bot = H > W ? H - 215 : 440;
       const yOf = (m) => bot - (bot - top) * Math.sqrt(clamp(m / MOON_ALT, 0, 1));
       sk.line(ctx, sk.rng(2), x, top, x, bot, { color: col, lw: 2 });
       for (const z of ZONES.slice(1)) {
@@ -1050,8 +1165,12 @@
       const flying = fl.state === "flying", pad = fl.state === "pad", parked = fl.state === "parked";
       let steer = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0);
       // bigger buttons under thumbs
-      const SB = touch ? { y: 494, w: 96, h: 92, x2: 116 } : { y: 526, w: 66, h: 60, x2: 86 };
-      const BY = touch ? 512 : 532, BH = touch ? 74 : 54, MY = touch ? 500 : 520, MH = touch ? 86 : 66;
+      const tallF = H > W;
+      const SB = touch ? { y: H - 106, w: 96, h: 92, x2: 116 } : { y: H - 74, w: 66, h: 60, x2: 86 };
+      const BH = touch ? 74 : 54, MY = H - (touch ? 100 : 80), MH = touch ? 86 : 66, MX = W - 190;
+      // upright, the smaller buttons sit in a row above the steering
+      const BY = tallF ? SB.y - BH - 12 : H - (touch ? 88 : 68);
+      const BX = tallF ? [14, 148, 282] : [W - 592, W - 458, W - 324];   // computer, parachute, engines
       if (held(14, SB.y, SB.w, SB.h)) steer -= 1;
       if (held(SB.x2, SB.y, SB.w, SB.h)) steer += 1;
       steer = clamp(steer, -1, 1);
@@ -1120,7 +1239,7 @@
         cam.y = fl.pos.y - 60 * Math.cos(camRot());
       }
       zoom = mix(zoom, zoomWant(), Math.min(1, dt * 1.2));
-      const view = 520 / zoom;
+      const view = Math.max(520, H * 0.8) / zoom;
 
       // --- sky
       const sky = skyAt(fl.alt);
@@ -1143,7 +1262,7 @@
 
       // --- the world
       ctx.save();
-      ctx.translate(W / 2 + (Math.random() - 0.5) * shake, H / 2 + (Math.random() - 0.5) * shake);
+      ctx.translate(W / 2 + (Math.random() - 0.5) * shake, H / 2 - (H > W ? 50 : 0) + (Math.random() - 0.5) * shake);
       ctx.rotate(camRot());
       ctx.scale(zoom, zoom);
       ctx.translate(-cam.x, -cam.y);
@@ -1180,18 +1299,22 @@
         const col = flashKind === "gold" ? C.warn : flashKind === "bad" ? C.bad : flashKind === "soft" ? C.soft : C.ink;
         ctx.save();
         ctx.globalAlpha = clamp(flashT * 1.5, 0, 1);
-        const size = sk.width(ctx, flashMsg, 34, true) > 640 ? 24 : 34;
-        T(flashMsg, W / 2 + 30, 132, { size: size * pop, title: true, align: "center", color: col, halo: C.white, haloW: 7 });
+        if (tallF) {
+          sk.wrap(ctx, tw(flashMsg), W - 200, 22, true).forEach((l, i) => T(l, W / 2 + 56, 200 + i * 26, { size: 22, title: true, align: "center", color: col, halo: C.white, haloW: 6 }));
+        } else {
+          const size = sk.width(ctx, flashMsg, 34, true) > 640 ? 24 : 34;
+          T(flashMsg, W / 2 + 30, 132, { size: size * pop, title: true, align: "center", color: col, halo: C.white, haloW: 7 });
+        }
         ctx.restore();
       }
       if (parked && moonParty > 2.5) {
         const can = fl.fuelLeft();
-        T(can ? "Press SPACE to fly home" : "No fuel to fly home. This is the end of the trip!", W / 2 + 30, 200, { size: can ? 32 : 24, title: true, align: "center", color: can ? C.bad : C.ink, halo: C.white, haloW: 7 });
-        if (can) T("or end the flight here and keep your Moon landing", W / 2 + 30, 228, { size: 17, align: "center", color: C.ink, halo: C.white, haloW: 5 });
+        T(can ? "Press SPACE to fly home" : "No fuel to fly home. This is the end of the trip!", tallF ? W / 2 : W / 2 + 30, tallF ? 344 : 200, { size: tallF ? (can ? 25 : 17) : can ? 32 : 24, title: true, align: "center", color: can ? C.bad : C.ink, halo: C.white, haloW: 7 });
+        if (can) T("or end the flight here and keep your Moon landing", tallF ? W / 2 : W / 2 + 30, tallF ? 370 : 228, { size: tallF ? 15.5 : 17, align: "center", color: C.ink, halo: C.white, haloW: 5 });
       }
       if (pad) {
         ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 5);
-        T("Press SPACE to lift off!", W / 2 + 30, 210, { size: 34, title: true, align: "center", color: C.bad, halo: C.white, haloW: 7 });
+        T("Press SPACE to lift off!", tallF ? W / 2 : W / 2 + 30, 210, { size: tallF ? 30 : 34, title: true, align: "center", color: C.bad, halo: C.white, haloW: 7 });
         ctx.globalAlpha = 1;
       }
       // steering
@@ -1199,18 +1322,18 @@
       button(">", SB.x2, SB.y, SB.w, SB.h, { size: touch ? 40 : 30, sub: "D", on: steer > 0, quiet: true });
       mouse.clicked = mouse.clicked && !over(8, SB.y - 6, SB.x2 + SB.w, SB.h + 12);
       if (pad) {
-        if (button("LIFT OFF!", 770, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
+        if (button("LIFT OFF!", MX, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
       } else if (parked) {
-        if (fl.fuelLeft() && button("FLY HOME", 770, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
+        if (fl.fuelLeft() && button("FLY HOME", MX, MY, 176, MH, { style: "go", size: 28, sub: "space", quiet: true })) doMain = true;
       } else if (flying) {
-        if (fl.decouplers > 0 && button("DROP STAGE", 770, MY, 176, MH, { style: "go", size: 25, sub: "space", quiet: true })) doMain = true;
-        if (button(fl.enginesOn ? "Engines off" : "Engines on", 636, BY, 124, BH, { size: 17, sub: "X", style: fl.enginesOn ? "plain" : "red", quiet: true })) doEng = true;
-        if (fl.chutes > 0 && !fl.chuteOut && !fl.moonSide && button("Parachute", 502, BY, 124, BH, { size: 17, sub: "P", style: "green", quiet: true })) doChute = true;
-        if (fl.computer && button("Computer: " + fl.auto, 368, BY, 124, BH, { size: 15.5, sub: "C", style: fl.auto === "off" ? "plain" : "on", quiet: true })) doComp = true;
+        if (fl.decouplers > 0 && button("DROP STAGE", MX, MY, 176, MH, { style: "go", size: 25, sub: "space", quiet: true })) doMain = true;
+        if (button(fl.enginesOn ? "Engines off" : "Engines on", BX[2], BY, 124, BH, { size: 17, sub: "X", style: fl.enginesOn ? "plain" : "red", quiet: true })) doEng = true;
+        if (fl.chutes > 0 && !fl.chuteOut && !fl.moonSide && button("Parachute", BX[1], BY, 124, BH, { size: 17, sub: "P", style: "green", quiet: true })) doChute = true;
+        if (fl.computer && button("Computer: " + fl.auto, BX[0], BY, 124, BH, { size: 15.5, sub: "C", style: fl.auto === "off" ? "plain" : "on", quiet: true })) doComp = true;
       }
       if (pad || flying || parked) {
-        if (button(pad ? "back to workshop" : parked ? "end flight here" : "end flight", 824, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
-        if (!touch) T("esc", 818, 31, { size: 12, align: "right", color: dark ? C.white : C.soft });
+        if (button(pad ? "back to workshop" : parked ? "end flight here" : "end flight", W - 136, 12, 122, 28, { size: 14, sub: "", quiet: true })) doEnd = true;
+        if (!touch) T("esc", W - 142, 31, { size: 12, align: "right", color: dark ? C.white : C.soft });
       }
 
       if (doMain) { if (pad) fl.ignite(); else if (parked) fl.relaunch(); else fl.stage(); }
@@ -1239,19 +1362,21 @@
     function frame(dt) {
       time += dt;
       paperBG();
-      sk.blit(ctx, Art.panel(620, 540, "paper", 8), W / 2, H / 2);
-      sk.blit(ctx, Art.tape(90, 2), W / 2 - 200, 32, -0.08);
-      sk.blit(ctx, Art.tape(90, 3), W / 2 + 200, 32, 0.06);
+      const narrow = W < 700, PWd = Math.min(620, W - 16), L = W / 2 - PWd / 2 + (narrow ? 34 : 80), RR = W / 2 + PWd / 2 - (narrow ? 26 : 48);
+      sk.blit(ctx, Art.panel(PWd, 540, "paper", 8), W / 2, 300);
+      sk.blit(ctx, Art.tape(90, 2), W / 2 - PWd * 0.32, 32, -0.08);
+      sk.blit(ctx, Art.tape(90, 3), W / 2 + PWd * 0.32, 32, 0.06);
 
-      T(result.title, W / 2, 92, { size: 50, title: true, align: "center", color: result.good ? C.ink : C.bad });
+      T(result.title, W / 2, 92, { size: Math.min(50, (50 * (PWd - 50)) / sk.width(ctx, result.title, 50, true)), title: true, align: "center", color: result.good ? C.ink : C.bad });
       sk.blit(ctx, Art.doodle("scribble"), W / 2, 104, 0, 1.5);
-      sk.wrap(ctx, tw(result.detail), 520, 16.5).forEach((l, i) => T(l, W / 2, 130 + i * 19, { size: 16.5, align: "center", color: C.soft }));
+      sk.wrap(ctx, tw(result.detail), Math.min(520, PWd - 50), 16.5).forEach((l, i) => T(l, W / 2, 130 + i * 19, { size: 16.5, align: "center", color: C.soft }));
 
-      T(sum.moonLanded ? "The Moon" : fmtAlt(sum.maxAlt), W / 2, 216, { size: 62, title: true, align: "center" });
+      T(sum.moonLanded ? "The Moon" : fmtAlt(sum.maxAlt), W / 2, 216, { size: narrow ? 48 : 62, title: true, align: "center" });
       T(sum.moonLanded ? "30 km from home" : "highest point", W / 2, 238, { size: 15, align: "center", color: C.soft });
       if (rw.newBest) {
         ctx.save();
-        ctx.translate(W / 2 + 214, 196);
+        ctx.translate(narrow ? W / 2 + 152 : W / 2 + 214, narrow ? 200 : 196);
+        if (narrow) ctx.scale(0.7, 0.7);
         ctx.rotate(0.22 + Math.sin(time * 4) * 0.03);
         sk.rrect(ctx, sk.rng(5 + boil(time, 4)), -66, -20, 132, 40, 6, { stroke: C.bad, lw: 2.4 });
         T("NEW RECORD", 0, 2, { size: 22, title: true, align: "center", base: "middle", color: C.bad });
@@ -1265,20 +1390,22 @@
       lines.forEach(([label, coins], i) => {
         if (time < 0.25 + i * 0.12) return;
         const mission = label.startsWith("Mission:");
-        if (mission) sk.blit(ctx, Art.doodle("check"), 214, y - 5, 0, 0.62);
-        T(label, 230, y, { size: Math.min(17, step * 0.74), color: mission ? C.good : C.ink });
-        T("+" + coins, 742, y, { size: Math.min(17, step * 0.74), align: "right", color: mission ? C.good : C.ink });
+        if (mission) sk.blit(ctx, Art.doodle("check"), L - 16, y - 5, 0, 0.62);
+        T(label, L, y, { size: Math.min(17, step * 0.74), color: mission ? C.good : C.ink });
+        T("+" + coins, RR, y, { size: Math.min(17, step * 0.74), align: "right", color: mission ? C.good : C.ink });
         y += step;
       });
       const shown = Math.round(rw.total * clamp((time - 0.4) / 0.9, 0, 1));
       if (shown !== lastTick && shown > 0) { lastTick = shown; if (shown % Math.max(1, Math.ceil(rw.total / 12)) === 0) Snd.coin(); }
-      sk.line(ctx, sk.rng(77), 220, 458, 742, 458, { lw: 1.6 });
-      T("Coins earned", 230, 484, { size: 22, title: true });
-      coinTag(742 - sk.width(ctx, String(shown), 24) - 20, 484, "+" + shown, 24);
-      T("You now have " + save.coins + (afford.length ? ".  You can afford " + afford.slice(0, 2).join(" and ") + "!" : "."), W / 2, 508, { size: 15, align: "center", color: afford.length ? C.good : C.soft });
+      sk.line(ctx, sk.rng(77), L - 10, 458, RR, 458, { lw: 1.6 });
+      T("Coins earned", L, 484, { size: 22, title: true });
+      coinTag(RR - sk.width(ctx, String(shown), 24) - 20, 484, "+" + shown, 24);
+      const have = "You now have " + save.coins + (afford.length ? ".  You can afford " + afford.slice(0, 2).join(" and ") + "!" : ".");
+      T(have, W / 2, 508, { size: Math.min(15, (15 * (PWd - 30)) / sk.width(ctx, have, 15)), align: "center", color: afford.length ? C.good : C.soft });
 
-      if (button("Back to the workshop", 208, 522, 264, 44, { size: 19, sub: "Enter", style: "go" }) || pressed.has("enter")) { go(Workshop()); return; }
-      if (button("Fly it again", 488, 522, 264, 44, { size: 19, sub: "R" }) || pressed.has("r")) { go(FlightScene()); return; }
+      const BW = narrow ? (PWd - 34) / 2 : 264, BX0 = narrow ? W / 2 - PWd / 2 + 12 : 208;
+      if (button("Back to the workshop", BX0, 522, BW, 44, { size: narrow ? 16 : 19, sub: "Enter", style: "go" }) || pressed.has("enter")) { go(Workshop()); return; }
+      if (button("Fly it again", BX0 + BW + (narrow ? 10 : 16), 522, BW, 44, { size: narrow ? 16 : 19, sub: "R" }) || pressed.has("r")) { go(FlightScene()); return; }
     }
     return { frame };
   }
@@ -1287,28 +1414,61 @@
   // Main loop
   // ------------------------------------------------------------
   let scene = null, last = 0;
-  function go(s) { scene = s; tapZone = s.zone || null; aim = null; }
+  function go(s) { scene = s; tapZone = s.zone || null; aim = null; touches.clear(); pinch = null; resize(); }
+
+  // Upright workshop: tabs to jump between the three parts of the bench, and your coins.
+  function drawBar() {
+    if (!view.pan) return;
+    const d = cv.width / view.cw, mid = view.x + winW() / 2;
+    let cur = 0;
+    PAGES.forEach((p, i) => { if (Math.abs(p[1] - mid) < Math.abs(PAGES[cur][1] - mid)) cur = i; });
+    ctx.save();
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#2d2a33";
+    ctx.fillRect(0, view.ch - BAR, view.cw, BAR);
+    ctx.font = '21px "Patrick Hand", sans-serif';
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 2;
+    barRects().forEach((r, i) => {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(r.x, r.y, r.w, r.h, 9); else ctx.rect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = i === cur ? "#ffe27a" : C.paper;
+      ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.stroke();
+      ctx.fillStyle = C.ink;
+      ctx.fillText(PAGES[i][0], r.x + r.w / 2, r.y + r.h / 2 + 1);
+    });
+    const cx = view.cw - 68, cy = view.ch - BAR / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 9, 0, PI * 2);
+    ctx.fillStyle = C.gold; ctx.fill();
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = C.paper; ctx.textAlign = "left";
+    ctx.fillText(String(save.coins), cx + 15, cy + 1);
+    ctx.restore();
+  }
 
   // A magnifying glass over the finger, so you can see the square you are about to tap.
   const loupeCv = document.createElement("canvas");
   function drawLoupe() {
     if (aim === null || !tapZone) return;
-    const R = 64, src = (2 * R) / 2.1, px = Math.max(8, Math.round(src * SC));
+    const K = SC * view.z, R = 64, src = (2 * R) / 2.1, px = Math.max(8, Math.round(src * K));
     let lx = mouse.x, ly = mouse.y - 108;
-    if (ly < R + 6) { lx = mouse.x - 128; ly = Math.max(R + 6, mouse.y - 24); }
+    if (ly < view.y + R + 6) { lx = mouse.x - 128; ly = Math.max(view.y + R + 6, mouse.y - 24); }
+    if (lx < view.x + R + 6) lx = mouse.x + 128;
     if (loupeCv.width !== px) { loupeCv.width = px; loupeCv.height = px; }
     const lc = loupeCv.getContext("2d");
     lc.fillStyle = C.paper;
     lc.fillRect(0, 0, px, px);
-    lc.drawImage(cv, Math.round((mouse.x - src / 2) * SC), Math.round((mouse.y - src / 2) * SC), px, px, 0, 0, px, px);
+    lc.drawImage(cv, Math.round((mouse.x - view.x - src / 2) * K), Math.round((mouse.y - view.y - src / 2) * K), px, px, 0, 0, px, px);
     ctx.save();
-    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    applyView();
     ctx.globalAlpha = 1;
     ctx.beginPath(); ctx.arc(lx, ly, R, 0, PI * 2); ctx.clip();
     ctx.drawImage(loupeCv, lx - R, ly - R, R * 2, R * 2);
     ctx.restore();
     ctx.save();
-    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    applyView();
     ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5;
     ctx.beginPath(); ctx.arc(lx, ly, R, 0, PI * 2); ctx.stroke();
     ctx.restore();
@@ -1317,8 +1477,20 @@
   function tick(ts) {
     const dt = Math.min(0.1, (ts - last) / 1000 || 0);
     last = ts;
-    if (sideways.matches) { clicks.length = 0; pressed.clear(); requestAnimationFrame(tick); return; }   // waiting for the phone to be turned
-    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    if (view.pan) {
+      if (view.goal !== null) {   // gliding to a tab
+        const a = 1 - Math.exp(-dt * 12);
+        view.z = mix(view.z, 1, a);
+        const ww = winW(), tx = ww >= W ? (W - ww) / 2 : clamp(view.goal - ww / 2, 0, W - ww);
+        view.x = mix(view.x, tx, a);
+        if (Math.abs(view.x - tx) < 0.6 && Math.abs(view.z - 1) < 0.004) { view.x = tx; view.z = 1; view.goal = null; }
+        clampView();
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#2d2a33";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+    applyView();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.globalAlpha = 1;
@@ -1328,6 +1500,7 @@
     scene.frame(dt);
     grainOver();
     drawLoupe();
+    drawBar();
     if (at) { mouse.x = real.x; mouse.y = real.y; }
     mouse.clicked = false;
     mouse.rclicked = false;
