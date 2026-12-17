@@ -517,7 +517,7 @@ dialog.sheet::backdrop { background: rgba(10, 11, 16, .45); animation: fade .25s
     <button type="button" class="mode" id="go-rush">
       <span class="mode-name">Word Rush</span>
       <span class="mode-stat" id="stat-rush"></span>
-      <span class="mode-text">Two minutes, any number of moves. Score every word you make.</span>
+      <span class="mode-text">Two minutes, any number of moves. Score every word you make, from three letters up to five.</span>
     </button>
   </nav>
   <button type="button" class="btn quiet" id="home-how">How to play</button>
@@ -585,7 +585,7 @@ dialog.sheet::backdrop { background: rgba(10, 11, 16, .45); animation: fade .25s
       <p>Letters never swap places. You change their shapes instead, in three ways.</p>
       <div class="demos" id="demos"></div>
       <p id="how-one"><b>One Move.</b> The row hides a real word. Each letter gets one move at most.</p>
-      <p id="how-rush"><b>Word Rush.</b> You have two minutes and any number of moves, but every move must leave a real letter. Each new word the row spells scores a point.</p>
+      <p id="how-rush"><b>Word Rush.</b> You have two minutes and any number of moves, but every move must leave a real letter. Each new word the row spells scores a point. You start with three letters; the row grows to four at 20 words and to five at 40, with a minute added each time.</p>
     </section>
     <section id="sec-one">
       <h3>This word</h3>
@@ -612,7 +612,7 @@ dialog.sheet::backdrop { background: rgba(10, 11, 16, .45); animation: fade .25s
       <p>Every letter sits on the same nine dots. A move counts only when it lands exactly on one of these shapes.</p>
       <div id="abc" class="abc"></div>
     </section>
-    <p class="fine">One Move words solved: <b id="solved-count">0</b>. Best Word Rush score: <b id="best-count">0</b>. Accepted words are the four- and five-letter words of the public-domain ENABLE word list, about 12,400 in all, with slurs left out. Puzzle answers and starting words are drawn from a shorter list of common words.</p>
+    <p class="fine">One Move words solved: <b id="solved-count">0</b>. Best Word Rush score: <b id="best-count">0</b>. Accepted words are the three- to five-letter words of the public-domain ENABLE word list, about 13,400 in all, with slurs left out. Puzzle answers and starting words are drawn from a shorter list of common words.</p>
   </div>
 </dialog>
 
@@ -1472,7 +1472,53 @@ ziram zitis zizit zlote zloty zoeae zoeal zoeas zombi zonal zoned zoner zones zo
 zoons zooty zoril zoris zowie zymes
 `.trim().split(/\s+/).map(w => w.toUpperCase());
 
-const WORD_SET = new Set([...WORDS4, ...WORDS5, ...MORE4, ...MORE5]);
+// Common three-letter words: Word Rush starts from these.
+const WORDS3 = `
+ace act add age ago aid aim air all and ant any ape arc are arm art ash ask ate awe axe bad bag ban bar
+bat bay bed bee beg bet bid big bin bit bow box boy bud bug bun bus but buy cab can cap car cat cop cow
+cry cub cup cut dad dam day den dew did die dig dim dip dog dot dry dub due dug dye ear eat eel egg ego
+elf elk elm end era eve eye fan far fat fax fed fee few fig fin fir fit fix flu fly foe fog for fox fry
+fun fur gap gas gel gem get gig gin god got gum gun gut guy gym had ham has hat hay hem hen her hey hid
+him hip his hit hog hop hot how hub hue hug hum hut ice icy ill ink inn ion its ivy jam jar jaw jet job
+jog joy jug key kid kin kit lab lad lap law lay led leg let lid lie lip lit log lot low mad man map mat
+may men met mix mob mom mop mud mug nap net new nod nor not now nun nut oak oar oat odd off oil old one
+opt orb ore our out owe owl own pad pal pan paw pay pea peg pen pet pie pig pin pit pod pop pot pro pub
+pug pun pup put rag ram ran rap rat raw ray red rib rid rig rim rip rob rod rot row rub rug run rye sad
+sat saw say sea see set sew she shy sin sip sir sit six ski sky sly sob son sow soy spa spy sub sue sum
+sun tab tag tan tap tar tax tea ten the tie tin tip toe ton too top tow toy try tub tug two use van vat
+vet via vow wag war was wax way web wed wet who why wig win wit woe won wow yak yam yes yet you zap zip
+zoo
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+// Every other three-letter word that counts when spelled (ENABLE again).
+const MORE3 = `
+aah aal aas aba abs aby ado ads adz aff aft aga aha ail ain ais ait ala alb ale alp als alt ama ami amp
+amu ana ane ani apt arb arf ark ars asp ass att auk ava ave avo awa awl awn aye ays azo baa bah bal bam
+bap bas bel ben bey bib bio bis biz boa bob bod bog boo bop bos bot bra bro brr bub bum bur bye bys cad
+cam caw cay cee cel cep chi cis cob cod cog col con coo cor cos cot cox coy coz cud cue cur cwm dab dag
+dah dak dal dap daw deb dee del dev dex dey dib din dis dit doc doe dol dom don dor dos dow dud dui dun
+duo dup eau ebb ecu edh eff efs eft eke eld ell els eme emf ems emu eng ens eon ere erg ern err ers ess
+eta eth ewe fad fas fay feh fem fen fer fet feu fey fez fib fid fie fil fiz fob foh fon fop fou foy fro
+fub fud fug gab gad gae gag gal gam gan gar gat gay ged gee gen gey ghi gib gid gie gip git gnu goa gob
+goo gor gox goy gul guv hae hag hah haj hao hap haw heh hep hes het hew hex hic hie hin hmm hob hod hoe
+hon hoy huh hun hup hyp ich ick ids iff ifs ilk imp ins ire irk ism jab jag jay jee jeu jib jig jin joe
+jot jow jun jus jut kab kae kaf kas kat kay kea kef keg ken kep kex khi kif kip kir koa kob koi kop kor
+kos kue lac lag lam lar las lat lav lax lea lee lei lek leu lev lex ley lib lin lis lob loo lop lox
+lug lum luv lux lye mac mae mag mar mas maw max med mel mem mew mho mib mid mig mil mim mir mis moa moc
+mod mog mol mon moo mor mos mot mow mum mun mus mut nab nae nag nah nam nan naw nay neb nee nib nil nim
+nip nit nix nob nog noh nom noo nos nth nub nus oaf obe obi oca ode ods oes oft ohm oho ohs oka oke ole
+oms ons ooh oot ope ops ora orc ors ort ose oud ova oxo oxy pac pah pam pap par pas pat pax pec ped pee
+peh pep per pes pew phi pht pia pic pip pis piu pix ply poh poi pol pom pow pox pry psi pud pul pur pus
+pya pye pyx qat qua rad rah raj ras rax reb rec ree ref reg rei rem rep res ret rev rex rho ria rif rin
+roc roe rom rue rum rut rya sab sac sae sag sal sap sau sax sec seg sei sel sen ser sex sha shh sib sic
+sim sis ska sod sol sop sos sot sou sox sri sty sup suq syn tad tae taj tam tao tas tat tau tav taw ted
+tee teg tel tet tew tho thy tic til tis tod tog tom tor tot tsk tui tun tup tut tux twa tye udo ugh uke
+ulu umm ump uns upo ups urb urd urn uta uts vac var vas vau vav vaw vee veg vex vie vig vim vis voe vox
+vug wab wad wae wan wap wat waw wee wen wha wis wiz wok woo wos wot wry wud wye wyn xis yah yap yar yaw
+yay yea yeh yen yep yew yin yip yob yod yok yom yon yow yuk yum yup zag zax zed zee zek zig zin zit zoa
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+const WORD_SET = new Set([...WORDS3, ...MORE3, ...WORDS4, ...WORDS5, ...MORE4, ...MORE5]);
 
 // Starting rows are random letters, so screen out the ones nobody wants to see.
 const BLOCKED = ['FUCK', 'SHIT', 'CUNT', 'COCK', 'DICK', 'PISS', 'SLUT', 'TWAT', 'WANK', 'ARSE', 'TITS',
@@ -1539,10 +1585,14 @@ function makePuzzle(len, changes, avoid) {
   const STORE = 'letter-shape-puzzle.solved';
   const STORE_BEST = 'turn-of-phrase.rush-best';
   const RUSH_MS = 120000;
+  const RUSH_BONUS = 60000;                 // extra time each time the row grows
+  const RUSH_GOAL = { 3: 20, 4: 40 };       // words scored before a row of that length grows
+  const RUSH_MIN_FAMILY = 40;               // a starting word must have this many words in reach
+  const SIZE_NAME = { 3: 'three', 4: 'four', 5: 'five' };
   const NAMES = { one: 'One Move', rush: 'Word Rush' };
   const RULES = {
     one: 'One move per letter: turn it, add a line or erase a line.',
-    rush: 'Any number of moves, but each one must leave a real letter.'
+    rush: 'Any number of moves, but each one must leave a real letter. The row grows at 20 and 40 words.'
   };
   const PRAISE = ['Nicely turned.', 'Well phrased.', 'That’s the word.', 'A clean edit.', 'Word perfect.'];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1600,19 +1650,25 @@ function makePuzzle(len, changes, avoid) {
     }
   }
   const familyKey = w => [...w].map(ch => FAMILY[ch]).join('');
+  const sizeKey = w => w.length + familyKey(w);
   const FAMILY_SIZE = {};
-  for (const w of WORDS4) FAMILY_SIZE[familyKey(w)] = (FAMILY_SIZE[familyKey(w)] || 0) + 1;
-  const RUSH_STARTS = WORDS4.filter(w => FAMILY_SIZE[familyKey(w)] >= 25 && !isBlocked(w));
+  for (const w of WORD_SET) FAMILY_SIZE[sizeKey(w)] = (FAMILY_SIZE[sizeKey(w)] || 0) + 1;
+  const starts = list => list.filter(w => FAMILY_SIZE[sizeKey(w)] >= RUSH_MIN_FAMILY && !isBlocked(w));
+  const RUSH_STARTS = { 3: starts(WORDS3), 4: starts(WORDS4), 5: starts(WORDS5) };
 
-  function rushStart(seen) {
-    const open = RUSH_STARTS.filter(w => !seen.includes(w));
-    const pool = open.length ? open : RUSH_STARTS;
+  // The row starts at three letters and grows as the score passes each goal.
+  const rushSize = n => n >= RUSH_GOAL[4] ? 5 : n >= RUSH_GOAL[3] ? 4 : 3;
+
+  function rushStart(seen, size) {
+    const all = RUSH_STARTS[size];
+    const open = all.filter(w => !seen.includes(w));
+    const pool = open.length ? open : all;
     return pool[Math.floor(Math.random() * pool.length)];
   }
   function freshRush() {
-    const start = rushStart([]);
+    const start = rushStart([], 3);
     return {
-      mode: 'rush', base: [...start], vis: [0, 0, 0, 0], sel: 0,
+      mode: 'rush', base: [...start], vis: [0, 0, 0], sel: 0,
       found: [], seen: [start], left: RUSH_MS, running: false, done: false
     };
   }
@@ -1779,7 +1835,9 @@ function makePuzzle(len, changes, avoid) {
     if (rush) {
       box.replaceChildren();
       const n = S.found.length;
-      $('count').textContent = n + (n === 1 ? ' word' : ' words') + (best ? ' · best ' + best : '');
+      const goal = RUSH_GOAL[S.base.length];
+      $('count').textContent = (goal ? n + ' / ' + goal + ' words' : n + (n === 1 ? ' word' : ' words')) +
+        (best ? ' · best ' + best : '');
       renderClock();
     } else {
       const need = needCount(), changed = changedCount(), total = Math.max(need, changed);
@@ -2086,14 +2144,27 @@ function makePuzzle(len, changes, avoid) {
       else {
         S.found.push(w);
         S.seen.push(w);
-        say('+1  ' + w, 'good');
+        // Passing a goal swaps in a longer starting word and adds time.
+        const size = rushSize(S.found.length), grew = size > S.base.length;
+        if (grew) {
+          const start = rushStart(S.seen, size);
+          S.left += RUSH_BONUS;
+          S.base = [...start];
+          S.vis = S.base.map(() => 0);
+          S.sel = 0;
+          if (!S.seen.includes(start)) S.seen.push(start);
+          pick = null;
+          buildWord();
+          renderAll();
+        }
+        say(grew ? '+1  ' + w + '. Now ' + SIZE_NAME[size] + ' letters, +1:00.' : '+1  ' + w, 'good');
         word.classList.remove('flash');
         $('count').classList.remove('bump');
         void word.offsetWidth;
         word.classList.add('flash');
         $('count').classList.add('bump');
-        burst(16);
-        buzz(20);
+        burst(grew ? 48 : 16);
+        buzz(grew ? [20, 40, 20, 40, 20] : 20);
       }
     }
     renderMeta();
@@ -2138,7 +2209,7 @@ function makePuzzle(len, changes, avoid) {
 
   function rushShuffle() {
     if (S.done || S.mode !== 'rush') return;
-    const start = rushStart(S.seen);
+    const start = rushStart(S.seen, S.base.length);
     S.base = [...start];
     S.vis = S.base.map(() => 0);
     S.sel = 0;
