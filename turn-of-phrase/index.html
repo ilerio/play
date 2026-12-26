@@ -519,6 +519,9 @@ body {
 .tile.still { cursor: default; }
 .showcase .gone { display: none; }
 .showcase .ink.leaving { stroke: var(--fresh); }
+/* undoing the win: the wave runs again from the last block to the first, and the tray draws back with it */
+.showcase.back .hl { transition: none; animation: hl-back .56s .2s cubic-bezier(.45, .1, .6, .9) both; }
+.showcase.back .tile { animation: hop-back .6s calc((3 - var(--i)) * 110ms) cubic-bezier(.3, .7, .3, 1) both; }
 .modes { display: grid; gap: 1.05rem; }
 .mode {
   display: grid;
@@ -679,6 +682,11 @@ dialog.popup { width: min(100% - 2rem, 24rem); max-height: min(80%, 40rem); marg
   30%, 65% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: none; }
 }
+@keyframes hl-back {
+  from { opacity: 1; transform: none; right: -.5rem; }
+  99% { opacity: 1; }
+  to { opacity: 0; transform: none; right: calc(100% + .5rem); }
+}
 @keyframes reject { from { opacity: .85; } to { opacity: 0; } }
 @keyframes bump { 40% { transform: scale(1.25); } }
 @keyframes tick-tock { 50% { transform: scale(1.07); } }
@@ -686,6 +694,7 @@ dialog.popup { width: min(100% - 2rem, 24rem); max-height: min(80%, 40rem); marg
 @keyframes undraw { to { stroke-dashoffset: 1.05; } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-16px) rotate(-4deg); } }
+@keyframes hop-back { 0%, 100% { transform: translateY(0); } 60% { transform: translateY(-16px) rotate(-4deg); } }
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-9px); }
@@ -2791,7 +2800,7 @@ function makePuzzle(len, changes, avoid) {
     const reset = () => demoG.forEach((g, i) => drawGlyph(g, GLYPHS['MOPD'[i]], null, 0, false, true));
     const turnM = lively => drawGlyph(demoG[0], GLYPHS.M, null, 2, false, !lively);
     const legP = lively => drawGlyph(demoG[2], GLYPHS.P, { type: 'add', a: 4, b: 8 }, 0, lively, false);
-    box.classList.remove('won');
+    box.classList.remove('won', 'back');
     if (calm.matches) {
       reset();
       turnM(false);
@@ -2803,6 +2812,7 @@ function makePuzzle(len, changes, avoid) {
     // Play it forwards, then undo each step in reverse so nothing jumps.
     const legOff = () => drawGlyph(demoG[2], GLYPHS.R, { type: 'erase', a: 4, b: 8 }, 0, true, false);
     const turnBack = () => {
+      box.classList.remove('back');
       drawGlyph(demoG[2], GLYPHS.P, null, 0, false, false);
       drawGlyph(demoG[0], GLYPHS.M, null, 0, false, false);
     };
@@ -2812,7 +2822,7 @@ function makePuzzle(len, changes, avoid) {
       [() => { turnM(true); watch(0, 'idle'); }, 1000],
       [() => { legP(true); watch(2, 'idle'); }, 900],
       [() => { box.classList.add('won'); watch(2, 'happy'); }, 2800],
-      [() => { box.classList.remove('won'); watch(3, 'idle'); }, 700],
+      [() => { box.classList.replace('won', 'back'); watch(3, 'idle'); }, 1300],
       [legOff, 500],
       [turnBack, 500]
     ];
