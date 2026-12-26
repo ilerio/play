@@ -4,7 +4,7 @@ Small browser games in progress. Play them at https://ilerio.github.io/play/
 
 | Game | Address |
 | --- | --- |
-| Ember Line | https://ilerio.github.io/play/ember-line/ |
+| Ember Line 2 | https://ilerio.github.io/play/ember-line-2/ |
 | Gull Wing | https://ilerio.github.io/play/gull-wing/ |
 | Turn of Phrase | https://ilerio.github.io/play/turn-of-phrase/ |
 | Pearl the Unicorn | https://ilerio.github.io/play/pearl-the-unicorn/ |
