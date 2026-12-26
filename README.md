@@ -7,6 +7,7 @@ Small browser games in progress. Play them at https://ilerio.github.io/play/
 | Ember Line 2 | https://ilerio.github.io/play/ember-line-2/ |
 | Gull Wing | https://ilerio.github.io/play/gull-wing/ |
 | Turn of Phrase | https://ilerio.github.io/play/turn-of-phrase/ |
+| Turn of Phrase 2 | https://ilerio.github.io/play/turn-of-phrase-2/ |
 | Pearl the Unicorn | https://ilerio.github.io/play/pearl-the-unicorn/ |
 
 This repository holds only the built, playable pages. `index.html` is the landing page and `covers/` holds its pictures.

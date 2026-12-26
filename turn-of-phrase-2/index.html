@@ -1,0 +1,3033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turn of Phrase 2</title>
+<meta name="claude:search" content="Turn of Phrase 2 is a colourful, cute word puzzle for phones, set in a candy-coloured garden with a chameleon mascot. Letters are soft, bubbly shapes on chunky toy blocks; they stay in order and change shape: you turn one, add a line or erase a line to make another letter. One Move gives each letter a single move to reveal a hidden word, level by level. Word Rush is a two-minute score run where every new word counts. Also describable as a letter-morphing or matchstick-style casual word game.">
+<meta name="theme-color" content="#49c5e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f2a4d" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400..700&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+/* Look: a candy-coloured garden. Each letter is a chunky toy block with its
+   own colour, the pad is the selected block seen up close, and a chameleon
+   (the game is about changing shape) wears that colour and does the talking.
+   Yellow always means "press me" or "you changed this".
+   Layout: one phone-height column. The word sits on top, the pad under the
+   thumb, three controls on the bottom edge; everything else is in the menu
+   sheet. */
+@property --c { syntax: '<color>'; inherits: true; initial-value: #d82b5d; }
+@property --d { syntax: '<color>'; inherits: true; initial-value: #a01a42; }
+:root {
+  --c0: #d82b5d; --d0: #a01a42;
+  --c1: #e0600a; --d1: #a84303;
+  --c2: #0f8a5c; --d2: #07623f;
+  --c3: #1f74dc; --d3: #1251a3;
+  --c4: #7b4be0; --d4: #5629b3;
+  --sun: #ffd23f;
+  --sun-lip: #dd970f;
+  --on-sun: #4a2c00;
+  --fresh: #ffe45c;
+
+  --ink: #16324a;
+  --muted: #4d6a80;
+  --card: #fffdf6;
+  --card-lip: #cddcd8;
+  --well: #eef6ef;
+  --pill: rgba(255, 253, 246, .9);
+  --ring: #ffffff;
+  --hold: rgba(255, 255, 255, .55);
+  --drop: rgba(13, 50, 74, .3);
+  --bad: #c11f4e;
+  --tip: #1251a3;
+
+  --sky-top: #49c5e8;
+  --sky-mid: #a9ecef;
+  --sky-low: #fff0c9;
+  --cloud: #ffffff;
+  --hill-1: #b4ebb4;
+  --hill-2: #74d894;
+  --hill-3: #35bb7c;
+  --hill-4: #17986a;
+  --crest: rgba(255, 255, 255, .45);
+  --orb: #fff3b8;
+  --stars: 0;
+  --dusk: 0;
+
+  --ui: 'Fredoka', 'Arial Rounded MT Bold', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+  --logo: 'Titan One', 'Fredoka', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  color-scheme: light;
+}
+/* The same garden at night. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #f3fbff;
+    --muted: #a9c4d6;
+    --card: #17324d;
+    --card-lip: #081828;
+    --well: #1f4160;
+    --pill: rgba(15, 36, 58, .88);
+    --ring: #dff3ff;
+    --hold: rgba(223, 243, 255, .2);
+    --drop: rgba(2, 10, 20, .5);
+    --bad: #ff9db4;
+    --tip: #a5d0ff;
+    --sky-top: #0f2a4d;
+    --sky-mid: #1b4c6c;
+    --sky-low: #2f7a80;
+    --cloud: #2a5876;
+    --hill-1: #246f70;
+    --hill-2: #1a5a60;
+    --hill-3: #124750;
+    --hill-4: #0b3540;
+    --crest: rgba(190, 240, 235, .16);
+    --orb: #fdf3cf;
+    --stars: 1;
+    --dusk: .5;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #f3fbff;
+  --muted: #a9c4d6;
+  --card: #17324d;
+  --card-lip: #081828;
+  --well: #1f4160;
+  --pill: rgba(15, 36, 58, .88);
+  --ring: #dff3ff;
+  --hold: rgba(223, 243, 255, .2);
+  --drop: rgba(2, 10, 20, .5);
+  --bad: #ff9db4;
+  --tip: #a5d0ff;
+  --sky-top: #0f2a4d;
+  --sky-mid: #1b4c6c;
+  --sky-low: #2f7a80;
+  --cloud: #2a5876;
+  --hill-1: #246f70;
+  --hill-2: #1a5a60;
+  --hill-3: #124750;
+  --hill-4: #0b3540;
+  --crest: rgba(190, 240, 235, .16);
+  --orb: #fdf3cf;
+  --stars: 1;
+  --dusk: .5;
+  color-scheme: dark;
+}
+/* A block, the pad or the chameleon takes its colour from its position. */
+[data-k="0"] { --c: var(--c0); --d: var(--d0); }
+[data-k="1"] { --c: var(--c1); --d: var(--d1); }
+[data-k="2"] { --c: var(--c2); --d: var(--d2); }
+[data-k="3"] { --c: var(--c3); --d: var(--d3); }
+[data-k="4"] { --c: var(--c4); --d: var(--d4); }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--sky-top);
+  color: var(--ink);
+  font: 500 1rem/1.4 var(--ui);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* ---- the garden behind everything ---- */
+.defs { position: absolute; width: 0; height: 0; }
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 45%, var(--sky-low) 76%);
+}
+.scene svg { position: absolute; display: block; }
+.orb { top: 5%; right: max(-2.5rem, calc(50% - 38rem)); width: 9.5rem; height: 9.5rem; }
+.stars { inset: 0; width: 100%; height: 60%; fill: #fff; opacity: var(--stars); }
+.cloud { fill: var(--cloud); animation: drift 34s ease-in-out infinite alternate; }
+.cloud.a { top: 11%; left: -3.5rem; width: 11rem; }
+.cloud.b { top: 27%; right: -3rem; width: 9rem; animation-duration: 46s; animation-direction: alternate-reverse; }
+.cloud.c { top: 6%; left: 62%; width: 7rem; opacity: .75; animation-duration: 58s; }
+.cloud.d { top: 40%; left: 14%; width: 6rem; opacity: .75; animation-duration: 40s; }
+.hills { left: 0; bottom: 0; width: 100%; height: max(45%, 17rem); }
+.dusk { fill: #0f3350; opacity: var(--dusk); }
+.crest { fill: none; stroke: var(--crest); stroke-width: 7; }
+
+.app {
+  width: 100%;
+  max-width: 30rem;
+  height: 100%;
+  min-height: 34rem;
+  max-height: 54rem;
+  margin: auto;
+  padding: .75rem 1rem 1.35rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(14rem, 1fr) auto;
+  gap: clamp(.45rem, 1.5vh, 1rem);
+}
+
+/* ---- squishy buttons ---- */
+.btn {
+  --face: var(--card);
+  --lip: var(--card-lip);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font: 600 1rem/1 var(--ui);
+  color: var(--ink);
+  background: var(--face);
+  border: 0;
+  border-radius: 1.05rem;
+  box-shadow: 0 5px 0 var(--lip), 0 10px 14px -4px var(--drop);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .1s, box-shadow .1s, color .15s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 0 var(--lip), 0 12px 16px -4px var(--drop); }
+.btn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--lip), 0 3px 5px -2px var(--drop); }
+.btn:disabled { color: color-mix(in srgb, var(--ink) 42%, var(--card)); cursor: default; }
+.btn.primary { --face: var(--sun); --lip: var(--sun-lip); color: var(--on-sun); }
+.btn.primary:disabled { color: color-mix(in srgb, var(--on-sun) 50%, var(--sun)); }
+.btn.icon { width: 2.75rem; padding: 0; flex: none; }
+.btn svg { width: 1.35rem; height: 1.35rem; flex: none; }
+
+/* ---- in-game top bar ---- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.top-left, .top-actions { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.heading { display: grid; gap: .1rem; min-width: 0; }
+.name { margin: 0; font: 700 1.3rem/1.05 var(--ui); white-space: nowrap; }
+.sub { font: 600 .85rem/1 var(--ui); white-space: nowrap; }
+.timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.2rem;
+  min-height: 2.75rem;
+  padding: 0 .8rem;
+  border-radius: 1.05rem;
+  background: var(--ink);
+  color: var(--card);
+  font: 700 1.25rem/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.timer.idle { background: var(--pill); color: var(--ink); }
+.timer.low { background: var(--c0); color: #fff; animation: tick-tock 1s ease-in-out infinite; }
+
+/* ---- the word ---- */
+.word {
+  --gap: clamp(.4rem, 2vw, .7rem);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n, 5), minmax(0, 5rem));
+  justify-content: center;
+  column-gap: var(--gap);
+  padding-top: .55rem;
+}
+.tile {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 27%;
+  background: linear-gradient(rgba(255, 255, 255, .2), transparent 55%), var(--c);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .34), 0 6px 0 var(--d), 0 12px 12px -4px var(--drop);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .16s cubic-bezier(.3, 1.6, .5, 1), box-shadow .1s;
+}
+.tile[aria-pressed="true"] { transform: translateY(-3px); }
+.tile:active:not(.still) { transform: translateY(4px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .34), 0 2px 0 var(--d); }
+.tile svg, .pad svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.cap {
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  min-width: 1.75rem;
+  margin: 1.1rem 0 .35rem;
+  padding: .22rem .5rem;
+  border-radius: 999px;
+  background: var(--card);
+  text-align: center;
+  font: 600 .9rem/1 var(--ui);
+  transition: background-color .2s, color .2s;
+}
+.cap.changed { background: var(--sun); color: var(--on-sun); }
+.cap.none { background: var(--c0); color: #fff; }
+
+/* the holder that slides under the selected block */
+.cursor {
+  grid-area: 1 / 1 / 3 / 2;
+  position: relative;
+  pointer-events: none;
+  transform: translateX(calc(var(--sel, 0) * (100% + var(--gap))));
+  transition: transform .3s cubic-bezier(.3, 1.3, .5, 1), opacity .2s;
+}
+.cursor::before {
+  content: '';
+  position: absolute;
+  inset: -.55rem -.2rem 0;
+  border: 3px solid var(--ring);
+  border-radius: 1.4rem;
+  background: var(--hold);
+}
+.word.done .cursor { opacity: 0; }
+
+/* right word: a golden tray pops up behind it and the blocks do a wave */
+.hl {
+  position: absolute;
+  grid-area: 1 / 1 / 2 / -1;
+  inset: -.45rem -.5rem -.75rem;
+  background: var(--sun);
+  border-radius: 1.6rem;
+  box-shadow: 0 4px 0 var(--sun-lip);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.8);
+  transition: transform .4s cubic-bezier(.3, 1.7, .5, 1), opacity .15s;
+}
+.word.won .hl { opacity: 1; transform: none; }
+.word.won .tile { animation: hop .6s calc(var(--i) * 80ms + 60ms) cubic-bezier(.3, .7, .3, 1) both; }
+.word.won .gone { opacity: 0; }
+.word.shake { animation: shake .4s; }
+.word.enter .tile { animation: pop .45s calc(var(--i) * 60ms) cubic-bezier(.3, 1.5, .5, 1) both; }
+.word.enter .cap { animation: fade .4s calc(var(--i) * 60ms + .15s) both; }
+.tile.hint::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 5px solid var(--sun);
+  border-radius: 31%;
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+/* ---- soft letters: a dark edge, a tinted underside and a white top ---- */
+.edge, .shade, .ink { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.edge { stroke: var(--d); stroke-width: 23; }
+.shade { stroke: color-mix(in srgb, var(--c) 28%, #fff); stroke-width: 17; }
+.ink { stroke: #fff; stroke-width: 14.5; }
+.shade.new { stroke: #f2b01e; }
+.ink.new { stroke: var(--fresh); }
+.new.fresh {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.05;
+  animation: draw .2s calc(var(--k) * .15s) ease-out forwards;
+}
+.leaving {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 0;
+  animation: undraw .18s calc(var(--k) * .13s) ease-in forwards;
+}
+.gone { stroke: var(--fresh); stroke-width: 5.5; stroke-linecap: round; stroke-dasharray: .1 10.4; }
+.gone.fresh { animation: fade .35s .12s both; }
+.spin {
+  transform-origin: 50px 50px;
+  transition: transform .38s cubic-bezier(.34, 1.45, .6, 1), opacity .3s;
+}
+.spin.snap { transition: none; }
+.spin.swap { animation: fade .22s both; }
+.spin *, .lattice line, .band, .prize { pointer-events: none; }
+.pad .edge { stroke-width: 19; }
+.pad .shade { stroke-width: 14.5; }
+.pad .ink { stroke-width: 12.5; }
+
+/* ---- progress ---- */
+#count { display: inline-block; }
+.status {
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 1.9rem;
+  padding: .3rem .85rem;
+  border-radius: 999px;
+  background: var(--pill);
+  font: 600 .95rem/1.1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.pips { display: flex; align-items: center; gap: .3rem; }
+.pips:empty { display: none; }
+.pip {
+  width: .85rem;
+  height: .85rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  transition: background-color .2s, box-shadow .2s, transform .28s cubic-bezier(.3, 1.8, .5, 1);
+}
+.pip.on { background: var(--sun); box-shadow: inset 0 -2px 0 var(--sun-lip); transform: scale(1.18); }
+.pip.over { background: var(--c0); }
+.bar {
+  width: 7rem;
+  height: .85rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sun);
+  box-shadow: inset 0 -3px 0 var(--sun-lip);
+  transition: width .4s cubic-bezier(.3, 1.3, .5, 1);
+}
+
+/* ---- the chameleon and its speech bubble ---- */
+.cham { flex: none; transition: --c .35s, --d .35s; }
+.cham svg { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 100%; }
+.cham .skin { fill: var(--c); }
+.cham .tail { fill: none; stroke: var(--c); stroke-width: 11; stroke-linecap: round; }
+.cham .deep { fill: var(--d); }
+.cham .line { fill: none; stroke: #14283b; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.cham .breathe { transform-origin: 80px 124px; animation: breathe 3.2s ease-in-out infinite; }
+.cham .pupil { transform: translate(var(--lx, 1px), var(--ly, 0px)); transition: transform .25s; }
+.cham .lid { transform: translateY(-34px); animation: blink 4.6s infinite; }
+.cham .m { display: none; }
+.cham[data-mood="idle"] .m-idle, .cham[data-mood="tip"] .m-tip,
+.cham[data-mood="happy"] .m-happy, .cham[data-mood="oops"] .m-oops { display: inline; }
+.cham.act[data-mood="happy"] svg { animation: jump .7s cubic-bezier(.3, .7, .3, 1); }
+.cham.act[data-mood="oops"] svg { animation: shake .4s; }
+.cham.act[data-mood="tip"] svg { animation: nod .5s; }
+.cham.party { animation: party 2.5s linear infinite; }
+
+.talk { display: flex; align-items: flex-end; gap: .85rem; width: var(--full); height: 5.75rem; }
+.talk .cham { position: relative; z-index: 1; width: 6.4rem; margin: 0 0 -3px calc((var(--full) - var(--size)) / 2 + .1rem); }
+.msg {
+  position: relative;
+  align-self: center;
+  margin: 0 0 .35rem;
+  padding: .5rem .8rem;
+  border-radius: 1.1rem;
+  background: var(--card);
+  box-shadow: 0 4px 0 var(--card-lip);
+  font: 500 .98rem/1.22 var(--ui);
+  text-wrap: balance;
+}
+.msg::before {
+  content: '';
+  position: absolute;
+  left: -.42rem;
+  bottom: .8rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: .2rem;
+  background: var(--card);
+  transform: rotate(45deg);
+}
+.msg:empty { visibility: hidden; }
+.msg.in { animation: bubble .3s cubic-bezier(.3, 1.6, .5, 1) both; transform-origin: 0 80%; }
+.msg.bad { color: var(--bad); }
+.msg.tip { color: var(--tip); }
+.msg.good { font-weight: 700; font-size: 1.25rem; }
+
+/* ---- the pad: the selected block, up close ---- */
+.stage { min-height: 0; container: stage / size; }
+.play {
+  --full: min(100cqw, 21.5rem);
+  --size: min(var(--full), 100cqh - 6.4rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+.pad {
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  margin-bottom: .55rem;
+  background: linear-gradient(rgba(255, 255, 255, .18), transparent 50%), var(--c);
+  border: 7px solid var(--card);
+  border-radius: 2.4rem;
+  box-shadow: 0 8px 0 var(--card-lip), 0 20px 24px -8px var(--drop);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: --c .25s, --d .25s;
+}
+.pad.nope { animation: nope .3s; }
+.lattice, .dots { transition: opacity .3s; }
+.lattice line { stroke: rgba(255, 255, 255, .24); stroke-width: 1.4; stroke-linecap: round; }
+.band { stroke: var(--fresh); stroke-width: 6; stroke-linecap: round; stroke-dasharray: .1 10; }
+.dot { cursor: pointer; outline: none; }
+.dot .hit { fill: transparent; }
+.dot .peg {
+  fill: var(--d);
+  stroke: #fff;
+  stroke-width: 1.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity .15s, transform .2s cubic-bezier(.3, 1.8, .5, 1);
+}
+.dot .halo { fill: var(--fresh); opacity: 0; transform-box: fill-box; transform-origin: center; }
+.dot:hover .peg { transform: scale(1.2); }
+.dot.cand .peg { fill: var(--sun); transform: scale(1.12); }
+.dot.pick .peg { fill: var(--sun); stroke: var(--on-sun); transform: scale(1.5); }
+.dot.pick .halo { animation: halo 1.1s ease-out infinite; }
+.dot.dim .peg { opacity: .35; }
+.dot:focus-visible .peg { stroke: var(--fresh); stroke-width: 3; transform: scale(1.4); }
+.pad.locked .spin, .pad.locked .lattice, .pad.locked .dots { opacity: .35; }
+.pad.locked .dot { cursor: default; }
+.pad.solved .spin, .pad.solved .lattice, .pad.solved .dots { opacity: 0; }
+.reject {
+  fill: none;
+  stroke: #14283b;
+  stroke-width: 7;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: reject .6s ease-out forwards;
+}
+
+/* solved: a very pleased star */
+.prize { visibility: hidden; }
+.pad.solved .prize { visibility: visible; }
+.rays { fill: rgba(255, 255, 255, .2); transform-origin: 50px 50px; }
+.star { transform-origin: 50px 52px; transform: scale(0) rotate(-40deg); }
+.star .body { fill: var(--sun); stroke: var(--sun); stroke-width: 9; stroke-linejoin: round; }
+.star .under { fill: var(--sun-lip); stroke: var(--sun-lip); stroke-width: 9; stroke-linejoin: round; }
+.star .face { fill: var(--on-sun); }
+.star .smile { fill: none; stroke: var(--on-sun); stroke-width: 2.6; stroke-linecap: round; }
+.star .blush { fill: #ff9a76; }
+.pad.solved .rays { animation: fade .4s .2s both, turn 26s linear infinite; }
+.pad.solved .star { animation: star-in .6s .2s cubic-bezier(.3, 1.6, .5, 1) forwards; }
+
+/* ---- bottom controls ---- */
+.controls { display: grid; grid-template-columns: 1fr auto 1fr; gap: .6rem; }
+.controls .btn, #next { min-height: 3.4rem; font-size: 1.1rem; }
+.controls .btn svg { width: 1.6rem; height: 1.6rem; }
+#mid { min-width: 5.5rem; font-size: 1rem; }
+#next { width: 100%; font-size: 1.3rem; font-weight: 700; animation: pop .4s cubic-bezier(.3, 1.5, .5, 1) both; }
+
+/* ---- start screen ---- */
+.home { grid-template-rows: minmax(0, 1fr) auto auto; gap: 1.1rem; }
+.hero { display: grid; align-content: center; justify-items: center; min-height: 0; text-align: center; }
+.logo { width: min(100%, 46vh, 25rem); margin: 0; }
+.logo svg { display: block; width: 100%; height: auto; overflow: visible; }
+.logo text { font-family: var(--logo); stroke-linejoin: round; }
+.logo .deep { stroke: #14405f; stroke-width: 20; }
+.logo .rim { stroke: #fff; stroke-width: 10; }
+.l0 { fill: var(--c0); } .l1 { fill: var(--c1); } .l2 { fill: var(--c2); } .l3 { fill: var(--c3); } .l4 { fill: var(--c4); }
+.tagline { margin: .2rem 0 0; font: 600 1.05rem/1.25 var(--ui); text-wrap: balance; }
+.hero .cham { width: clamp(7rem, 21vh, 12rem); margin: .35rem 0 -.25rem; position: relative; z-index: 2; }
+.word.showcase { width: 100%; grid-template-columns: repeat(4, minmax(0, clamp(3.4rem, 9.5vh, 5rem))); padding: 0 0 .9rem; }
+.tile.still { cursor: default; }
+.showcase .gone { display: none; }
+.showcase .ink.leaving { stroke: var(--fresh); }
+.showcase .shade.leaving { stroke: #f2b01e; }
+.modes { display: grid; gap: 1.05rem; }
+.mode {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .15rem .9rem;
+  padding: .85rem 1rem .9rem .85rem;
+  text-align: left;
+  font: inherit;
+  color: #fff;
+  background: linear-gradient(rgba(255, 255, 255, .1), transparent 50%), var(--c);
+  border: 0;
+  border-radius: 1.6rem;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3), 0 7px 0 var(--d), 0 16px 18px -6px var(--drop);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .1s, box-shadow .1s;
+}
+.mode:hover { transform: translateY(-2px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3), 0 9px 0 var(--d), 0 18px 20px -6px var(--drop); }
+.mode:active { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .3), 0 2px 0 var(--d); }
+.mode-art { grid-row: 1 / 3; width: 4.1rem; height: 4.1rem; }
+.mode-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mode-name { align-self: end; font: 700 1.5rem/1.1 var(--ui); }
+.mode-stat {
+  padding: .32rem .65rem;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--on-sun);
+  font: 700 .9rem/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mode-stat:empty { visibility: hidden; padding: 0; }
+.mode-text { grid-column: 2 / -1; align-self: start; font-size: .95rem; line-height: 1.25; }
+#home-how { justify-self: center; }
+
+/* ---- menu sheet and the end-of-round popup ---- */
+dialog.sheet {
+  width: 100%;
+  max-width: 30rem;
+  max-height: min(88%, 44rem);
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2rem 2rem 0 0;
+  background: var(--card);
+  color: var(--ink);
+  overflow: hidden;
+}
+dialog.sheet[open] { display: flex; flex-direction: column; animation: sheet-up .34s cubic-bezier(.2, 1.2, .4, 1); }
+dialog.sheet::backdrop { background: rgba(8, 32, 52, .6); animation: fade .25s; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 1.1rem 1.25rem .7rem; }
+.sheet-head h2 { margin: 0; font: 700 1.6rem/1 var(--ui); }
+.sheet .btn { --face: var(--well); --lip: color-mix(in srgb, var(--ink) 22%, var(--well)); box-shadow: 0 4px 0 var(--lip); }
+.sheet .btn:active:not(:disabled) { box-shadow: 0 0 0 var(--lip); }
+.sheet .btn.primary { --face: var(--sun); --lip: var(--sun-lip); }
+.sheet-body { display: grid; gap: 1.6rem; padding: .25rem 1.25rem 1.6rem; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-body section { display: grid; gap: .75rem; }
+.sheet-body h3 { margin: 0; font: 700 1.15rem/1 var(--ui); }
+.sheet-body p { margin: 0; max-width: 34rem; }
+.fine { color: var(--muted); font-size: .9rem; }
+.demos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.demo { display: grid; justify-items: center; gap: .55rem; padding: .75rem .25rem .7rem; border-radius: 1.2rem; background: var(--well); text-align: center; font-size: .95rem; font-weight: 600; }
+.pair { display: flex; align-items: center; gap: .2rem; }
+.pair svg, .abc-cell svg { border-radius: 27%; background: var(--c); box-shadow: 0 3px 0 var(--d); overflow: visible; }
+.pair svg { width: 2.4rem; height: 2.4rem; }
+.abc { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.8rem, 1fr)); gap: .75rem .5rem; }
+.abc-cell { display: grid; justify-items: center; gap: .4rem; }
+.abc-cell svg { width: 100%; height: auto; aspect-ratio: 1; }
+.abc-cell span { font: 600 .9rem/1 var(--ui); }
+.acts { display: flex; flex-wrap: wrap; gap: .7rem; }
+@media (min-width: 40rem) {
+  dialog.sheet { margin: auto; border-radius: 2rem; }
+}
+
+dialog.popup { width: min(100% - 2rem, 24rem); max-height: min(80%, 40rem); margin: auto; border-radius: 2rem; overflow: visible; }
+.popup .cham { position: absolute; left: 50%; bottom: calc(100% - .35rem); width: 8.5rem; margin-left: -4.25rem; }
+.over-body { justify-items: center; gap: .7rem; padding: 1.6rem 1.25rem 1.5rem; border-radius: inherit; text-align: center; }
+.over-body h2 { margin: 0; font: 700 1.4rem/1 var(--ui); }
+.big { margin: 0; font: 400 4.6rem/1 var(--logo); color: var(--c0); font-variant-numeric: tabular-nums; }
+:root[data-theme="dark"] .big { color: var(--sun); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .big { color: var(--sun); } }
+.big span:last-child { font: 600 1.4rem/1 var(--ui); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; }
+.chip { padding: .38rem .7rem; border-radius: .7rem; background: color-mix(in srgb, var(--c) 24%, var(--card)); font: 600 .92rem/1 var(--ui); }
+.over-body .acts { justify-content: center; margin-top: .4rem; }
+.over-body .btn { min-height: 3.1rem; }
+
+#fx { position: fixed; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---- Word Rush ---- */
+.rush .ink.new { stroke: #fff; }
+.rush .shade.new { stroke: color-mix(in srgb, var(--c) 28%, #fff); }
+.rush .gone { display: none; }
+.word.flash .hl { animation: hl-flash 1s both; }
+.word.flash .tile { animation: hop .5s calc(var(--i) * 50ms) cubic-bezier(.3, .7, .3, 1) both; }
+.bump { animation: bump .35s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* ---- short screens ---- */
+@media (max-height: 41rem) {
+  .play { --size: min(var(--full), 100cqh - 5.4rem); }
+  .talk { height: 4.75rem; gap: .7rem; }
+  .talk .cham { width: 5.3rem; }
+  .msg { font-size: .92rem; padding: .4rem .7rem; }
+  .cap { margin: 1rem 0 .2rem; }
+  .home { gap: .8rem; }
+  .logo { width: min(100%, 38vh); }
+  .hero .cham { width: 5.2rem; margin-top: .1rem; }
+  .tagline { font-size: .95rem; }
+  .mode { padding-block: .55rem .6rem; }
+  .mode-art { width: 3.4rem; height: 3.4rem; }
+  .mode-text { font-size: .9rem; }
+}
+
+/* Too short to stack: the chameleon stands beside the pad with its bubble above. */
+@container stage (max-height: 17.5rem) {
+  .play { --size: min(100cqh - .8rem, 58cqw); flex-direction: row; gap: .8rem; }
+  .talk { flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: .7rem; width: auto; min-width: 0; height: var(--size); }
+  .talk .cham { order: 1; margin: 0; }
+  .msg { align-self: stretch; margin: 0; }
+  .msg::before { left: calc(50% - .5rem); bottom: -.42rem; }
+  .msg.in { transform-origin: 50% 100%; }
+}
+@media (max-width: 23rem) {
+  .top, .top-left, .top-actions { gap: .4rem; }
+  .top .btn:not(.icon) { padding: 0 .7rem; }
+  .name { font-size: 1.1rem; }
+  .status { gap: .45rem; padding-inline: .7rem; font-size: .9rem; }
+  .bar { width: 5rem; }
+  .controls { gap: .45rem; }
+  .controls .btn { padding: 0 .4rem; }
+  #mid { min-width: 4.8rem; }
+}
+
+@keyframes drift { from { transform: translateX(-1rem); } to { transform: translateX(3.5rem); } }
+@keyframes breathe { 50% { transform: scale(1.015, .975); } }
+@keyframes blink { 0%, 93%, 100% { transform: translateY(-34px); } 95%, 97% { transform: translateY(0); } }
+@keyframes jump {
+  0%, 100% { transform: none; }
+  12% { transform: scale(1.12, .85); }
+  45% { transform: translateY(-20px) scale(.95, 1.08) rotate(-5deg); }
+  80% { transform: scale(1.08, .92); }
+}
+@keyframes nod { 40% { transform: rotate(5deg); } }
+@keyframes party {
+  0%, 17%, 100% { --c: var(--c0); --d: var(--d0); }
+  20%, 37% { --c: var(--c1); --d: var(--d1); }
+  40%, 57% { --c: var(--c2); --d: var(--d2); }
+  60%, 77% { --c: var(--c3); --d: var(--d3); }
+  80%, 97% { --c: var(--c4); --d: var(--d4); }
+}
+@keyframes bubble { from { opacity: 0; transform: scale(.7); } }
+@keyframes pop { from { opacity: 0; transform: scale(.4); } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes star-in { to { transform: none; } }
+@keyframes hl-flash {
+  0% { opacity: 0; transform: scale(.8); }
+  20% { opacity: 1; transform: scale(1.03); }
+  30%, 65% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+@keyframes reject { from { opacity: .85; } to { opacity: 0; } }
+@keyframes bump { 40% { transform: scale(1.25); } }
+@keyframes tick-tock { 50% { transform: scale(1.07); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes undraw { to { stroke-dashoffset: 1.05; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-16px) rotate(-4deg); } }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes nope { 0%, 100% { transform: translateX(0); } 30% { transform: translateX(-6px); } 65% { transform: translateX(5px); } }
+@keyframes pulse { 0%, 100% { opacity: .35; transform: scale(.97); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes halo { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(3.6); } }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <clipPath id="eye-clip"><circle cx="113" cy="46" r="15"/></clipPath>
+    <clipPath id="body-clip"><path d="M38 98 C34 62 60 42 90 44 C112 46 122 62 119 86 C117 106 100 113 78 113 C56 113 41 114 38 98 Z"/></clipPath>
+    <symbol id="cloud" viewBox="0 0 160 80"><path d="M30 76 C8 76 2 58 14 48 C10 32 30 22 44 30 C50 8 86 2 98 24 C116 12 140 26 136 46 C156 48 158 76 134 76 Z"/></symbol>
+    <symbol id="tree" viewBox="0 0 80 130">
+      <rect x="35" y="66" width="10" height="64" rx="5" fill="#9a5a3c"/>
+      <circle cx="40" cy="42" r="36" fill="var(--t)"/>
+      <path d="M69 21 A36 36 0 1 1 12 65 A40 40 0 0 0 69 21 Z" fill="#000" opacity=".13"/>
+      <circle cx="28" cy="28" r="7" fill="#fff" opacity=".45"/>
+      <circle class="dusk" cx="40" cy="42" r="36"/>
+    </symbol>
+    <symbol id="flower" viewBox="0 0 40 60">
+      <path d="M20 22 V60" stroke="#0c6b48" stroke-width="4" stroke-linecap="round"/>
+      <g fill="var(--t)"><circle cx="20" cy="9" r="8"/><circle cx="31" cy="17" r="8"/><circle cx="27" cy="30" r="8"/><circle cx="13" cy="30" r="8"/><circle cx="9" cy="17" r="8"/></g>
+      <circle cx="20" cy="20" r="7" fill="#ffd23f"/>
+      <circle class="dusk" cx="20" cy="20" r="19"/>
+    </symbol>
+    <symbol id="mushroom" viewBox="0 0 60 60">
+      <path d="M21 30 H39 L42 56 Q30 62 18 56 Z" fill="#fff4df"/>
+      <path d="M4 34 C4 2 56 2 56 34 C56 40 4 40 4 34 Z" fill="var(--t)"/>
+      <circle cx="20" cy="22" r="5" fill="#fff"/><circle cx="37" cy="16" r="4" fill="#fff"/><circle cx="44" cy="29" r="4" fill="#fff"/>
+      <path class="dusk" d="M4 34 C4 2 56 2 56 34 C56 40 42 39 42 39 L42 56 Q30 62 18 56 L18 39 C18 39 4 40 4 34 Z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<template id="cham-art">
+  <svg viewBox="0 0 160 128" aria-hidden="true">
+    <g class="breathe">
+      <path class="tail" d="M50 96 C28 110 5 98 6 72 C7 48 41 44 42 66 C42 82 22 82 23 69"/>
+      <g fill="#ffd23f"><circle cx="42" cy="72" r="6"/><circle cx="51" cy="57" r="7"/><circle cx="66" cy="47" r="7"/><circle cx="80" cy="40" r="7"/></g>
+      <g class="deep"><rect x="46" y="96" width="15" height="28" rx="7"/><rect x="88" y="96" width="15" height="28" rx="7"/></g>
+      <path class="skin" d="M38 98 C34 62 60 42 90 44 C112 46 122 62 119 86 C117 106 100 113 78 113 C56 113 41 114 38 98 Z"/>
+      <g clip-path="url(#body-clip)">
+        <ellipse cx="86" cy="116" rx="38" ry="19" fill="#fff" opacity=".38"/>
+        <g fill="#fff" opacity=".3"><circle cx="57" cy="74" r="6"/><circle cx="72" cy="86" r="4.5"/><circle cx="51" cy="91" r="4"/><circle cx="74" cy="64" r="4"/></g>
+      </g>
+      <g class="skin"><rect x="58" y="100" width="16" height="24" rx="7"/><ellipse cx="69" cy="121" rx="12" ry="6.5"/><rect x="98" y="100" width="16" height="24" rx="7"/><ellipse cx="109" cy="121" rx="12" ry="6.5"/></g>
+      <path class="deep" d="M80 42 C74 22 84 5 101 3 C110 2 118 8 124 15 L96 46 Z"/>
+      <path class="skin" d="M80 56 C77 34 90 17 110 16 C133 15 154 32 155 55 C156 75 138 86 115 86 C94 86 82 75 80 56 Z"/>
+      <circle class="deep" cx="113" cy="46" r="19.5"/>
+      <circle cx="113" cy="46" r="15" fill="#fff"/>
+      <g clip-path="url(#eye-clip)">
+        <g class="pupil"><circle cx="115" cy="47" r="9" fill="#14283b"/><circle cx="111.5" cy="43" r="3.4" fill="#fff"/><circle cx="118.5" cy="50.5" r="1.6" fill="#fff"/></g>
+        <rect class="lid skin" x="96" y="29" width="34" height="34"/>
+      </g>
+      <ellipse cx="139" cy="63" rx="7" ry="4.6" fill="#ffb3a6" opacity=".9"/>
+      <path class="line m m-idle" d="M118 73 C126 79 137 77 143 71"/>
+      <path class="line m m-tip" d="M124 75 C129 78 135 77 139 73"/>
+      <g class="m m-happy"><path d="M116 70 C124 72 137 71 145 67 C145 79 137 84 130 84 C122 84 117 78 116 70 Z" fill="#14283b"/><path d="M123 80 C128 75 137 75 141 78 C137 83 134 84 130 84 C127 84 125 83 123 80 Z" fill="#ff7d92"/></g>
+      <path class="line m m-oops" d="M118 77 C122 71 126 71 129 75 C132 79 137 79 142 73"/>
+    </g>
+  </svg>
+</template>
+
+<div class="scene" aria-hidden="true">
+  <svg class="stars" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><circle cx="40" cy="60" r="1.5"/><circle cx="92" cy="24" r="1"/><circle cx="130" cy="96" r="1.3"/><circle cx="176" cy="40" r="1.7"/><circle cx="222" cy="88" r="1"/><circle cx="252" cy="22" r="1.3"/><circle cx="300" cy="118" r="1.5"/><circle cx="342" cy="150" r="1"/><circle cx="60" cy="150" r="1.2"/><circle cx="204" cy="150" r="1.4"/><circle cx="154" cy="170" r="1"/><circle cx="376" cy="90" r="1.2"/><circle cx="18" cy="112" r="1"/></svg>
+  <svg class="orb" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="var(--orb)" opacity=".25"/><circle cx="50" cy="50" r="38" fill="var(--orb)" opacity=".4"/><circle cx="50" cy="50" r="27" fill="var(--orb)"/></svg>
+  <svg class="cloud a" viewBox="0 0 160 80"><use href="#cloud"/></svg>
+  <svg class="cloud b" viewBox="0 0 160 80"><use href="#cloud"/></svg>
+  <svg class="cloud c" viewBox="0 0 160 80"><use href="#cloud"/></svg>
+  <svg class="cloud d" viewBox="0 0 160 80"><use href="#cloud"/></svg>
+  <svg class="hills" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice">
+    <path fill="var(--hill-1)" d="M0 150 C120 70 260 50 400 110 C520 160 600 130 690 76 C790 16 900 30 980 90 C1080 160 1190 130 1290 80 C1400 30 1520 60 1600 120 V420 H0 Z"/>
+    <path class="crest" d="M0 150 C120 70 260 50 400 110 C520 160 600 130 690 76 C790 16 900 30 980 90 C1080 160 1190 130 1290 80 C1400 30 1520 60 1600 120"/>
+    <use href="#tree" x="96" y="50" width="86" height="140" style="--t: #ff8fb1"/>
+    <use href="#tree" x="452" y="70" width="80" height="130" style="--t: #ffb84d"/>
+    <use href="#tree" x="572" y="62" width="94" height="153" style="--t: #ff8fb1"/>
+    <use href="#tree" x="954" y="44" width="104" height="169" style="--t: #ffb84d"/>
+    <use href="#tree" x="1240" y="40" width="92" height="150" style="--t: #b79bff"/>
+    <use href="#tree" x="1448" y="36" width="80" height="130" style="--t: #ff8fb1"/>
+    <path fill="var(--hill-2)" d="M0 230 C150 150 330 150 500 216 C640 270 760 230 880 186 C1010 140 1160 170 1280 226 C1400 276 1500 250 1600 206 V420 H0 Z"/>
+    <path class="crest" d="M0 230 C150 150 330 150 500 216 C640 270 760 230 880 186 C1010 140 1160 170 1280 226 C1400 276 1500 250 1600 206"/>
+    <use href="#tree" x="270" y="82" width="110" height="179" style="--t: #b79bff"/>
+    <use href="#tree" x="1100" y="82" width="104" height="169" style="--t: #ff8fb1"/>
+    <path fill="var(--hill-3)" d="M0 318 C200 250 420 258 620 306 C800 348 960 328 1100 288 C1260 244 1440 258 1600 310 V420 H0 Z"/>
+    <path class="crest" d="M0 318 C200 250 420 258 620 306 C800 348 960 328 1100 288 C1260 244 1440 258 1600 310"/>
+    <use href="#mushroom" x="150" y="236" width="70" height="70" style="--t: #ec4a72"/>
+    <use href="#mushroom" x="1330" y="222" width="74" height="74" style="--t: #ec4a72"/>
+    <path fill="var(--hill-4)" d="M0 388 C220 342 420 356 640 380 C860 404 1060 392 1240 362 C1400 338 1520 352 1600 376 V420 H0 Z"/>
+    <use href="#flower" x="60" y="336" width="36" height="54" style="--t: #ffffff"/>
+    <use href="#flower" x="330" y="312" width="40" height="60" style="--t: #ff8fb1"/>
+    <use href="#flower" x="376" y="326" width="32" height="48" style="--t: #ffffff"/>
+    <use href="#flower" x="556" y="332" width="36" height="54" style="--t: #ff8fb1"/>
+    <use href="#flower" x="1006" y="346" width="36" height="54" style="--t: #ffffff"/>
+    <use href="#flower" x="1160" y="326" width="40" height="60" style="--t: #ff8fb1"/>
+    <use href="#flower" x="1480" y="312" width="38" height="57" style="--t: #ffffff"/>
+  </svg>
+</div>
+
+<section class="app home" id="home">
+  <div class="hero">
+    <h1 class="logo" aria-label="Turn of Phrase 2">
+      <svg viewBox="0 0 360 160" aria-hidden="true">
+        <defs>
+          <g id="logo-text">
+            <text class="l3" font-size="58" x="54.8" y="58" transform="rotate(-6 73.7 38)">T</text>
+            <text class="l0" font-size="58" x="95.6" y="54" transform="rotate(4 115.3 34)">u</text>
+            <text class="l1" font-size="58" x="137.9" y="60" transform="rotate(-3 154.9 40)">r</text>
+            <text class="l2" font-size="58" x="174.9" y="55" transform="rotate(5 194.4 35)">n</text>
+            <text class="l4" font-size="58" x="230.0" y="55" transform="rotate(-5 249.9 35)">o</text>
+            <text class="l0" font-size="58" x="272.7" y="59" transform="rotate(6 288.9 39)">f</text>
+            <text class="l0" font-size="82" x="13.7" y="140" transform="rotate(-6 42.7 111)">P</text>
+            <text class="l1" font-size="82" x="74.7" y="135" transform="rotate(3 101.9 106)">h</text>
+            <text class="l2" font-size="82" x="132.2" y="142" transform="rotate(-4 156.2 113)">r</text>
+            <text class="l3" font-size="82" x="183.3" y="137" transform="rotate(4 210.5 108)">a</text>
+            <text class="l4" font-size="82" x="240.7" y="143" transform="rotate(-3 265.8 114)">s</text>
+            <text class="l0" font-size="82" x="293.8" y="138" transform="rotate(6 320.1 109)">e</text>
+          </g>
+        </defs>
+        <use class="deep" href="#logo-text" y="5"/>
+        <use class="rim" href="#logo-text"/>
+        <use href="#logo-text"/>
+        <g transform="rotate(9 332 33)">
+          <rect x="309" y="15" width="46" height="46" rx="14" fill="#14405f" stroke="#14405f" stroke-width="10"/>
+          <rect x="309" y="10" width="46" height="46" rx="14" fill="#dd970f" stroke="#fff" stroke-width="10"/>
+          <rect x="309" y="9" width="46" height="42" rx="13" fill="#ffd23f"/>
+          <text x="332" y="43" font-size="37" text-anchor="middle" fill="#4a2c00">2</text>
+        </g>
+      </svg>
+    </h1>
+    <p class="tagline">A word puzzle where the letters change shape</p>
+    <div class="cham" id="home-cham" data-k="0" data-mood="idle"></div>
+    <div id="demo" class="word showcase" aria-hidden="true"></div>
+  </div>
+  <nav class="modes" aria-label="Game modes">
+    <button type="button" class="mode" id="go-one" data-k="0">
+      <span class="mode-art"><svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="8" y="12" width="46" height="46" rx="13" fill="#dd970f"/><rect x="8" y="7" width="46" height="46" rx="13" fill="#ffd23f"/>
+        <path d="M22.21 21.73C21.44 22.08 21 23.32 21 25.38C21 26.79 21 28.19 21 29.6C21 29.6 21 29.6 21 29.6M21 29.6C21 29.6 21 29.6 21 29.6C21 33.3 21 37 21 40.7C21 40.7 21 40.7 21 40.7M22.21 21.73C22.97 21.38 24.07 21.91 25.38 23.37C27.26 25.44 29.13 27.52 31 29.6C31 29.6 31 29.6 31 29.6M31 29.6C31 29.6 31 29.6 31 29.6C32.87 31.68 34.74 33.76 36.62 35.83C37.93 37.29 39.03 37.82 39.79 37.47M41 18.5C41 18.5 41 18.5 41 18.5C41 22.2 41 25.9 41 29.6C41 29.6 41 29.6 41 29.6M41 29.6C41 29.6 41 29.6 41 29.6C41 31.01 41 32.41 41 33.82C41 35.88 40.56 37.12 39.79 37.47" fill="none" stroke="#4a2c00" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M46 4 A15 15 0 0 1 60 19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M53 18 L60.5 26 L66 16.5 Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+      </svg></span>
+      <span class="mode-name">One Move</span>
+      <span class="mode-stat" id="stat-one"></span>
+      <span class="mode-text">Each letter gets one move. Find the hidden word.</span>
+    </button>
+    <button type="button" class="mode" id="go-rush" data-k="4">
+      <span class="mode-art"><svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="27" y="1" width="10" height="12" rx="3" fill="#dd970f"/><rect x="22" y="0" width="20" height="7" rx="3.5" fill="#ffd23f"/>
+        <circle cx="32" cy="37" r="25" fill="#dd970f"/><circle cx="32" cy="34" r="25" fill="#ffd23f"/><circle cx="32" cy="34" r="17.5" fill="#fffdf6"/>
+        <path d="M32 34 V16.5 A17.5 17.5 0 0 1 47.2 42.7 Z" fill="#ff8fb1"/><path d="M32 24 V34 L39 38" fill="none" stroke="#4a2c00" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg></span>
+      <span class="mode-name">Word Rush</span>
+      <span class="mode-stat" id="stat-rush"></span>
+      <span class="mode-text">Two minutes, any number of moves. Score every word you make.</span>
+    </button>
+  </nav>
+  <button type="button" class="btn" id="home-how">How to play</button>
+</section>
+
+<main class="app" id="game" hidden>
+  <header class="top">
+    <div class="top-left">
+      <button type="button" class="btn icon" id="back" aria-label="Main menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="heading">
+        <h1 class="name" id="mode-name">One Move</h1>
+        <span class="sub" id="level"></span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="timer" id="timer" role="timer" aria-label="Time left" hidden>2:00</span>
+      <button type="button" class="btn" id="hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 A7.5 7.5 0 0 0 7.6 15 C8.5 15.8 8.8 16.5 8.8 17.5 H15.2 C15.2 16.5 15.5 15.8 16.4 15 A7.5 7.5 0 0 0 12 1.5 Z" fill="#ffd23f" stroke="#dd970f" stroke-width="1.5"/><path d="M9.3 20 H14.7 M10.5 22.6 H13.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Hint
+      </button>
+      <button type="button" class="btn icon" id="menu" aria-label="Menu: how to play and the alphabet" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M4.5 6h15M4.5 12h15M4.5 18h15"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="word" class="word" role="group" aria-label="The letters"></div>
+
+  <div class="status">
+    <span id="pips" class="pips" aria-hidden="true"></span>
+    <span id="count"></span>
+  </div>
+
+  <div class="stage">
+    <div class="play">
+      <div class="talk">
+        <div class="cham" id="mascot" data-k="0" data-mood="idle"></div>
+        <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+      <div id="padbox" class="pad" data-k="0">
+        <svg id="pad" viewBox="0 0 100 100" role="group" aria-label="Dot grid for the selected letter"></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="controls" id="controls">
+      <button type="button" class="btn primary" id="rot-l" aria-label="Turn left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2 4 2 10 8 10"/><path d="M4.3 15a8.5 8.5 0 1 0 2-8.8L2 10"/></svg>
+        Turn
+      </button>
+      <button type="button" class="btn" id="mid">Undo</button>
+      <button type="button" class="btn primary" id="rot-r" aria-label="Turn right">
+        Turn
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 4 22 10 16 10"/><path d="M19.7 15a8.5 8.5 0 1 1-2-8.8L22 10"/></svg>
+      </button>
+    </div>
+    <button type="button" class="btn primary" id="next" hidden>Next word</button>
+  </div>
+</main>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head">
+    <h2 id="sheet-title">How to play</h2>
+    <button type="button" class="btn icon" id="sheet-close" aria-label="Close menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body">
+    <section>
+      <p>Letters never swap places. You change their shapes instead, in three ways.</p>
+      <div class="demos" id="demos"></div>
+      <p id="how-one"><b>One Move.</b> The row hides a real word. Each letter gets one move at most.</p>
+      <p id="how-rush"><b>Word Rush.</b> You have two minutes and any number of moves, but every move must leave a real letter. Each new word the row spells scores a point. You start with three letters; the row grows to four at 20 words and to five at 40, with a minute added each time.</p>
+    </section>
+    <section id="sec-one">
+      <h3>This word</h3>
+      <div class="acts">
+        <button type="button" class="btn" id="act-reset">Start over</button>
+        <button type="button" class="btn" id="act-reveal">Show answer</button>
+        <button type="button" class="btn" id="act-skip">Skip this word</button>
+      </div>
+    </section>
+    <section id="sec-rush">
+      <h3>This round</h3>
+      <div class="acts">
+        <button type="button" class="btn" id="act-shuffle">New letters</button>
+        <button type="button" class="btn" id="act-end">End round</button>
+      </div>
+    </section>
+    <section id="sec-nav">
+      <div class="acts">
+        <button type="button" class="btn" id="act-home">Main menu</button>
+      </div>
+    </section>
+    <section>
+      <h3>The alphabet</h3>
+      <p>Every letter sits on the same nine dots. A move counts only when it lands exactly on one of these shapes.</p>
+      <div id="abc" class="abc"></div>
+    </section>
+    <p class="fine">One Move words solved: <b id="solved-count">0</b>. Best Word Rush score: <b id="best-count">0</b>. Accepted words are the three- to five-letter words of the public-domain ENABLE word list, about 13,400 in all, with slurs left out. Puzzle answers and starting words are drawn from a shorter list of common words.</p>
+  </div>
+</dialog>
+
+<dialog class="sheet popup" id="over" aria-labelledby="over-title">
+  <div class="cham" data-k="2" data-mood="happy"></div>
+  <div class="sheet-body over-body">
+    <h2 id="over-title">Time’s up!</h2>
+    <p class="big"><span id="over-score">0</span> <span id="over-unit">words</span></p>
+    <p id="over-best" class="fine"></p>
+    <div id="over-words" class="chips"></div>
+    <div class="acts">
+      <button type="button" class="btn primary" id="over-again">Play again</button>
+      <button type="button" class="btn" id="over-home">Main menu</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+// ---- Letter shapes -------------------------------------------------------
+// Every letter is drawn on a 3 x 3 grid of dots, numbered
+//   0 1 2
+//   3 4 5
+//   6 7 8
+// A stroke joins two dots along a row, a column or a 45-degree diagonal.
+const FONT = {
+  A: '0-2 0-6 2-8 3-5',
+  B: '0-6 0-1 1-5 3-5 5-7 6-7',
+  C: '0-2 0-6 6-8',
+  D: '0-6 0-1 1-5 5-7 6-7',
+  E: '0-2 0-6 3-5 6-8',
+  F: '0-2 0-6 3-5',
+  G: '0-2 0-6 6-8 5-8',
+  H: '0-6 2-8 3-5',
+  I: '0-2 1-7 6-8',
+  J: '2-8 6-8 3-6',
+  K: '0-6 3-4 2-4 4-8',
+  L: '0-6 6-8',
+  M: '0-2 0-6 1-7 2-8',
+  N: '0-6 0-8 2-8',
+  O: '0-2 0-6 2-8 6-8',
+  P: '0-2 0-6 2-5 3-5',
+  Q: '0-2 0-6 2-8 6-8 4-8',
+  R: '0-2 0-6 2-5 3-5 4-8',
+  S: '0-2 0-3 3-5 5-8 6-8',
+  T: '0-2 1-7',
+  U: '0-6 6-8 2-8',
+  V: '0-3 3-7 5-7 2-5',
+  W: '0-6 1-7 2-8 6-8',
+  X: '0-8 2-6',
+  Y: '0-4 2-6',
+  Z: '0-2 2-6 6-8'
+};
+
+const px = p => p % 3, py = p => Math.floor(p / 3);
+const unitKey = (a, b) => (a < b ? a + '-' + b : b + '-' + a);
+
+// The units (shortest pieces) that make up the straight line from dot a to
+// dot b, or null when the two dots are not on a row, column or diagonal.
+function lineUnits(a, b) {
+  if (a === b) return null;
+  const dx = px(b) - px(a), dy = py(b) - py(a);
+  if (!(dx === 0 || dy === 0 || Math.abs(dx) === Math.abs(dy))) return null;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  const sx = Math.sign(dx), sy = Math.sign(dy);
+  const out = [];
+  for (let i = 0; i < steps; i++) {
+    const p = (py(a) + sy * i) * 3 + px(a) + sx * i;
+    const q = (py(a) + sy * (i + 1)) * 3 + px(a) + sx * (i + 1);
+    out.push(unitKey(p, q));
+  }
+  return out;
+}
+
+function glyphFromStrokes(text) {
+  const set = new Set();
+  for (const s of text.split(' ')) {
+    const [a, b] = s.split('-').map(Number);
+    for (const u of lineUnits(a, b)) set.add(u);
+  }
+  return set;
+}
+
+const sig = set => [...set].sort().join(' ');
+const rotPoint = p => 3 * px(p) + 2 - py(p); // quarter turn clockwise
+function rotate(set, turns) {
+  let cur = set;
+  for (let t = 0; t < ((turns % 4) + 4) % 4; t++) {
+    const next = new Set();
+    for (const u of cur) {
+      const [a, b] = u.split('-').map(Number);
+      next.add(unitKey(rotPoint(a), rotPoint(b)));
+    }
+    cur = next;
+  }
+  return cur;
+}
+
+const GLYPHS = {};
+const LETTER_OF = {};
+for (const ch in FONT) {
+  GLYPHS[ch] = glyphFromStrokes(FONT[ch]);
+  LETTER_OF[sig(GLYPHS[ch])] = ch;
+}
+const letterOf = set => LETTER_OF[sig(set)] || null;
+
+// Every straight line that can be drawn on the grid.
+const ALL_LINES = [];
+for (let a = 0; a < 9; a++) for (let b = a + 1; b < 9; b++) {
+  const u = lineUnits(a, b);
+  if (u) ALL_LINES.push({ a, b, units: u });
+}
+
+// Apply one move to a glyph. Returns the new glyph, or null if the move is
+// not possible (a line can be added only where none of it exists, and
+// erased only where all of it exists).
+function applyMove(set, move) {
+  if (!move) return set;
+  if (move.type === 'rotate') return rotate(set, move.turns);
+  const units = lineUnits(move.a, move.b);
+  if (!units) return null;
+  const have = units.filter(u => set.has(u)).length;
+  const next = new Set(set);
+  if (move.type === 'add') {
+    if (have !== 0) return null;
+    units.forEach(u => next.add(u));
+  } else {
+    if (have !== units.length) return null;
+    units.forEach(u => next.delete(u));
+  }
+  return next;
+}
+
+// For each letter, the letters one move away and the move that gets there.
+const NEIGHBOURS = {};
+for (const ch in GLYPHS) {
+  const list = [];
+  const seen = new Set([ch]);
+  const tryMove = move => {
+    const g = applyMove(GLYPHS[ch], move);
+    const to = g && letterOf(g);
+    if (to && !seen.has(to)) { seen.add(to); list.push({ to, move }); }
+  };
+  for (const turns of [1, 2, 3]) tryMove({ type: 'rotate', turns });
+  for (const l of ALL_LINES) {
+    tryMove({ type: 'add', a: l.a, b: l.b });
+    tryMove({ type: 'erase', a: l.a, b: l.b });
+  }
+  NEIGHBOURS[ch] = list;
+}
+
+// ---- How a letter is drawn -------------------------------------------------
+// The rules only know straight lines between dots. For the page, each of those
+// lines becomes a soft tube: where exactly two meet at an angle the bend is
+// rounded, and B and D get real bowls. Lines still pass the dots you tap, and
+// the shape depends only on which lines are there, so it survives turning.
+// lineShape(set) gives every line ten points: three curves, laid end to end.
+const SOFT = 0.62;                                  // how far a bend reaches along its lines
+const POINTED = { V: { 7: 0.3 }, B: { 0: 0.3, 6: 0.3 }, D: { 0: 0.3, 6: 0.3 } };
+const BOWLS = {                                     // the slanted lines of B and D, bulged outwards
+  D: { '1-5': [[66.6, 20], [80, 33.4], [80, 50]], '5-7': [[80, 66.6], [66.6, 80], [50, 80]] },
+  B: { '1-5': [[82, 20], [84, 46], [71, 50]], '5-7': [[88, 54], [86, 80], [50, 80]] }
+};
+const dotAtXY = p => [20 + 30 * px(p), 20 + 30 * py(p)];
+const mixXY = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+function lineShape(set) {
+  const ch = letterOf(set), bowls = BOWLS[ch] || {}, soft = POINTED[ch] || {};
+  const ends = {};
+  const list = [...set].map(u => u.split('-').map(Number));
+  for (const [a, b] of list) { (ends[a] = ends[a] || []).push(b); (ends[b] = ends[b] || []).push(a); }
+  const bends = n => {                              // is dot n a bend to round off?
+    if (ends[n].length !== 2 || ends[n].some(m => bowls[unitKey(n, m)])) return false;
+    const [a, b] = ends[n];
+    return px(a) + px(b) !== 2 * px(n) || py(a) + py(b) !== 2 * py(n);
+  };
+  const reach = (n, m) => {                         // where the bend at n lets go of the line to m
+    const len = Math.hypot(px(m) - px(n), py(m) - py(n));
+    return mixXY(dotAtXY(n), dotAtXY(m), Math.min((soft[n] === undefined ? SOFT : soft[n]) / len, bends(m) ? 0.5 : 1));
+  };
+  const half = (n, m) => {                          // the half of the bend that belongs to line n-m
+    const N = dotAtXY(n);
+    if (!bends(n)) return [N, N, N, N];
+    const P = reach(n, m), Q = reach(n, ends[n].find(o => o !== m));
+    const c1 = mixXY(P, N, 0.6), c2 = mixXY(Q, N, 0.6), mm = mixXY(c1, c2, 0.5);
+    const p1 = mixXY(P, c1, 0.5), q1 = mixXY(Q, c2, 0.5), h1 = mixXY(p1, mm, 0.5), h2 = mixXY(q1, mm, 0.5);
+    return [mixXY(h1, h2, 0.5), h1, p1, P];
+  };
+  const out = {};
+  for (const [a, b] of list) {
+    const u = unitKey(a, b), A = half(a, b), B = half(b, a).reverse(), bowl = bowls[u];
+    if (!bowl) { out[u] = [...A, mixXY(A[3], B[0], 1 / 3), mixXY(A[3], B[0], 2 / 3), ...B]; continue; }
+    const from = ch === 'B' && a === 5 ? [71, 50] : dotAtXY(a), to = bowl[2];
+    out[u] = [from, from, from, from, bowl[0], bowl[1], to, to, to, to];
+  }
+  if (ch === 'B') out['4-5'] = out['4-5'].map(p => [Math.min(p[0], 71), p[1]]);
+  return out;
+}
+const flip = (pts, back) => back ? pts.slice().reverse() : pts;
+const pathOf = pts => 'M' + pts.map(p => p.map(v => +v.toFixed(2)).join(' ')).reduce((d, p, i) => i === 0 ? p : d + (i % 3 === 1 ? 'C' : ' ') + p, '');
+
+// ---- Word list and puzzle maker ------------------------------------------
+// A prototype list of common words. Answers are drawn from it, and a row of
+// letters counts as solved only when it spells one of these.
+const WORDS4 = `
+able ache acid aged ague also arch area army atom aunt auto away baby back bake ball band bank bare bark
+barn base bath beam bean bear beat beef bell belt bend best bike bill bird bite blue boat body boil bold
+bolt bone book boot born boss both bowl bulb bulk bull burn bush busy cafe cage cake calf call calm came
+camp cape card care cart case cash cast cave cell chat chef chew chin chip chop city clap claw clay clip
+club clue coal coat code coil coin cold come cook cool cope copy cord core cork corn cost cozy crab crew
+crop crow cube cuff cure curl cute dare dark dash data date dawn deal dear deck deep deer desk dial dice
+diet dime dine dirt dish dive dock doll dome done door dose down drag draw drop drum duck dull dune dusk
+dust duty each earn ease east easy echo edge epic even ever evil exit face fact fade fail fair fall fame
+farm fast fate fear feed feel feet fell felt file fill film find fine fire firm fish five flag flap flat
+flaw flee flew flip flow foam fold folk food fool foot fork form fort foul four free frog from fuel full
+fume fund fuse gain game gate gave gear gift girl give glad glow glue goal goat gold golf gone good gown
+grab gray grew grid grin grip grow gulf hail hair half hall halt hand hang hard harm hate haul have hawk
+head heal heap hear heat heel held help herb here hero hide high hike hill hint hire hold hole home hood
+hook hope horn hose host hour huge hull hung hunt hurt icon idea idle inch into iron item jail jazz join
+joke jump jury just keen keep kept kick kind king kite knee knew knit knot know lace lack lady lake lamb
+lamp land lane last late lawn lazy lead leaf leak lean leap left lend lens less life lift like limb lime
+line link lion list live load loaf loan lock loft logo long look loop lord lose loss lost loud love luck
+lump lung made mail main make male mall many mark mask mass mate meal mean meat meet melt menu mice mild
+mile milk mill mind mine mint miss mist mode mole mood moon more moss most moth move much mule must myth
+nail name navy near neat neck need nest news next nice nine node none noon nose note noun oath obey odds
+oily okay once only onto open oral oven over pace pack page paid pain pair pale palm park part pass past
+path peak pear peel pick pier pile pill pine pink pipe plan play plot plug plum plus poem poet pole poll
+pond pony pool poor port pose post pour pray prey puce pull pulp pump pure push quit race rack rage raid
+rail rain rank rare rate read real ream rear rely rent rest rice rich ride ring rise risk road roar robe
+rock role roll roof room root rope rose ruby rude rule rush rust safe sage said sail sake sale salt same
+sand save scan seal seat seed seek seem seen self sell send ship shoe shop shot show shut sick side sign
+silk sink site size skin slip slow snap snow soap sock soft soil sold sole some song soon sort soul soup
+sour spin spot star stay stem step stir stop such suit sure swan swim tail take tale talk tall tame tank
+tape task team tear tell tent term test text than that them then they thin this tide tidy tile time tiny
+tire toad told toll tone tool tour town trap tray tree trim trip true tube tuna tune turn twin type ugly
+unit upon urge used user vary vase vast verb very vest view vine vote wade wage wait wake walk wall want
+ward warm warn wash wave weak wear weed week well went were west what when whip wide wife wild will wind
+wine wing wipe wire wise wish with wolf wood wool word wore work worm worn wrap yard yarn year yell yoga
+your zero zone zoom
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+const WORDS5 = `
+about above actor adult after again agree ahead alarm album alert alike alive allow alone along alter
+among angle angry ankle apple apply arena argue arise armor aroma array arrow aside asset attic audio
+audit avoid awake award aware awful bacon badge baker basic basin batch beach beard beast begin being
+below bench berry birth black blade blame blank blast blaze bleak blend bless blind block bloom board
+boast bonus boost booth bound brain brake brand brave bread break brick bride brief bring broad brook
+broom brown brush build built bunch burst cabin cable camel canal candy cargo carry carve catch cause
+cedar chain chair chalk charm chart chase cheap check cheek cheer chess chest chief child chill choir
+chose civic claim class clean clear clerk click cliff climb clock close cloth cloud clown coach coast
+cocoa color comet comic coral couch cough could count court cover crack craft crane crash crawl cream
+creek crime crisp cross crowd crown crumb crush curve cycle daily dairy dance death decay delay depth
+diary dirty ditch dodge doubt dough dozen draft drain drama dream dress drift drill drink drive eager
+eagle early earth eight elbow elder elect email empty enemy enjoy enter entry equal error essay event
+every exact exist extra fable faith false fancy feast fence ferry fever fiber field fifth fifty fight
+final first flame flash fleet flesh float flock flood floor flour fluid flute focus force forge forth
+forum found frame fresh front frost fruit funny ghost giant glass globe glory glove grace grade grain
+grand grant grape graph grasp grass great green greet grief grill grind groan group grove guard guess
+guest guide habit happy harsh haste heart heavy hedge hello hobby honey honor horse hotel house human
+humor hurry ideal image index inner input issue ivory jelly jewel joint judge juice knife knock known
+label labor large laser later laugh layer learn least leave legal lemon level light limit linen local
+logic loose lower loyal lucky lunch magic major maker maple march match maybe mayor medal media melon
+mercy merge metal meter might minor model money month moral motor mount mouse mouth movie music naive
+nerve never night noble noise north novel nurse ocean offer often olive onion opera orbit order organ
+other ought outer owner paint panel paper party pasta patch pause peace peach pearl pedal penny phase
+phone photo piano piece pilot pitch pizza place plain plane plant plate plaza point polar porch pound
+power press price pride prime print prize proof proud prove pulse punch pupil purse queen quest quick
+quiet quilt quite quote radio raise rally ranch range rapid ratio reach react ready realm rebel refer
+relax reply rider ridge right rival river roast robot rough round route royal rural salad sauce scale
+scarf scene scent scope score scout seven shade shake shall shape share sharp sheep sheet shelf shell
+shift shine shirt shock shore short shout sight since sixty skill skirt sleep slice slide slope small
+smart smell smile smoke snack snake solar solid solve sorry sound south space spare speak speed spell
+spend spice spill spine split spoon sport spray staff stage stain stair stamp stand stare start state
+steak steal steam steel steep stick still stock stone stood store storm story stove straw strip study
+stuff style sugar suite sunny super sweet swing table taste teach teeth thank theme there thick thing
+think third those three throw thumb tiger tight title toast today token tooth topic torch total touch
+tough towel tower trace track trade trail train treat trend trial tribe trick truck truly trunk trust
+truth twice uncle under union unite until upper urban usual valid value video visit vital voice wagon
+waste watch water weave wheat wheel where which while white whole whose woman world worry worth would
+wound write wrong young youth
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+// Every other four- and five-letter word that counts when spelled: the
+// public-domain ENABLE word list, minus slurs and the crudest words. These
+// are never chosen as a One Move answer or a Word Rush starting word.
+const MORE4 = `
+aahs aals abas abba abbe abed abet ably abri abut abye abys aced aces achy acme acne acre acta acts acyl
+adds adit ados adze aeon aero aery afar agar agas agee ager ages agha agin agio agly agma agog agon ahem
+ahoy aide aids ails aims ains airn airs airt airy aits ajar ajee akee akin alae alan alar alas alba albs
+alec alee alef ales alfa alga alif alit alky alls ally alma alme alms aloe alow alps alto alts alum amah
+amas ambo amen amia amid amie amin amir amis ammo amok amps amus amyl anal anas ands anes anew anga anil
+anis ankh anna anoa anon ansa anta ante anti ants aped aper apes apex apod apps apse aqua arak arbs arco
+arcs ares arfs aria arid aril arks arms arts arty arum arvo aryl asci asea ashy asks asps atap ates atma
+atop auks auld aura aver aves avid avos avow awed awee awes awls awns awny awol awry axal axed axel axes
+axil axis axle axon ayah ayes ayin azan azon baal baas baba babe babu bach bade bads baff bags baht bail
+bait bald bale balk balm bals bams bane bang bani bans baps barb bard barf barm bars bash bask bass bast
+bate bats batt baud bawd bawl bays bead beak beau beck beds bedu been beep beer bees beet begs bels bema
+bene bens bent berg berm beta beth bets bevy beys bhut bias bibb bibs bice bide bids bier biff bigs bile
+bilk bima bind bine bins bint bios birk birl birr bise bisk bits bitt bize blab blae blah blam blat blaw
+bleb bled blet blew blin blip blob bloc blog blot blow blub blur boar boas bobs bock bode bods boff bogs
+bogy bola bole boll bolo bomb bond bong bonk bony boob boom boon boor boos bops bora bore bort bosh bosk
+bota bots bott bout bows boxy boyo boys bozo brad brae brag bran bras brat braw bray bred bree bren brew
+brie brig brim brin brio bris brit broo bros brow brrr brut bubo bubs buck buds buff bugs buhl buhr bumf
+bump bums bund bung bunk bunn buns bunt buoy bura burd burg burl burp burr burs bury busk buss bust bute
+buts butt buys buzz byes byre byrl byte cabs caca cade cadi cads caff cagy caid cain caky calk calo calx
+cams cane cans cant caph capo caps carb cark carl carn carp carr cars casa cask cate cats caul cavy caws
+cays ceca cede cedi cees ceil cels celt cent cepe ceps cere cero cess cete chad cham chao chap char chaw
+chay chez chia chic chid chis chit chon chow chub chug chum ciao cine cion cire cist cite clad clag clam
+clan clef clew clod clog clon clop clot cloy coax cobb cobs coca cock coco coda cods coed coff coft cogs
+coho coif coir coke cola cole cols colt coly coma comb comp cone coni conk conn cons cony coof coop coos
+coot cops corf corm cory cosh coss cosy cote cots coup cove cowl cows cowy coxa coys crag cram crap craw
+crib cris croc crud crus crux cubs cuds cued cues cuif cuke cull culm cult cups curb curd curf curn curr
+curs curt cusk cusp cuss cuts cwms cyan cyma cyme cyst czar dabs dace dada dado dads daff daft dags dahl
+dahs dais daks dale dals dame damn damp dams dang dank daps darb darn dart dato daub daut davy dawk daws
+dawt days daze dead deaf dean debs debt deco deed deem dees deet defi deft defy deil deke dele delf deli
+dell dels deme demo demy dene dens dent deny dere derm deva devs dews dewy dexy deys dhak dhal dhow dibs
+dido didy died diel dies digs dike dill dims ding dink dins dint diol dips dipt dire dirk dirl disc disk
+diss dita dite dits ditz diva djin doat doby docs dodo doer does doff doge dogs dogy doit dojo dole dols
+dolt doms dona dong dons doom dopa dope dopy dore dork dorm dorp dorr dors dory doss dost dote doth dots
+doty doum dour doux dove dows doxy doze dozy drab dram drat dray dree dreg drek drew drib drip drub drug
+drys duad dual dubs duce duci duct dude duds duel dues duet duff dugs duit duke duly duma dumb dump dung
+dunk duns dunt duos dupe dups dura dure durn duro durr dyad dyed dyer dyes dyne earl ears eath eats eaux
+eave ebbs ebon eche ecru ecus eddo eddy edgy edhs edit eels eely eery effs efts egad egal eger eggs eggy
+egis egos eide eked ekes elan elds elhi elks ells elms elmy else emes emeu emfs emic emir emit emus emyd
+ends engs enol enow envy eons epee epha epos eras ergo ergs erne erns eros errs erst eses espy etas etch
+eths etic etna etui euro eves ewer ewes exam exec exes exon expo eyas eyed eyen eyer eyes eyne eyra eyre
+eyry fado fads fain fake falx fane fang fano fans fard fare farl faro fart fash fats faun faux fava fave
+fawn fays faze feal feat feck feds fees fehs feme fems fend fens feod fere fern fess feta fete fets feud
+feus fiar fiat fibs fice fico fido fids fief fife figs fila filo fils fink fino fins firn firs fisc fist
+fits fixt fizz flab flak flam flan flax flay flea fled flex fley flic flit floc floe flog flop flub flue
+flus flux foal fobs foci foes fogs fogy fohn foil foin fond fons font fops fora forb ford fore foss fowl
+foxy foys fozy frae frag frap frat fray fret frig frit friz froe frow frug fubs fuci fuds fugs fugu fuji
+fumy funk funs furl furs fury fuss futz fuze fuzz fyce fyke gabs gaby gadi gads gaed gaen gaes gaff gaga
+gage gags gait gala gale gall gals gama gamb gamp gams gamy gane gang gaol gape gaps gapy garb gars gash
+gasp gast gats gaud gaum gaun gaur gawk gawp gays gaze geck geds geed geek gees geez geld gels gelt gems
+gene gens gent genu germ gest geta gets geum ghat ghee ghis gibe gibs gids gied gien gies giga gigs gild
+gill gilt gimp gink gins gips gird girn giro girt gist gits gled glee gleg glen gley glia glib glim glob
+glom glop glug glum glut gnar gnat gnaw gnus goad goas gobo gobs goby gods goer goes gogo gong goof goon
+goop goos gore gorp gory gosh gout gowd gowk goys grad gram gran grat gree grey grig grim grit grog grot
+grub grue grum guan guar guck gude guff guid gull gulp guls gums gunk guns guru gush gust guts guvs guys
+gybe gyms gyre gyri gyro gyve haaf haar habu hack hade hadj haed haem haen haes haet haft hags haha hahs
+haik haji hajj hake hale halm halo hame hams hank hant haps hare hark harl harp hart hash hasp hast hath
+hats haut haws hays haze hazy heck heed heft hehs heil heir hell helm helo heme hemp hems hens hent herd
+herl herm hern hers hest heth hets hewn hews hick hied hies hila hili hilt hind hins hips hisn hiss hist
+hits hive hoar hoax hobo hobs hock hods hoed hoer hoes hogg hogs hoke holk holm holp hols holt holy homy
+hone hong honk hons hoof hoop hoot hops hora hots hove howe howf howk howl hows hoya hoys hubs huck hued
+hues huff hugs huic hula hulk hump hums hunh hunk huns hurl hush husk huts hwan hyla hymn hype hypo hyps
+hyte iamb ibex ibis iced ices ichs icky idem ides idly idol idyl iffy iglu ikat ikon ilea ilex ilia ilka
+ilks ills illy imam imid immy impi imps inby info inia inks inky inly inns inro inti ions iota ired ires
+irid iris irks isba isle isms itch iwis ixia izar jabs jack jade jagg jags jake jamb jams jane jape jarl
+jars jato jauk jaup java jaws jays jean jeed jeep jeer jees jeez jefe jehu jell jeon jerk jess jest jete
+jets jeux jiao jibb jibe jibs jiff jigs jill jilt jimp jink jinn jins jinx jive jobs jock joes joey jogs
+john joky jole jolt josh joss jota jots jouk jowl jows joys juba jube judo juga jugs juju juke junk jupe
+jura jute juts kaas kabs kadi kaes kafs kagu kaif kail kain kaka kaki kale kame kami kana kane kaon kapa
+kaph karn kart kata kats kava kayo kays kbar keas keck keef keek keel keet kefs kegs keir kelp kemp keno
+kens kent kepi keps kerb kerf kern keto keys khaf khan khat khet khis kibe kids kief kier kifs kill kiln
+kilo kilt kina kine kink kino kins kips kirk kirn kirs kiss kist kith kits kiva kiwi knap knar knob knop
+knur koan koas kobo kobs koel kohl kola kolo konk kook koph kops kore kors koss koto kris kudo kudu kues
+kuru kvas kyak kyar kyat kyte labs lacs lacy lade lads lags laic laid lain lair lakh laky lall lama lame
+lams lang lank laps lard lari lark lars lase lash lass lath lati lats laud lava lave lavs laws lays laze
+leal lear leas lech leek leer lees leet legs lehr leis leke leks leku leno lent lept lest lets leud leva
+levo levy lewd leys liar libs lice lich lick lido lids lied lief lien lier lies lieu lilt lily lima limn
+limo limp limy ling linn lino lins lint liny lips lira lire liri lisp lite lits litu loam lobe lobo lobs
+loca loch loci loco lode loge logs logy loin loll lone loof loom loon loos loot lope lops lore lorn lory
+lota loth loti lots loup lour lout lowe lown lows luau lube luce lude lues luff luge lugs lull lulu lums
+luna lune lunk lunt luny lure lurk lush lust lute lutz luvs luxe lwei lyes lynx lyre lyse maar mabe mace
+mach mack macs mads maes mage magi mags maid maim mair mako malm malt mama mana mane mano mans maps marc
+mare marl mars mart mash mast math mats matt maud maul maun maut mawn maws maxi maya mayo mays maze mazy
+mead meed meek meld mell mels memo mems mend meno meou meow mere merk merl mesa mesh mess meta mete meth
+mewl mews meze mhos mibs mica midi mids mien miff migg migs mike milo mils milt mime mina mini mink minx
+mire miri mirk mirs miry mise miso mite mitt mity mixt moan moas moat mobs mock mocs modi mods mogs moil
+mojo moke mola mold moll mols molt moly mome momi moms monk mono mons mony mool moor moos moot mope mops
+mopy mora morn mors mort mosk mote mots mott moue mown mows moxa mozo muck muds muff mugg mugs mull mumm
+mump mums mumu muni muns muon mura mure murk murr muse mush musk muss mute muts mutt myna naan nabe nabs
+nada nags naif nana nans naoi naos nape naps narc nard nark nary nave nays neap nebs neem neep neif nema
+nene neon nerd ness nets nett neuk neum neve nevi newt nibs nick nide nidi nigh nill nils nims nipa nips
+nisi nite nits nixe nixy nobs nock nodi nods noel noes nogg nogs noil noir nolo noma nome noms nona nook
+nope nori norm nosh nosy nota nous nova nows nowt nubs nude nuke null numb nuns nurd nurl nuts oafs oaks
+oars oast oats obes obia obis obit oboe obol ocas odea odes odic odor odyl offs ogam ogee ogle ogre ohed
+ohia ohms oils oink okas okeh okes okra olds oldy olea oleo oles olio olla omen omer omit ones onus onyx
+oohs oops oots ooze oozy opah opal oped opes opts opus orad orbs orby orca orcs ordo ores orgy orle orra
+orts oryx orzo osar oses ossa otic otto ouch ouds ouph ours oust outs ouzo oval ovum owed owes owls owns
+owse oxen oxes oxid oxim oyer oyes oyez paca pacs pact padi pads paik pail pall palp pals paly pams pane
+pang pans pant papa paps para pard pare parr pars pase pash pate pats paty pave pawl pawn paws pays peag
+peal pean peas peat pech peck pecs peds peed peek peen peep peer pees pegs pehs pein peke pele pelf pelt
+pend pens pent peon pepo peps peri perk perm pert peso pest pets pews pfft pfui phat phew phis phiz phon
+phot phut pial pian pias pica pice pics pied pies pigs pika pike piki pili pily pima pimp pina ping pins
+pint piny pion pips pipy pirn pish piso pita pith pits pity pixy plat plea pleb pled plew plie plod plop
+plow ploy pock poco pods pogy pois poke poky polo pols poly pome pomp poms pone pong pons pood pooh poon
+poop pope pops pore pork posh posy pots pouf pout pows pram prao prat prau pree prep prex prez prig prim
+proa prod prof prog prom prop pros prow psis psst pubs puck puds puff pugh pugs puja puke pula pule puli
+puls puma puna pung punk puns punt puny pupa pups puri purl purr purs puss puts putt putz pyas pyes pyic
+pyin pyre qaid qats qoph quad quag quai quay quey quid quin quip quiz quod racy rads raff raft raga ragi
+rags raia raja rake raki rale rami ramp rams rand rang rani rant raps rapt rase rash rasp rath rato rats
+rave raws raya rays raze razz reap rebs reck recs redd rede redo reds reed reef reek reel rees refs reft
+regs reif rein reis rems rend repo repp reps resh rete rets revs rhea rhos rhus rial rias ribs rick rids
+riel rife riff rifs rift rigs rile rill rime rims rimy rind rink rins riot ripe rips rite ritz rive roam
+roan robs rocs rode rods roes roil rolf romp roms rood rook ropy rosy rota rote roti rotl roto rots roue
+roup rout roux rove rows rube rubs ruck rudd rued ruer rues ruff ruga rugs ruin ruly rump rums rune rung
+runs runt ruse rusk ruth ruts ryas ryes ryke rynd ryot sabe sabs sack sacs sade sadi saga sago sags sagy
+sain saki sall salp sals samp sane sang sank sans saps sard sari sark sash sass sate sati saul sawn saws
+says scab scad scag scam scar scat scop scot scow scry scud scum scup scut seam sear seas secs sect seel
+seep seer sees sego segs seif seis sels seme semi sene sent sept sera sere serf sers seta sets sett sewn
+sews sext sexy shad shag shah sham shaw shay shea shed shes shew shim shin shiv shmo shod shog shoo shri
+shul shun sial sibb sibs sice sics sift sigh sike sild sill silo silt sima simp sims sine sing sinh sins
+sipe sips sire sirs sith sits sizy skag skas skat skee skeg skep skew skid skim skip skis skit skua slab
+slag slam slap slat slaw slay sled slew slid slim slit slob sloe slog slop slot slub slue slug slum slur
+smew smit smog smug smut snag snaw sned snib snip snit snob snog snot snub snug snye soak soar sobs soda
+sods sofa soja soke sola soli solo sols soma sone sons sook soot soph sops sora sorb sord sore sori sorn
+soth sots souk sous sown sows soya soys spae spam span spar spas spat spay spec sped spew spit spiv spry
+spud spue spun spur sris stab stag stat staw stet stew stey stoa stob stow stub stud stum stun stye suba
+subs suck sudd suds sued suer sues suet sugh sulk sulu sumo sump sums sung sunk sunn suns supe sups suqs
+sura surd surf suss swab swag swam swap swat sway swig swob swop swot swum sybo syce syke syli sync syne
+syph tabs tabu tace tach tack taco tact tads tael tags tahr tain taka tala talc tali tamp tams tang tans
+taos tapa taps tare tarn taro tarp tars tart tass tate tats taus taut tavs taws taxa taxi teak teal teas
+teat teds teed teel teem teen tees teff tegs tela tele tels temp tend tens tepa tern teth tets tews thae
+thaw thee thew thio thir thou thro thru thud thug thus tick tics tied tier ties tiff tike tiki till tils
+tilt tine ting tins tint tipi tips tirl tiro titi tivy toby tods tody toea toed toes toff toft tofu toga
+togs toil toit toke tola tole tolu tomb tome toms tong tons tony took toom toon toot tope toph topi tops
+tora torc tore tori torn toro torr tors tort tory tosh toss tost tote tots tout tows towy toyo toys trad
+tram tref trek tret trey trig trio trod trop trot trow troy trug tsar tsks tuba tubs tuck tufa tuff tuft
+tugs tuis tule tump tung tuns tups turf turk tush tusk tuts tutu twae twas twee twig twit twos tyee tyer
+tyes tyke tyne typo typp typy tyre tyro tzar udos ughs ukes ulan ulna ulus ulva umbo umps unai unau unbe
+unci unco unde undo undy unto upas upby updo urbs urds urea uric urns ursa urus uses utas uvea vacs vagi
+vail vain vair vale vamp vane vang vans vara vars vasa vats vatu vaus vavs vaws veal veep veer vees veil
+vein vela veld vena vend vent vera vert veto vets vext vial vibe vice vide vied vier vies viga vigs vile
+vill vims vina vino viny viol virl visa vise vita viva vive voes void vole volt vows vrow vugg vugh vugs
+wabs wack wadi wads wady waes waff waft wags waif wail wain wair wale waly wame wand wane wans wany waps
+ware wark warp wars wart wary wasp wast wats watt wauk waul waur wavy wawl waws waxy ways weal wean webs
+weds weel ween weep weer wees weet weft weir weka weld welt wend wens wept wert wets wham whap whee whet
+whew whey whid whig whim whin whir whit whiz whoa whom whop whys wich wick wigs wile wilt wily wimp wink
+wino wins winy wiry wisp wiss wist wite wits wive woad woes woke woks wold womb wonk wons wont woof woos
+wort wost wots wove wows wren writ wuss wych wyes wyle wynd wynn wyns wyte xyst yack yaff yagi yaks yald
+yams yang yank yaps yare yaud yaup yawl yawn yawp yaws yays yeah yean yeas yech yegg yeld yelk yelp yens
+yerk yeti yett yeuk yews yill yins yipe yips yird yirr ylem yobs yock yodh yods yogh yogi yoke yoks yolk
+yond yoni yore yowe yowl yows yuan yuca yuch yuck yuga yuks yule yups yurt ywis zags zany zaps zarf zeal
+zebu zeds zees zein zeks zerk zest zeta zigs zill zinc zing zins zips ziti zits zoea zoic zonk zoon zoos
+zori zyme
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+const MORE5 = `
+aahed aalii aargh abaca abaci aback abaft abaka abamp abase abash abate abbas abbes abbey abbot abeam
+abele abets abhor abide abler ables abmho abode abohm aboil aboma aboon abort abris abuse abuts abuzz
+abyes abysm abyss acari acerb aceta ached aches achoo acids acidy acing acini ackee acmes acmic acned
+acnes acock acold acorn acred acres acrid acted actin acute acyls adage adapt addax added adder addle
+adeem adept adieu adios adits adman admen admit admix adobe adobo adopt adore adorn adown adoze adunc
+adust adyta adzes aecia aedes aegis aeons aerie afars affix afire afoot afore afoul afrit agama agape
+agars agate agave agaze agene agent agers agger aggie aggro aghas agile aging agios agism agist aglee
+aglet agley aglow agmas agone agons agony agora agria agues ahold ahull aided aider aides ailed aimed
+aimer aioli aired airer airns airth airts aisle aitch aiver ajiva ajuga akees akela akene alack alamo
+aland alane alang alans alant alary alate albas alcid alder aldol alecs alefs aleph alfas algae algal
+algas algid algin algor algum alias alibi alien alifs align aline alist aliya alkyd alkyl allay allee
+alley allod allot alloy allyl almah almas almeh almes almud almug aloes aloft aloha aloin aloof aloud
+alpha altar altho altos alula alums alway amahs amain amass amaze amber ambit amble ambos ambry ameba
+ameer amend amens ament amias amice amici amide amido amids amies amiga amigo amine amino amins amirs
+amiss amity ammos amnia amnic amoks amole amort amour ample amply ampul amuck amuse amyls ancon anear
+anele anent angas angel anger angst anile anils anima anime animi anion anise ankhs ankus anlas annal
+annas annex annoy annul anoas anode anole anomy ansae antae antas anted antes antic antis antra antre
+antsy anvil aorta apace apart apeak apeek apers apery aphid aphis apian aping apish apnea apods aport
+appal appel apres apron apses apsis apter aptly aquae aquas araks arbor arced arcus ardeb ardor areae
+areal areas areca areic arete argal argil argle argol argon argot argus arhat arias ariel arils arles
+armed armer armet aroid arose arpen arras arris arsis arson artal artel artsy arums arval arvos aryls
+asana ascot ascus asdic ashed ashen ashes asked asker askew askoi askos aspen asper aspic aspis assai
+assay asses aster astir asyla ataps ataxy atilt atlas atman atmas atoll atoms atomy atone atony atopy
+atria atrip attar audad auger aught augur aulic aunts aunty aurae aural aurar auras aurei aures auric
+auris aurum autos auxin avail avant avast avens avers avert avgas avian avion aviso avows await awash
+awing awned awoke awols axels axial axile axils axing axiom axion axite axled axles axman axmen axone
+axons ayahs ayins azans azide azido azine azlon azoic azole azons azote azoth azure baaed baals babas
+babel babes babka baboo babul babus bacca backs baddy badly baffs baffy bagel baggy bahts bails bairn
+baith baits baiza baize baked bakes balas balds baldy baled baler bales balks balky balls bally balms
+balmy balsa banal banco bands bandy baned banes bangs banjo banks banns banty barbe barbs barde bards
+bared barer bares barfs barge baric barks barky barms barmy barns barny baron barre barye basal based
+baser bases basil basis basks bassi basso bassy baste basts bated bates bathe baths batik baton batts
+battu batty bauds baulk bawds bawdy bawls bawty bayed bayou bazar bazoo beads beady beaks beaky beams
+beamy beano beans bears beats beaus beaut beaux bebop becap becks bedel bedew bedim beech beefs beefy
+beeps beers beery beets befit befog began begat beget begot begum begun beige beigy belay belch belga
+belie belle bells belly belts bemas bemix bends bendy benes benne benni benny bents beret bergs berme
+berms berth beryl beset besom besot bests betas betel beths beton betta bevel bevor bewig bezel bezil
+bhang bhoot bhuts biali bialy bibbs bible bices biddy bided bider bides bidet bield biers biffs biffy
+bifid bight bigly bigot bijou biked biker bikes bikie bilbo biles bilge bilgy bilks bills billy bimah
+bimas bimbo binal bindi binds bines binge bingo binit bints biome biont biota biped bipod birch birds
+birks birle birls birrs birse bises bisks bison biter bites bitsy bitts bitty bizes blabs blahs blain
+blams bland blare blase blate blats blawn blaws blear bleat blebs bleed bleep blent blest blets blimp
+blimy blini blink blips bliss blite blitz bloat blobs blocs bloke blond blood bloop blots blown blows
+blowy blubs blued bluer blues bluet bluey bluff blume blunt blurb blurs blurt blush blype boars boart
+boats bobby bocce bocci bocks boded bodes boffo boffs bogan bogey boggy bogie bogle bogus bohea boils
+boing boite bolar bolas bolds boles bolls bolos bolts bolus bombe bombs bonds boned bones boney bongo
+bongs bonks bonne bonny bonze boobs booby booed boogy books booms boomy boons boors boots booty booze
+boozy boral boras borax bored borer bores boric borne boron borts borty bortz bosks bosky bosom boson
+bossy bosun botas botch botel bothy botts bough boule bourg bourn bouse bousy bouts bovid bowed bowel
+bower bowls bowse boxed boxer boxes boyar boyla boyos bozos brace brach bract brads braes brags braid
+brail braky brank brans brant brash brass brats brava bravi bravo brawl brawn braws braxy brays braza
+braze bream brede breed brees brens brent breve brews briar bribe brier bries brigs brill brims brine
+brink brins briny brios brisk brits britt brock broil broke brome bromo bronc brood broos brose brosy
+broth brows brugh bruin bruit brume brunt brusk brute bubal bubby bucko bucks buddy budge buffi buffo
+buffs buffy buggy bugle buhls buhrs bulbs bulge bulgy bulks bulky bulla bulls bully bumfs bumph bumps
+bumpy bunco bunds bundt bungs bunko bunks bunns bunny bunts bunya buoys buran buras burbs burds buret
+burgh burgs burin burke burls burly burns burnt burps burro burrs burry bursa burse busby bused buses
+bushy busks busts busty butch buteo butle butte butts butty butut butyl buxom buyer bwana bylaw byres
+byrls byssi bytes byway cabal cabby caber cabob cacao cacas cache cacti caddy cades cadet cadge cadgy
+cadis cadre caeca cafes caffs caged cager cages cagey cahow caids cains caird cairn cajon caked cakes
+cakey calfs calif calix calks calla calls calms calve calyx camas cameo cames campi campo camps campy
+caned caner canes canid canna canny canoe canon canso canst canto cants canty caped caper capes caphs
+capon capos caput carat carbo carbs cards cared carer cares caret carex carks carle carls carns carny
+carob carol carom carpi carps carrs carse carte carts casas cased cases casks casky caste casts casus
+cater cates catty cauld caulk cauls caved caver caves cavie cavil cawed cease cebid cecal cecum ceded
+ceder cedes cedis ceiba ceils celeb cella celli cello cells celom celts cense cento cents ceorl cepes
+cerci cered ceres ceria ceric ceros cesta cesti cetes chads chafe chaff champ chams chang chant chaos
+chape chaps chapt chard chare chark charr chars chary chasm chats chaws chays cheat cheep chefs chela
+chemo chert cheth chevy chews chewy chiao chias chick chico chics chide chiel chile chili chimb chime
+chimp china chine chino chins chips chirk chirm chiro chirp chirr chits chive chivy chock choke choky
+cholo chomp chook chops chord chore chott chows chubs chuck chufa chuff chugs chump chums chunk churl
+churn churr chute chyle chyme cibol cider cigar cilia cimex cinch cines cions circa cires cirri cisco
+cissy cists cited citer cites civet civie civil civvy clach clack clade clads clags clamp clams clang
+clank clans claps clapt claro clary clash clasp clast clave clavi claws clays cleat cleek clefs cleft
+clepe clept clews clift clime cline cling clink clips clipt cloak clods clogs clomb clomp clone clonk
+clons cloot clops clots clour clout clove cloys cloze clubs cluck clued clues clump clung clunk coact
+coala coals coaly coapt coati coats cobbs cobby cobia coble cobra cocas cocci cocks cocky cocos codas
+codec coded coden coder codes codex codon coeds coffs cogon cohog cohos coifs coign coils coins coirs
+coked cokes colas colds coled coles colic colin colly colog colon colts colza comae comal comas combe
+combo combs comer comes comfy comix comma commy compo comps compt comte conch condo coned cones coney
+conga conge congo conic conin conks conky conns conte conto conus cooch cooed cooee cooer cooey coofs
+cooks cooky cools cooly coomb coops coopt coots copal coped copen coper copes copra copse corby cords
+cored corer cores corgi coria corks corky corms corns cornu corny corps corse cosec coses coset cosey
+cosie costa costs cotan coted cotes cotta coude coupe coups couth coved coven coves covet covey covin
+cowed cower cowls cowry coxae coxal coxed coxes coyed coyer coyly coypu cozen cozes cozey cozie craal
+crabs crags crake cramp crams crank crape craps crass crate crave craws craze crazy creak credo creed
+creel creep creme crepe crept crepy cress crest crews cribs crick cried crier cries crimp cripe croak
+croci crock crocs croft crone crony crook croon crops crore croup crows croze cruck crude cruds cruel
+cruet crump cruor crura cruse crust crwth crypt cubby cubeb cubed cuber cubes cubic cubit cuddy cuffs
+cuifs cuing cuish cukes culch culet culex culls cully culms culpa culti cults cumin cupel cupid cuppa
+cuppy curbs curch curds curdy cured curer cures curet curfs curia curie curio curls curly curns currs
+curry curse curst curvy cusec cushy cusks cusps cusso cutch cuter cutes cutey cutie cutin cutis cutty
+cutup cyano cyans cycad cycas cyclo cyder cylix cymae cymar cymas cymes cymol cynic cysts cyton czars
+daces dacha dadas daddy dados daffs daffy dagga dahls daisy dales dally daman damar dames damns damps
+dandy dangs danio darbs dared darer dares daric darks darns darts dashi dashy dated dater dates datos
+datto datum daube daubs dauby daunt dauts daven davit dawed dawen dawks dawns dawts dazed dazes deads
+deair deals dealt deans dears deary deash deave debar debit debts debug debut debye decaf decal decks
+decor decos decoy decry dedal deeds deedy deems deeps deers deets defat defer defis defog degas degum
+deice deify deign deils deism deist deity deked dekes dekko deled deles delfs delft delis dells delly
+delta delve demes demit demob demon demos demur denes denim dense dents deoxy depot derat deray derby
+derma derms derry desex desks deter detox deuce devas devel devil devon dewan dewar dewax dewed dexes
+dexie dhaks dhals dhobi dhole dhoti dhows dhuti dials diazo diced dicer dices dicey dicot dicta dicty
+didie didos didst diene diets dight digit diked diker dikes dikey dills dilly dimer dimes dimly dinar
+dined diner dines dinge dingo dings dingy dinks dinky dints diode diols dippy dipso direr dirge dirks
+dirls dirts disci disco discs dishy disks disme ditas dites ditsy ditto ditty ditzy divan divas dived
+diver dives divot divvy diwan dixit dizen dizzy djinn djins doats dobby dobie dobla dobra docks dodgy
+dodos doers doest doeth doffs doges dogey doggo doggy dogie dogma doily doing doits dojos dolce dolci
+doled doles dolls dolly dolma dolor dolts domal domed domes domic donas donee donga dongs donna donne
+donor donsy donut dooly dooms doomy doors doozy dopas doped doper dopes dopey dorks dorky dorms dormy
+dorps dorrs dorsa dorty dosed doser doses dotal doted doter dotes dotty douce douma doums doura douse
+doven doves dowdy dowed dowel dower dowie downs downy dowry dowse doxie doyen doyly dozed dozer dozes
+drabs draff drags drail drake drams drank drape drats drave drawl drawn draws drays dread drear dreck
+dreed drees dregs dreks drest dribs dried drier dries drily drips dript droit droll drone drool droop
+drops dropt dross drouk drove drown drubs drugs druid drums drunk drupe druse dryad dryer dryly duads
+duals ducal ducat duces duchy ducks ducky ducts duddy duded dudes duels duets duffs duits duked dukes
+dulia dulls dully dulse dumas dumbs dumka dumky dummy dumps dumpy dunam dunce dunch dunes dungs dungy
+dunks dunts duomi duomo duped duper dupes duple dural duras dured dures durns duroc duros durra durrs
+durst durum dusks dusky dusts dusty dutch duvet dwarf dweeb dwell dwelt dwine dyads dyers dying dynel
+dynes eagre eared earls earns eased easel eases easts eaten eater eaved eaves ebbed ebbet ebons ebony
+eched eches echos eclat ecrus edema edged edger edges edict edify edile edits educe educt eerie egads
+egers egest eggar egged egger egret eider eidos eikon eject eking elain eland elans elate elegy elemi
+elfin elide elint elite eloin elope elude elute elver elves embar embay embed ember embow emcee emeer
+emend emery emeus emirs emits emmer emmet emote emyde emyds enact enate ended ender endow endue enema
+ennui enoki enols enorm enows enrol ensky ensue entia enure envoi envoy enzym eosin epact epees ephah
+ephas ephod ephor epics epoch epode epoxy equid equip erase erect ergot erica ernes erode erose erred
+erses eruct erugo erupt ervil escar escot eskar esker esses ester estop etape ether ethic ethos ethyl
+etnas etude etuis etwee etyma euros evade evens evert evict evils evite evoke ewers exalt exams excel
+execs exert exile exine exits exons expat expel expos extol exude exult exurb eyers eying eyras eyres
+eyrie eyrir faced facer faces facet facia facts faddy faded fader fades fadge fados faena faery fagin
+fails faint fairs fairy faked faker fakes fakey fakir falls famed fames fanes fanga fangs fanny fanon
+fanos fanum faqir farad farce farci farcy fards fared farer fares farle farls farms faros farts fasts
+fatal fated fates fatly fatso fatty fatwa faugh fauld fault fauna fauns fauve favas faves favor favus
+fawns fawny faxed faxes fayed fazed fazes fears fease feats feaze fecal feces fecks feeds feels feeze
+feign feint feist felid fella fells felly felon felts femes femme femur fends fenny feods feoff feral
+feres feria ferly fermi ferns ferny fesse fetal fetas fetch feted fetes fetid fetor fetus feuar feuds
+feued fewer feyer feyly fezes fiars fiats fibre fices fiche fichu ficin ficus fidge fidos fiefs fiend
+fiery fifed fifer fifes filar filch filed filer files filet fille fillo fills filly films filmy filos
+filth filum finch finds fined finer fines finis finks finny finos fiord fique fired firer fires firms
+firns firry firth fiscs fishy fists fitch fitly fiver fives fixed fixer fixes fixit fizzy fjeld fjord
+flabs flack flags flail flair flake flaky flams flamy flank flans flaps flare flask flats flaws flawy
+flaxy flays fleam fleas fleck fleer flees flews fleys flick flics flied flier flies fling flint flips
+flirt flite flits flocs floes flogs flong flops flora floss flota flout flown flows flubs flued flues
+fluff fluke fluky flume flump flung flunk fluor flush fluty fluyt flyby flyer flyte foals foams foamy
+focal foehn fogey foggy fogie fohns foils foins foist folds folia folio folks folky folly fonds fondu
+fonts foods fools foots footy foram foray forbs forby fordo fords fores forgo forks forky forme forms
+forte forts forty fossa fosse fouls fount fours fovea fowls foxed foxes foyer frags frail franc frank
+fraps frass frats fraud frays freak freed freer frees fremd frena frere frets friar fried frier fries
+frigs frill frise frisk frith frits fritt fritz frizz frock froes frogs frond frons frore frosh froth
+frown frows froze frugs frump fryer fubsy fucus fudge fuels fugal fuggy fugio fugle fugue fugus fujis
+fulls fully fumed fumer fumes fumet fundi funds fungi fungo funks funky furan furls furor furry furze
+furzy fused fusee fusel fuses fusil fussy fusty futon fuzed fuzee fuzes fuzil fuzzy fyces fykes fytte
+gabby gable gaddi gadid gadis gaffe gaffs gaged gager gages gaily gains gaits galah galas galax galea
+gales galls gally galop gamas gamay gamba gambe gambs gamed gamer games gamey gamic gamin gamma gammy
+gamps gamut ganef ganev gangs ganja ganof gaols gaped gaper gapes gappy garbs garni garth gases gasps
+gassy gasts gated gates gator gauds gaudy gauge gault gaums gaunt gaurs gauss gauze gauzy gavel gavot
+gawks gawky gawps gawsy gayal gayer gayly gazar gazed gazer gazes gears gecko gecks geeks geeky geese
+geest gelds gelee gelid gelts gemma gemmy gemot genes genet genic genie genii genip genoa genom genre
+genro gents genua genus geode geoid gerah germs germy gesso geste gests getas getup geums ghast ghats
+ghaut ghazi ghees ghoul ghyll gibed giber gibes giddy gifts gigas gighe gigot gigue gilds gills gilly
+gilts gimel gimme gimps gimpy ginks ginny gipon gipsy girds girls girly girns giron giros girsh girth
+girts gismo gists given giver gives gizmo glace glade glads glady glair gland glans glare glary glaze
+glazy gleam glean gleba glebe glede gleds gleed gleek glees gleet glens gleys glial glias glide gliff
+glime glims glint glitz gloam gloat globs glogg gloms gloom glops gloss glost glout glows gloze glued
+gluer glues gluey glugs glume gluon gluts glyph gnarl gnarr gnars gnash gnats gnawn gnaws gnome goads
+goals goats goban gobos godet godly goers gofer gogos going golds golem golfs golly gombo gonad gonef
+goner gongs gonia gonif gonof gonzo goods goody gooey goofs goofy goons goony goops goopy goose goosy
+goral gored gores gorge gorps gorse gorsy gouge gourd gouts gouty gowan gowds gowks gowns goxes goyim
+graal grabs grads graft grail grama gramp grams grana grans grapy grate grave gravy grays graze grebe
+greed greek grees grego greys gride grids griff grift grigs grime grimy grins griot gripe grips gript
+gripy grist grith grits groat grogs groin groom grope gross grosz grots grout growl grown grows grubs
+gruel grues gruff grume grump grunt guaco guano guans guars guava gucks gudes guffs guids guild guile
+guilt guiro guise gulag gular gulch gules gulfs gulfy gulls gully gulps gulpy gumbo gumma gummy gunks
+gunky gunny guppy gurge gurry gursh gurus gushy gussy gusto gusts gusty gutsy gutta gutty guyed guyot
+gybed gybes gypsy gyral gyred gyres gyron gyros gyrus gyved gyves haafs haars habus hacek hacks hadal
+haded hades hadji hadst haems haets hafis hafiz hafts hahas haika haiks haiku hails hairs hairy hajes
+hajis hajji hakes hakim haled haler hales halid hallo halls halma halms halos halts halva halve hamal
+hames hammy hamza hance hands handy hangs hanks hanky hansa hanse hants haole hapax haply hards hardy
+hared harem hares harks harls harms harps harpy harry harts hasps hasty hatch hated hater hates haugh
+haulm hauls haunt haute haven haver haves havoc hawed hawks hawse hayed hayer hazan hazed hazel hazer
+hazes heads heady heals heaps heard hears heath heats heave hecks heder hedgy heeds heels heeze hefts
+hefty heigh heils heirs heist helio helix hells helms helos helot helps helve hemal hemes hemic hemin
+hemps hempy hence henna henry hents herbs herby herds heres herls herma herms herns heron heros herry
+hertz hests heths heuch heugh hewed hewer hexad hexed hexer hexes hexyl hicks hided hider hides highs
+hight hiked hiker hikes hilar hillo hills hilly hilts hilum hilus hinds hinge hinny hints hippo hippy
+hired hirer hires hissy hists hitch hived hives hoagy hoard hoars hoary hobos hocks hocus hodad hoers
+hogan hoggs hoick hoise hoist hoked hokes hokey hokku hokum holds holed holes holey holks holla hollo
+holly holms holts homed homer homes homey honan honda honed honer hones hongs honks hooch hoods hoody
+hooey hoofs hooka hooks hooky hooly hoops hoots hooty hoped hoper hopes hoppy horah horal horas horde
+horns horny horst horsy hosed hosel hosen hoses hosta hosts hotch hotly hound houri hours hovel hover
+howdy howes howff howfs howks howls hoyas hoyle hubby hucks huffs huffy huger hulas hulks hulky hullo
+hulls humic humid humph humps humpy humus hunch hunks hunky hunts hurds hurls hurly hurst hurts husks
+husky hussy hutch huzza hydra hydro hyena hying hylas hymen hymns hyoid hyped hyper hypes hypha hypos
+hyrax hyson iambi iambs ichor icier icily icing icker icons ictic ictus ideas idiom idiot idled idler
+idles idols idyll idyls igloo iglus ihram ikats ikons ileac ileal ileum ileus iliac iliad ilial ilium
+iller imago imams imaum imbed imbue imide imido imids imine imino immix imped impel impis imply inane
+inapt inarm inbye incog incur incus indie indol indow indri indue inept inert infer infix infos infra
+ingle ingot inion inked inker inkle inlay inlet inned inset inter intis intro inure inurn invar iodic
+iodid iodin ionic iotas irade irate irids iring irked iroko irone irons irony isbas isled isles islet
+issei istle itchy items ither ivied ivies ixias ixora ixtle izars jabot jacal jacks jacky jaded jades
+jager jaggs jaggy jagra jails jakes jalap jalop jambe jambs jammy janes janty japan japed japer japes
+jarls jatos jauks jaunt jaups javas jawan jawed jazzy jeans jebel jeeps jeers jefes jehad jehus jells
+jemmy jenny jerid jerks jerky jerry jesse jests jetes jeton jetty jibbs jibed jiber jibes jiffs jiffy
+jihad jills jilts jimmy jimpy jingo jinks jinni jinns jived jiver jives jivey jnana jocko jocks joeys
+johns joins joist joked joker jokes jokey joles jolly jolts jolty jones joram jorum jotas jotty joual
+jouks joule joust jowar jowed jowls jowly joyed jubas jubes judas judos jugal jugum juicy jujus juked
+jukes julep jumbo jumps jumpy junco junks junky junta junto jupes jupon jural jurat jurel juror justs
+jutes jutty kabab kabar kabob kadis kagus kaiak kaifs kails kains kakas kakis kalam kales kalif kalpa
+kames kamik kanas kanes kanji kaons kapas kaphs kapok kappa kaput karat karma karns karoo karst karts
+kasha katas kauri kaury kavas kayak kayos kazoo kbars kebab kebar kebob kecks kedge keefs keeks keels
+keens keeps keets keeve kefir keirs kelep kelim kelly kelps kelpy kemps kempt kenaf kench kendo kenos
+kepis kerbs kerfs kerne kerns kerry ketch ketol kevel kevil kexes keyed khadi khafs khaki khans khaph
+khats kheda kheth khets khoum kiang kibbe kibbi kibei kibes kibla kicks kicky kiddo kiddy kiefs kiers
+kilim kills kilns kilos kilts kilty kinas kinds kines kings kinin kinks kinky kinos kiosk kirks kirns
+kissy kists kited kiter kites kithe kiths kitty kivas kiwis klong kloof kluge klutz knack knaps knars
+knaur knave knead kneed kneel knees knell knelt knish knits knobs knoll knops knosp knots knout knows
+knurl knurs koala koans koels kohls koine kolas kolos konks kooks kooky kopek kophs kopje koppa korai
+korat korun kotos kotow kraal kraft krait kreep krill krona krone kroon krubi kudos kudus kudzu kugel
+kukri kulak kumys kurta kurus kusso kvass kyack kyaks kyars kyats kylix kyrie kytes kythe laari labia
+labra laced lacer laces lacey lacks laded laden lader lades ladle laevo lagan lager lahar laich laics
+laigh laird lairs laith laity laked laker lakes lakhs lalls lamas lambs lamby lamed lamer lames lamia
+lamps lanai lance lands lanes lanky lapel lapin lapis lapse larch lards lardy laree lares largo laris
+larks larky larum larva lased lases lasso lasts latch lated laten latex lathe lathi laths lathy latke
+latte lauan lauds laura lavas laved laver laves lawed lawns lawny laxer laxly layed layup lazar lazed
+lazes leach leads leady leafs leafy leaks leaky leans leant leaps leapt lears leary lease leash leavy
+leben ledge ledgy leech leeks leers leery leets lefts lefty leger leges leggy legit lehrs lehua leman
+lemma lemur lends lenes lenis lenos lense lento leone leper lepta letch lethe letup leuds levee lever
+levin lewis lexes lexis liana liane liang liard liars libel liber libra libri lichi licht licit licks
+lidar lidos liege liens liers lieus lieve lifer lifts ligan liger liked liken liker likes lilac lilts
+liman limas limba limbi limbo limbs limby limed limen limes limey limns limos limpa limps linac lindy
+lined liner lines liney linga lingo lings lingy linin links linky linns linos lints linty linum lions
+lipid lipin lippy liras lirot lisle lisps lists litai litas liter lithe litho litre lived liven liver
+lives livid livre llama llano loach loads loafs loams loamy loans loath lobar lobby lobed lobes lobos
+lochs locks locos locum locus loden lodes lodge loess lofts lofty logan loges loggy logia logoi logos
+loins lolls lolly loner longe longs looby looed looey loofa loofs looie looks looms loons loony loops
+loopy loots loped loper lopes loppy loral loran lords lores loris lorry losel loser loses lossy lotah
+lotas lotic lotos lotte lotto lotus lough louie louis loupe loups lours loury louse lousy louts lovat
+loved lover loves lowed lowes lowly lowse loxed loxes luaus lubes luces lucid lucks lucre ludes ludic
+luffa luffs luged luger luges lulls lulus lumen lumps lumpy lunar lunas lunes lunet lunge lungi lungs
+lunks lunts lupin lupus lurch lured lurer lures lurid lurks lusts lusty lusus lutea luted lutes luxes
+lweis lyard lyart lyase lycea lycee lying lymph lynch lyres lyric lysed lyses lysin lysis lyssa lytic
+lytta maars mabes macaw maced macer maces mache macho machs macks macle macon macro madam madly madre
+mafia mafic mages magma magot magus mahoe maids maile maill mails maims mains mairs maist maize makar
+makes makos malar males malic malls malms malmy malts malty mamas mamba mambo mamey mamie mamma mammy
+manas maned manes mange mango mangy mania manic manly manna manor manos manse manta manus maqui marcs
+mares marge maria marks marls marly marry marse marsh marts marvy maser mashy masks mason massa masse
+massy masts mated mater mates matey maths matin matte matts matza matzo mauds mauls maund mauts mauve
+maven mavie mavin mavis mawed maxes maxim maxis mayan mayas mayed mayos mayst mazed mazer mazes mbira
+meads meals mealy means meant meany meats meaty mecca medic medii meeds meets meiny melds melee melic
+mells melts memos menad mends mensa mense menta menus meous meows merde merer meres merit merks merle
+merls merry mesas meshy mesic mesne meson messy meted metes meths metis metre metro mewed mewls mezes
+mezzo miaou miaow miasm miaul micas miche micra micro middy midge midis midst miens miffs miffy miggs
+miked mikes mikra milch miler miles milia milks milky mille mills milos milpa milts milty mimed mimeo
+mimer mimes mimic minae minas mince mincy minds mined miner mines mingy minim minis minke minks minny
+mints minty minus mired mires mirex mirks mirky mirth mirza misdo miser mises misos missy mists misty
+miter mites mitis mitre mitts mixed mixer mixes mixup mizen moans moats mocha mocks modal modem modes
+modus moggy mogul mohel mohur moils moira moire moist mojos mokes molal molar molas molds moldy moles
+molls molly molto molts momes momma mommy momus monad monas monde mondo mongo monie monks monos monte
+mooch moods moody mooed moola mools moons moony moors moory moose moots moped moper mopes mopey morae
+moras moray morel mores morns moron morph morro morse morts mosey mosks mosso mossy moste mosts motel
+motes motet motey moths mothy motif motte motto motts mouch moues mould moult mound mourn mousy moved
+mover moves mowed mower moxas moxie mozos mucid mucin mucks mucky mucor mucro mucus muddy mudra muffs
+mufti muggs muggy muhly mujik mulch mulct muled mules muley mulla mulls mumms mummy mumps mumus munch
+mungo munis muons mural muras mured mures murex murid murks murky murra murre murrs murry musca mused
+muser muses mushy musks musky mussy musth musts musty mutch muted muter mutes muton mutts muzzy mynah
+mynas myoid myoma myope myopy myrrh mysid myths mythy naans nabes nabis nabob nacho nacre nadas nadir
+naevi naggy naiad naifs nails naira naked naled named namer names nanas nanny napes nappe nappy narco
+narcs nards nares naric naris narks narky nasal nasty natal natch nates natty naval navar navel naves
+navvy nawab neaps nears neath neats necks needs needy neems neeps negus neifs neigh neist nelly nemas
+neons nerds nerdy nerol nerts nertz nervy nests netop netts netty neuks neume neums neves nevus newel
+newer newie newly newsy newts nexus ngwee nicad nicer niche nicks nicol nidal nided nides nidus niece
+nieve nifty nighs nihil nills nimbi nines ninja ninny ninon ninth nipas nippy nisei nisus niter nites
+nitid niton nitre nitro nitty nival nixed nixes nixie nizam nobby nobly nocks nodal noddy nodes nodus
+noels noggs nohow noils noily noirs noisy nolos nomad nomas nomen nomes nomoi nomos nonas nonce nones
+nonet nonyl nooks nooky noons noose nopal noria noris norms nosed noses nosey notal notch noted noter
+notes notum nouns novae novas noway nowts nubby nubia nucha nuder nudes nudge nudie nudzh nuked nukes
+nulls numbs numen nurds nurls nutsy nutty nyala nylon nymph oaken oakum oared oases oasis oasts oaten
+oater oaths oaves obeah obeli obese obeys obias obits objet oboes obole oboli obols occur ocher ochre
+ochry ocker ocrea octad octal octan octet octyl oculi odder oddly odeon odeum odist odium odors odour
+odyle odyls offal offed ofter ogams ogees ogham ogive ogled ogler ogles ogres ohias ohing ohmic oidia
+oiled oiler oinks okapi okays okehs okras olden older oldie oleic olein oleos oleum olios ollas ology
+omasa omber ombre omega omens omers omits onery onium onset ontic oohed oomph oorie ootid oozed oozes
+opahs opals opens opine oping opium opsin opted optic orach orals orang orate orbed orcas orcin ordos
+oread orgic oribi oriel orles orlop ormer ornis orpin orris ortho orzos osier osmic osmol ossia ostia
+ottar otter ottos ounce ouphe ouphs ourie ousel ousts outby outdo outed outgo outre ouzel ouzos ovals
+ovary ovate ovens overs overt ovine ovoid ovoli ovolo ovule owing owlet owned owsen oxbow oxeye oxide
+oxids oxime oxims oxlip oxter oyers ozone pacas paced pacer paces pacha packs pacts paddy padis padle
+padre padri paean paeon pagan paged pager pages pagod paiks pails pains pairs paisa paise palea paled
+paler pales palet palls pally palms palmy palpi palps palsy pampa panda pandy paned panes panga pangs
+panic panne pansy panto pants panty papal papas papaw pappi pappy paras parch pardi pards pardy pared
+pareo parer pares pareu parge pargo paris parka parks parle parol parrs parry parse parts parve parvo
+paseo pases pasha passe paste pasts pasty pated paten pater pates paths patin patio patly patsy patty
+pavan paved paver paves pavid pavin pavis pawed pawer pawky pawls pawns paxes payed payee payer payor
+peage peags peaks peaky peals peans pears peart pease peats peaty peavy pecan pechs pecks pecky pedes
+pedro peeks peels peens peeps peers peery peeve peins peise pekan pekes pekin pekoe peles pelfs pelon
+pelts penal pence pends penes pengo penna penne penni peons peony pepla pepos peppy perch perdu perdy
+perea peril peris perks perky perms perry perse pesky pesos pesto pests pesty petal peter petit petti
+petto petty pewee pewit phage phial phlox phono phons phony phots phpht phuts phyla phyle pians pibal
+pical picas picks picky picot picul piers pieta piety piggy pigmy piing pikas piked piker pikes pikis
+pilaf pilar pilau pilaw pilea piled pilei piles pilis pills pilus pimas pimps pinas pinch pined pines
+piney pingo pings pinko pinks pinky pinna pinny pinon pinot pinta pinto pints pinup pions pious pipal
+piped piper pipes pipet pipit pique pirns pirog pisco pisos piste pitas piths pithy piton pivot pixel
+pixes pixie plack plage plaid plait plank plans plash plasm plats platy playa plays plead pleas pleat
+plebe plebs plena plews plica plied plier plies plink plods plonk plops plots plotz plows ploys pluck
+plugs plumb plume plump plums plumy plunk plush plyer poach pocks pocky podgy podia poems poesy poets
+pogey poilu poind poise poked poker pokes pokey poled poler poles polio polis polka polls polos polyp
+polys pomes pomps ponce ponds pones pongs pooch poods poohs pools poons poops poori popes poppa poppy
+popsy pored pores porgy porks porky ports posed poser poses posit posse posts potsy potto potty pouch
+pouff poufs poult pours pouts pouty poxed poxes poyou praam prahu prams prang prank praos prase prate
+prats praus prawn prays preed preen prees preps presa prese prest prexy preys prick pricy pried prier
+pries prigs prill prima primi primo primp prims prink prion prior prise prism priss privy proas probe
+prods proem profs progs prole promo proms prone prong props prose proso pross prost prosy prowl prows
+proxy prude prune pruta pryer psalm pseud pshaw psoae psoai psoas psych pubes pubic pubis puces pucka
+pucks pudgy pudic puffs puffy puggy pujah pujas puked pukes pukka puled puler pules pulik pulis pulls
+pulps pulpy pumas pumps punas pungs punka punks punky punny punto punts punty pupae pupal pupas puppy
+purda puree purer purge purin puris purls purrs pursy puses pushy puton putti putto putts putty pygmy
+pyins pylon pyoid pyran pyres pyric pyxes pyxie pyxis qaids qanat qophs quack quads quaff quags quail
+quais quake quaky quale qualm quant quare quark quart quash quasi quass quate quays quean queer quell
+quern query queue queys quids quiff quill quins quint quips quipu quire quirk quirt quits quods quoin
+quoit quota quoth qursh rabat rabbi rabic rabid raced racer races racks racon radar radii radix radon
+raffs rafts ragas raged ragee rages raggy ragis raias raids rails rains rainy rajah rajas rajes raked
+rakee raker rakes rakis rales ralph ramee ramet ramie rammy ramps ramus rance rands randy ranee rangy
+ranid ranis ranks rants raphe rared rarer rares rased raser rases rasps raspy ratal ratan ratch rated
+ratel rater rates rathe ratos ratty raved ravel raven raver raves ravin rawer rawin rawly raxed raxes
+rayah rayas rayed rayon razed razee razer razes razor readd reads reals reams reaps rearm rears reata
+reave rebar rebbe rebec rebid rebop rebus rebut rebuy recap recce recks recon recta recti recto recur
+recut redan redds reded redes redia redid redip redly redon redos redox redry redub redux redye reeds
+reedy reefs reefy reeks reeky reels reest reeve refed refel refit refix refly refry regal reges regma
+regna rehab rehem reifs reify reign reink reins reive rekey relay relet relic relit reman remap remet
+remex remit remix renal rends renew renig renin rente rents reoil repay repeg repel repin repos repot
+repps repro reran rerig rerun resaw resay resee reset resew resid resin resod resow rests retag retax
+retch retem retia retie retro retry reuse revel revet revue rewan rewax rewed rewet rewin rewon rexes
+rheas rheum rhino rhomb rhumb rhyme rhyta rials riant riata ribby ribes riced ricer rices ricin ricks
+rides ridgy riels rifer riffs rifle rifts rigid rigor riled riles riley rille rills rimed rimer rimes
+rinds rings rinks rinse rioja riots riped ripen riper ripes risen riser rises rishi risks risky risus
+rites ritzy rived riven rives rivet riyal roach roads roams roans roars robed robes robin roble rocks
+rocky rodeo roger rogue roils roily roles rolfs rolls roman romeo romps rondo roods roofs rooks rooky
+rooms roomy roose roost roots rooty roped roper ropes ropey roque rosed roses roset rosin rotas rotch
+rotes rotis rotls rotor rotos rotte rouen roues rouge roups roupy rouse roust routh routs roved roven
+rover roves rowan rowdy rowed rowel rowen rower rowth ruana rubes ruble rubus ruche rucks rudds ruddy
+ruder ruers ruffe ruffs rugae rugal rugby ruing ruins ruled ruler rules rumba rumen rummy rumor rumps
+runes rungs runic runny runts runty rupee ruses rushy rusks rusts rusty ruths rutin rutty ryked rykes
+rynds ryots sabed saber sabes sabin sabir sable sabot sabra sabre sacks sacra sades sadhe sadhu sadis
+sadly safer safes sagas sager sages saggy sagos sagum sahib saice saids saiga sails sains saint saith
+sajou saker sakes sakis salal salep sales salic sally salmi salol salon salpa salps salsa salts salty
+salve salvo samba samek samps sands sandy saned saner sanes sanga sangh santo sapid sapor sappy saran
+sards saree sarge sarin saris sarks sarky sarod saros sasin sassy satay sated satem sates satin satis
+satyr sauch saucy saugh sauls sault sauna saury saute saved saver saves savin savor savoy savvy sawed
+sawer saxes sayer sayid sayst scabs scads scags scald scall scalp scaly scamp scams scans scant scape
+scare scarp scars scart scary scats scatt scaup scaur scena scend schav schmo schul schwa scion scoff
+scold scone scoop scoot scops scorn scots scour scowl scows scrag scram scrap scree screw scrim scrip
+scrod scrub scrum scuba scudi scudo scuds scuff sculk scull sculp scums scups scurf scuta scute scuts
+seals seams seamy sears seats sebum secco sects sedan seder sedge sedgy sedum seeds seedy seeks seels
+seely seems seeps seepy seers segni segno segos segue seifs seine seise seism seize selah selfs selle
+sells selva semen semes semis sends sengi senna senor sensa sense sente senti sepal sepia sepic sepoy
+septa septs serac serai seral sered serer seres serfs serge serif serin serow serry serum serve servo
+setae setal seton setts setup sever sewan sewar sewed sewer sexed sexes sexto sexts shack shads shady
+shaft shags shahs shako shaky shale shalt shaly shame shams shank shard shark sharn shaul shave shawl
+shawm shawn shaws shays sheaf sheal shear sheas sheds sheen sheer sheik shend shent sheol sherd shewn
+shews shied shiel shier shies shill shily shims shins shiny ships shire shirk shirr shist shiva shive
+shivs shlep shoal shoat shoed shoer shoes shogs shoji shone shook shool shoon shoos shoot shops shorl
+shorn shote shots shott shove shown shows showy shoyu shred shrew shris shrub shrug shtik shuck shuln
+shuls shuns shunt shush shute shuts shyer shyly sials sibbs sibyl sices sicko sicks sided sides sidle
+siege sieur sieve sifts sighs sigil sigma signs siker sikes silds silex silks silky sills silly silos
+silts silty silva simar simas simps sines sinew singe sings sinhs sinks sinus siped sipes sired siree
+siren sires sirra sirup sisal sises sissy sitar sited sites situp situs siver sixes sixmo sixte sixth
+sizar sized sizer sizes skags skald skate skats skean skeed skeen skees skeet skegs skein skelm skelp
+skene skeps skews skids skied skier skies skiey skiff skimp skims skink skins skint skips skirl skirr
+skite skits skive skoal skosh skuas skulk skull skunk skyed skyey slabs slack slags slain slake slams
+slang slank slant slaps slash slate slats slaty slave slaws slays sleds sleek sleet slept slews slick
+slier slily slime slims slimy sling slink slipe slips slipt slits slobs sloes slogs sloid slojd sloop
+slops slosh sloth slots slows sloyd slubs slued slues sluff slugs slump slums slung slunk slurb slurp
+slurs slush slyer slyly slype smack smalt smarm smash smaze smear smeek smelt smerk smews smirk smite
+smith smock smogs smoky smolt smote smuts snafu snags snail snaky snaps snare snark snarl snash snath
+snaws sneak sneap sneck sneds sneer snell snibs snick snide sniff snipe snips snits snobs snogs snood
+snook snool snoop snoot snore snort snots snout snows snowy snubs snuck snuff snugs snyes soaks soaps
+soapy soars soave sober socko socks socle sodas soddy sodic sodom sofar sofas softa softs softy soggy
+soils sojas sokes sokol solan soldi soldo soled solei soles solon solos solum solus somas sonar sonde
+sones songs sonic sonly sonny sonsy sooey sooks sooth soots sooty sophs sophy sopor soppy soras sorbs
+sords sorel sorer sores sorgo sorns sorts sorus soths sotol sough souks souls soups soupy sours souse
+sowar sowed sower soyas soyuz sozin spacy spade spado spaed spaes spahi spail spait spake spale spall
+spang spank spans spark spars spasm spate spats spawn spays spean spear speck specs speel speer speil
+speir spelt spent sperm spews spica spicy spied spiel spier spies spiff spike spiky spile spilt spins
+spiny spire spirt spiry spite spits spitz spivs splat splay spode spoil spoke spoof spook spool spoor
+spore spots spout sprag sprat spree sprig sprit sprue sprug spuds spued spues spume spumy spunk spurn
+spurs spurt sputa squab squad squat squeg squib squid stabs stack stade stags stagy staid staig stake
+stale stalk stall stane stang stank staph stark stars stash stats stave stays stead steed steek steer
+stein stela stele stems steno steps stere stern stets stews stich stied sties stiff stile stilt stime
+stimy sting stink stint stipe stirk stirp stirs stoae stoai stoas stoat stobs stogy stoic stoke stole
+stoma stomp stony stook stool stoop stope stops stopt stork stoss stoup stour stout stowp stows strap
+stray strep strew stria strop strow stroy strum strut stubs stuck studs stull stump stums stung stunk
+stuns stunt stupa stupe sturt styed styes styli stymy suave subah subas suber sucks sucre sudds sudor
+sudsy suede suers suets suety sughs suing suint suits sulci sulfa sulfo sulks sulky sully sulus sumac
+summa sumos sumps sunna sunns sunup supes supra surah sural suras surds surer surfs surfy surge surgy
+surly surra sushi sutra sutta swabs swage swags swail swain swale swami swamp swamy swang swank swans
+swaps sward sware swarf swarm swart swash swath swats sways swear sweat swede sweep sweer swell swept
+swift swigs swill swims swine swink swipe swirl swish swiss swith swive swobs swoon swoop swops sword
+swore sworn swots swoun swung sycee syces sykes sylis sylph sylva synch syncs synod synth syphs syren
+syrup sysop tabby taber tabes tabid tabla taboo tabor tabun tabus taces tacet tache tachs tacit tacks
+tacky tacos tacts taels taffy tafia tahrs taiga tails tains taint tajes taken taker takes takin talar
+talas talcs taler tales talks talky tally talon taluk talus tamal tamed tamer tames tamis tammy tamps
+tango tangs tangy tanka tanks tansy tanto tapas taped taper tapes tapir tapis tardo tardy tared tares
+targe tarns taroc tarok taros tarot tarps tarre tarry tarsi tarts tarty tasks tasse tasty tatar tater
+tates tatty taunt taupe tauts tawed tawer tawie tawny tawse taxed taxer taxes taxis taxon taxus tazza
+tazze teaks teals teams tears teary tease teats techy tecta teddy teels teems teens teeny teffs tegua
+teiid teind telae teles telex telia telic tells telly teloi telos tempi tempo temps tempt tench tends
+tenet tenia tenon tenor tense tenth tents tenty tepal tepas tepee tepid tepoy terai terce terga terms
+terne terns terra terry terse tesla testa tests testy teths tetra teuch teugh tewed texas texts thack
+thane tharm thaws thebe theca theft thegn thein their thens therm these theta thews thewy thief thigh
+thill thine thins thiol thirl thole thong thorn thoro thorp thous thraw threw thrip throb throe thrum
+thuds thugs thuja thump thunk thurl thuya thyme thymi thymy tiara tibia tical ticks tidal tided tides
+tiers tiffs tigon tikes tikis tilak tilde tiled tiler tiles tills tilth tilts timed timer times timid
+tinct tinea tined tines tinge tings tinny tints tipis tippy tipsy tired tires tirls tiros titan titer
+tithe titis titre tizzy toads toady toddy toffs toffy tofts tofus togae togas togue toile toils toits
+tokay toked toker tokes tolan tolas toled toles tolls tolus tolyl toman tombs tomes tommy tonal tondi
+tondo toned toner tones toney tonga tongs tonic tonne tonus tools toons toots topaz toped topee toper
+topes tophe tophi tophs topis topoi topos toque torah toras torcs tores toric torii toros torot torse
+torsi torsk torso torte torts torus toted totem toter totes tours touse touts towed towie towns towny
+toxic toxin toyed toyer toyon toyos tract tragi traik trait tramp trams trank tranq trans traps trapt
+trash trass trave trawl trays tread treed treen trees treks tress trets trews treys triac triad trice
+tried trier tries trigo trigs trike trill trims trine triol trios tripe trips trite troak trock trode
+trois troke troll tromp trona trone troop trooz trope troth trots trout trove trows troys truce trued
+truer trues trugs trull trump truss tryma tryst tsade tsadi tsars tsked tsuba tubae tubal tubas tubby
+tubed tuber tubes tucks tufas tuffs tufts tufty tules tulip tulle tumid tummy tumor tumps tunas tuned
+tuner tunes tungs tunic tunny tupik tuque turbo turfs turfy turks turns turps tushy tusks tutee tutor
+tutti tutty tutus tuxes tuyer twaes twain twang tweak tweed tween tweet twerp twier twigs twill twine
+twins twiny twirl twirp twist twits twixt twyer tyees tyers tying tykes tyned tynes typal typed types
+typey typic typos typps tyred tyres tyros tythe tzars udder uhlan ukase ulama ulans ulcer ulema ulnad
+ulnae ulnar ulnas ulpan ultra ulvas umbel umber umbos umbra umiac umiak umiaq umped unais unapt unarm
+unary unaus unban unbar unbid unbox uncap uncia uncos uncoy uncus uncut undee undid undue unfed unfit
+unfix ungot unhat unhip unify units unity unlay unled unlet unlit unman unmet unmew unmix unpeg unpen
+unpin unrig unrip unsay unset unsew unsex untie unwed unwit unwon unzip upbow upbye updos updry upend
+uplit upped upset uraei urare urari urase urate urbia ureal ureas uredo ureic urged urger urges urial
+urine ursae usage users usher using usnea usque usurp usury uteri utile utter uveal uveas uvula vacua
+vagal vague vagus vails vairs vakil vales valet valor valse valve vamps vanda vaned vanes vangs vapid
+vapor varas varia varix varna varus varve vasal vases vasts vasty vatic vatus vault vaunt veals vealy
+veena veeps veers veery vegan vegie veils veins veiny velar velds veldt velum venae venal vends venge
+venin venom vents venue verbs verge verse verso verst verts vertu verve vesta vests vetch vexed vexer
+vexes vexil vials viand vibes vicar viced vices vichy viers views viewy vigas vigil vigor viler villa
+villi vills vimen vinal vinas vinca vined vines vinic vinos vinyl viola viols viper viral vireo vires
+virga virid virls virtu virus visas vised vises visor vista vitae vitta vivas vivid vixen vizir vizor
+vocal voces vodka vodun vogie vogue voids voila voile volar voled voles volta volte volti volts volva
+vomer vomit voted voter votes vouch vowed vowel vower vroom vrouw vrows vuggs vuggy vughs vulgo vulva
+vying wacke wacko wacks wacky waddy waded wader wades wadis wafer waffs wafts waged wager wages wahoo
+waifs wails wains wairs waist waits waive waked waken waker wakes waled waler wales walks walla walls
+wally waltz wames wamus wands waned wanes waney wanly wants wards wared wares warks warms warns warps
+warts warty washy wasps waspy wasts watap watts waugh wauks wauls waved waver waves wavey wawls waxed
+waxen waxer waxes weald weals weans wears weary webby weber wecht wedel wedge wedgy weeds weedy weeks
+weens weeny weeps weepy weest weets wefts weigh weird weirs wekas welch welds wells welly welsh welts
+wench wends wenny wests wetly whack whale whamo whams whang whaps wharf whats whaup wheal wheen wheep
+whelk whelm whelp whens whets whews wheys whids whiff whigs whims whine whins whiny whips whipt whirl
+whirr whirs whish whisk whist whits whity whizz whomp whoof whoop whops whorl whort whoso whump wicks
+widdy widen wider wides widow width wield wifed wifes wifty wigan wiggy wight wilco wilds wiled wiles
+wills willy wilts wimps wimpy wince winch winds windy wined wines winey wings wingy winks winos winze
+wiped wiper wipes wired wirer wires wirra wised wiser wises wisha wisps wispy wists witan witch wited
+wites withe withy witty wived wiver wives wizen wizes woads woald wodge woful woken wolds wolfs wombs
+womby women wonks wonky wonts woods woody wooed wooer woofs wools wooly woops woosh woozy words wordy
+works worms wormy worse worst worts woven wowed wrack wrang wraps wrapt wrath wreak wreck wrens wrest
+wrick wried wrier wries wring wrist writs wrote wroth wrung wryer wryly wurst wussy wyled wyles wynds
+wynns wyted wytes xebec xenia xenic xenon xeric xerox xerus xylan xylem xylol xylyl xysti xysts yacht
+yacks yaffs yager yagis yahoo yaird yamen yamun yangs yanks yapok yapon yards yarer yarns yauds yauld
+yaups yawed yawls yawns yawps yeans yearn years yeast yecch yechs yechy yeggs yelks yells yelps yenta
+yente yerba yerks yeses yetis yetts yeuks yeuky yield yikes yills yince yipes yirds yirrs yirth ylems
+yobbo yocks yodel yodhs yodle yogas yogee yoghs yogic yogin yogis yoked yokel yokes yolks yolky yomim
+yonic yonis yores yourn yours youse yowed yowes yowie yowls yuans yucas yucca yucch yucks yucky yugas
+yulan yules yummy yupon yurta yurts zaire zamia zanza zappy zarfs zaxes zayin zazen zeals zebec zebra
+zebus zeins zerks zeros zests zesty zetas zibet zilch zills zincs zincy zineb zings zingy zinky zippy
+ziram zitis zizit zlote zloty zoeae zoeal zoeas zombi zonal zoned zoner zones zonks zooid zooks zooms
+zoons zooty zoril zoris zowie zymes
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+// Common three-letter words: Word Rush starts from these.
+const WORDS3 = `
+ace act add age ago aid aim air all and ant any ape arc are arm art ash ask ate awe axe bad bag ban bar
+bat bay bed bee beg bet bid big bin bit bow box boy bud bug bun bus but buy cab can cap car cat cop cow
+cry cub cup cut dad dam day den dew did die dig dim dip dog dot dry dub due dug dye ear eat eel egg ego
+elf elk elm end era eve eye fan far fat fax fed fee few fig fin fir fit fix flu fly foe fog for fox fry
+fun fur gap gas gel gem get gig gin god got gum gun gut guy gym had ham has hat hay hem hen her hey hid
+him hip his hit hog hop hot how hub hue hug hum hut ice icy ill ink inn ion its ivy jam jar jaw jet job
+jog joy jug key kid kin kit lab lad lap law lay led leg let lid lie lip lit log lot low mad man map mat
+may men met mix mob mom mop mud mug nap net new nod nor not now nun nut oak oar oat odd off oil old one
+opt orb ore our out owe owl own pad pal pan paw pay pea peg pen pet pie pig pin pit pod pop pot pro pub
+pug pun pup put rag ram ran rap rat raw ray red rib rid rig rim rip rob rod rot row rub rug run rye sad
+sat saw say sea see set sew she shy sin sip sir sit six ski sky sly sob son sow soy spa spy sub sue sum
+sun tab tag tan tap tar tax tea ten the tie tin tip toe ton too top tow toy try tub tug two use van vat
+vet via vow wag war was wax way web wed wet who why wig win wit woe won wow yak yam yes yet you zap zip
+zoo
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+// Every other three-letter word that counts when spelled (ENABLE again).
+const MORE3 = `
+aah aal aas aba abs aby ado ads adz aff aft aga aha ail ain ais ait ala alb ale alp als alt ama ami amp
+amu ana ane ani apt arb arf ark ars asp ass att auk ava ave avo awa awl awn aye ays azo baa bah bal bam
+bap bas bel ben bey bib bio bis biz boa bob bod bog boo bop bos bot bra bro brr bub bum bur bye bys cad
+cam caw cay cee cel cep chi cis cob cod cog col con coo cor cos cot cox coy coz cud cue cur cwm dab dag
+dah dak dal dap daw deb dee del dev dex dey dib din dis dit doc doe dol dom don dor dos dow dud dui dun
+duo dup eau ebb ecu edh eff efs eft eke eld ell els eme emf ems emu eng ens eon ere erg ern err ers ess
+eta eth ewe fad fas fay feh fem fen fer fet feu fey fez fib fid fie fil fiz fob foh fon fop fou foy fro
+fub fud fug gab gad gae gag gal gam gan gar gat gay ged gee gen gey ghi gib gid gie gip git gnu goa gob
+goo gor gox goy gul guv hae hag hah haj hao hap haw heh hep hes het hew hex hic hie hin hmm hob hod hoe
+hon hoy huh hun hup hyp ich ick ids iff ifs ilk imp ins ire irk ism jab jag jay jee jeu jib jig jin joe
+jot jow jun jus jut kab kae kaf kas kat kay kea kef keg ken kep kex khi kif kip kir koa kob koi kop kor
+kos kue lac lag lam lar las lat lav lax lea lee lei lek leu lev lex ley lib lin lis lob loo lop lox
+lug lum luv lux lye mac mae mag mar mas maw max med mel mem mew mho mib mid mig mil mim mir mis moa moc
+mod mog mol mon moo mor mos mot mow mum mun mus mut nab nae nag nah nam nan naw nay neb nee nib nil nim
+nip nit nix nob nog noh nom noo nos nth nub nus oaf obe obi oca ode ods oes oft ohm oho ohs oka oke ole
+oms ons ooh oot ope ops ora orc ors ort ose oud ova oxo oxy pac pah pam pap par pas pat pax pec ped pee
+peh pep per pes pew phi pht pia pic pip pis piu pix ply poh poi pol pom pow pox pry psi pud pul pur pus
+pya pye pyx qat qua rad rah raj ras rax reb rec ree ref reg rei rem rep res ret rev rex rho ria rif rin
+roc roe rom rue rum rut rya sab sac sae sag sal sap sau sax sec seg sei sel sen ser sex sha shh sib sic
+sim sis ska sod sol sop sos sot sou sox sri sty sup suq syn tad tae taj tam tao tas tat tau tav taw ted
+tee teg tel tet tew tho thy tic til tis tod tog tom tor tot tsk tui tun tup tut tux twa tye udo ugh uke
+ulu umm ump uns upo ups urb urd urn uta uts vac var vas vau vav vaw vee veg vex vie vig vim vis voe vox
+vug wab wad wae wan wap wat waw wee wen wha wis wiz wok woo wos wot wry wud wye wyn xis yah yap yar yaw
+yay yea yeh yen yep yew yin yip yob yod yok yom yon yow yuk yum yup zag zax zed zee zek zig zin zit zoa
+`.trim().split(/\s+/).map(w => w.toUpperCase());
+
+const WORD_SET = new Set([...WORDS3, ...MORE3, ...WORDS4, ...WORDS5, ...MORE4, ...MORE5]);
+
+// Starting rows are random letters, so screen out the ones nobody wants to see.
+const BLOCKED = ['FUCK', 'SHIT', 'CUNT', 'COCK', 'DICK', 'PISS', 'SLUT', 'TWAT', 'WANK', 'ARSE', 'TITS',
+  'FAG', 'NIG', 'RAPE', 'PORN', 'CRAP', 'ANAL', 'ANUS', 'CUM', 'PEE', 'POO', 'PUBE', 'WHORE', 'BITCH',
+  'PENIS', 'HOMO', 'SEX', 'ASS', 'TIT', 'HOE', 'GOOK', 'PAKI', 'COON', 'KIKE'];
+const isBlocked = s => BLOCKED.some(b => s.includes(b));
+
+// Every listed word a row can reach when each letter stays or makes one move.
+function reachableWords(given) {
+  const found = [];
+  const walk = (i, prefix) => {
+    if (i === given.length) { if (WORD_SET.has(prefix)) found.push(prefix); return; }
+    walk(i + 1, prefix + given[i]);
+    for (const n of NEIGHBOURS[given[i]]) walk(i + 1, prefix + n.to);
+  };
+  walk(0, '');
+  return found;
+}
+
+// Pick a word, change `changes` of its letters to a letter one move away,
+// and keep the result only if it is not a word and leads to exactly one.
+function makePuzzle(len, changes, avoid) {
+  const pool = len === 4 ? WORDS4 : WORDS5;
+  const pickFrom = list => list[Math.floor(Math.random() * list.length)];
+  for (let c = changes; c >= 1; c--) {
+    for (let tries = 0; tries < 600; tries++) {
+      const answer = pickFrom(pool);
+      if (avoid && avoid.has(answer)) continue;
+      const open = [...answer].map((ch, i) => i).filter(i => NEIGHBOURS[answer[i]].length);
+      if (open.length < c) continue;
+      const given = [...answer];
+      for (let k = 0; k < c; k++) {
+        const at = open.splice(Math.floor(Math.random() * open.length), 1)[0];
+        given[at] = pickFrom(NEIGHBOURS[answer[at]]).to;
+      }
+      const row = given.join('');
+      if (WORD_SET.has(row) || isBlocked(row)) continue;
+      if (reachableWords(row).length !== 1) continue;
+      return { answer, given: row };
+    }
+  }
+  return { answer: 'WORD', given: 'WCRB' };
+}
+
+// ---- The game on the page ------------------------------------------------
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (name, attrs = {}) => {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  };
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const X = p => 20 + 30 * (p % 3);
+  const Y = p => 20 + 30 * Math.floor(p / 3);
+  const STORE = 'turn-of-phrase-2.solved';
+  const STORE_BEST = 'turn-of-phrase-2.rush-best';
+  // The first visit carries on from the original game's progress; after that the two are separate.
+  const FIRST_GAME = { [STORE]: 'letter-shape-puzzle.solved', [STORE_BEST]: 'turn-of-phrase.rush-best' };
+  const RUSH_MS = 120000;
+  const RUSH_BONUS = 60000;                 // extra time each time the row grows
+  const RUSH_GOAL = { 3: 20, 4: 40 };       // words scored before a row of that length grows
+  const RUSH_MIN_FAMILY = 40;               // a starting word must have this many words in reach
+  const SIZE_NAME = { 3: 'three', 4: 'four', 5: 'five' };
+  const NAMES = { one: 'One Move', rush: 'Word Rush' };
+  const RULES = {
+    one: 'One move per letter: turn it, add a line or erase a line.',
+    rush: 'Make as many moves as you like. Each one must leave a real letter.'
+  };
+  const PRAISE = ['Nicely turned!', 'Well phrased!', 'That’s the word!', 'Lovely letters!', 'Word perfect!'];
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const game = $('game'), word = $('word'), pad = $('pad'), padBox = $('padbox'), msg = $('msg');
+  const sheet = $('sheet'), over = $('over'), mascot = $('mascot'), homeCham = $('home-cham');
+  let view = 'home';     // 'home', 'one' or 'rush'
+  let S = null;          // the game on screen (plain JSON)
+  let one = null;        // the One Move puzzle, kept while you visit the main menu
+  let solved = 0, best = 0;
+  let tiles = [];        // { btn, g, cap } for each letter
+  let padG, rejG, band, dots = [], demoG = [];
+  let pick = null;       // first dot of a line being drawn
+  let dragging = false;
+  let hintCursor = 0, enterToken = 0, fxFrame = 0, clock = 0, demoTimer = 0;
+  const used = new Set();
+
+  const readNum = key => { try { return Number(localStorage.getItem(key)) || 0; } catch (e) { return 0; } };
+  const writeNum = (key, v) => { try { localStorage.setItem(key, String(v)); } catch (e) { /* play on without it */ } };
+  const openDialog = d => { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); };
+  const closeDialog = d => { if (d.open) d.close(); };
+
+  // ---- One Move: state ----
+  function freshOne(n) {
+    const len = n <= 2 ? 4 : (Math.random() < 0.5 ? 4 : 5);
+    const changes = n <= 2 ? 2 : (n <= 5 || len === 4) ? 3 : (Math.random() < 0.5 ? 3 : 4);
+    const p = makePuzzle(len, changes, used);
+    used.add(p.answer);
+    return {
+      mode: 'one', n, answer: p.answer, given: p.given,
+      moves: Array(len).fill(null), vis: Array(len).fill(0),
+      sel: 0, done: false, revealed: false, hint: -1
+    };
+  }
+  function usableOne(d) {
+    return d && typeof d.answer === 'string' && typeof d.given === 'string' &&
+      d.answer.length === d.given.length && [...d.given].every(ch => GLYPHS[ch]) &&
+      Array.isArray(d.moves) && d.moves.length === d.given.length &&
+      Array.isArray(d.vis) && d.vis.length === d.given.length;
+  }
+
+  // ---- Word Rush: state ----
+  // Letters that can reach one another through single moves form a family.
+  // A starting word is good when many other words share its families.
+  const FAMILY = {};
+  for (const ch in NEIGHBOURS) {
+    if (FAMILY[ch]) continue;
+    FAMILY[ch] = ch;
+    const queue = [ch];
+    while (queue.length) {
+      for (const n of NEIGHBOURS[queue.pop()]) {
+        if (!FAMILY[n.to]) { FAMILY[n.to] = ch; queue.push(n.to); }
+      }
+    }
+  }
+  const familyKey = w => [...w].map(ch => FAMILY[ch]).join('');
+  const sizeKey = w => w.length + familyKey(w);
+  const FAMILY_SIZE = {};
+  for (const w of WORD_SET) FAMILY_SIZE[sizeKey(w)] = (FAMILY_SIZE[sizeKey(w)] || 0) + 1;
+  const starts = list => list.filter(w => FAMILY_SIZE[sizeKey(w)] >= RUSH_MIN_FAMILY && !isBlocked(w));
+  const RUSH_STARTS = { 3: starts(WORDS3), 4: starts(WORDS4), 5: starts(WORDS5) };
+
+  // The row starts at three letters and grows as the score passes each goal.
+  const rushSize = n => n >= RUSH_GOAL[4] ? 5 : n >= RUSH_GOAL[3] ? 4 : 3;
+
+  function rushStart(seen, size) {
+    const all = RUSH_STARTS[size];
+    const open = all.filter(w => !seen.includes(w));
+    const pool = open.length ? open : all;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function freshRush() {
+    const start = rushStart([], 3);
+    return {
+      mode: 'rush', base: [...start], vis: [0, 0, 0], sel: 0,
+      found: [], seen: [start], left: RUSH_MS, running: false, done: false
+    };
+  }
+  function usableRush(d) {
+    return d && d.mode === 'rush' && Array.isArray(d.base) && d.base.every(ch => GLYPHS[ch]) &&
+      Array.isArray(d.vis) && d.vis.length === d.base.length && Array.isArray(d.found) && Array.isArray(d.seen);
+  }
+
+  // ---- what each letter looks like right now ----
+  const count = () => S.mode === 'one' ? S.given.length : S.base.length;
+  const baseAt = i => S.mode === 'one' ? S.given[i] : S.base[i];
+  const moveAt = i => S.mode === 'one' ? S.moves[i] : null;
+  const glyphAt = i => S.mode === 'one'
+    ? (applyMove(GLYPHS[S.given[i]], S.moves[i]) || GLYPHS[S.given[i]])
+    : rotate(GLYPHS[S.base[i]], S.vis[i]);
+  const capAt = i => letterOf(glyphAt(i));
+  const spelled = () => Array.from({ length: count() }, (_, i) => capAt(i));
+  const needCount = () => [...S.given].filter((ch, i) => ch !== S.answer[i]).length;
+  const changedCount = () => S.moves.filter(Boolean).length;
+  // One Move levels: each solved word is a level, so a finished one still shows its own number.
+  const level = () => solved + (S.done && !S.revealed ? 0 : 1);
+
+  // The chameleon's face follows the message; `act` replays its little movement.
+  const MOODS = { good: 'happy', bad: 'oops', tip: 'tip' };
+  function feel(cham, mood) {
+    cham.dataset.mood = mood;
+    cham.classList.remove('act');
+    void cham.offsetWidth;
+    cham.classList.add('act');
+  }
+
+  function say(text, kind) {
+    if (!text && !S.done && (S.mode === 'one' ? solved < 2 : !S.found.length)) {
+      text = RULES[S.mode];
+      kind = 'idle';
+    }
+    const changed = msg.textContent !== (text || '');
+    msg.textContent = text || '';
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+    if (changed && text) { void msg.offsetWidth; msg.classList.add('in'); }
+    feel(mascot, MOODS[kind] || 'idle');
+  }
+  function buzz(pattern) {
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* no haptics here */ }
+  }
+
+  // ---- drawing ----
+  // The dot-to-dot steps of a line, in the direction it was drawn.
+  function lineSteps(a, b) {
+    const n = lineUnits(a, b).length;
+    const step = Math.sign(b % 3 - a % 3) + 3 * Math.sign(Math.floor(b / 3) - Math.floor(a / 3));
+    const out = [];
+    for (let i = 0; i < n; i++) out.push([a + i * step, a + (i + 1) * step]);
+    return out;
+  }
+
+  // Draw a letter with a move applied. `lively` animates the change;
+  // `snap` places it without the turning animation.
+  function drawGlyph(g, base, move, vis, lively, snap) {
+    if (snap) g.classList.add('snap');
+    g.replaceChildren();
+    const steps = move && move.type !== 'rotate' ? lineSteps(move.a, move.b) : [];
+    const mine = new Set(steps.map(([p, q]) => unitKey(p, q)));
+    const erasing = steps.length > 0 && move.type === 'erase';
+    const was = lineShape(base), now = steps.length ? lineShape(applyMove(base, move)) : was;
+    // Light always falls from above, however far the letter has been turned.
+    const turned = -vis * Math.PI / 2;
+    const low = y => 'translate(' + (-y * Math.sin(turned)).toFixed(2) + ' ' + (y * Math.cos(turned)).toFixed(2) + ')';
+    const LAYERS = [['edge', 2.5], ['shade', 1.5], ['ink', -0.8]];
+    const layer = LAYERS.map(() => svg('g'));
+
+    // The lines that stay, as one shape. Its bends soften or straighten as a line joins or leaves.
+    const stay = Object.keys(now).filter(u => !mine.has(u));
+    const body = LAYERS.map(([cls, y], n) => layer[n].appendChild(svg('path', { class: cls, transform: low(y) })));
+    const paint = t => {
+      const d = stay.map(u => pathOf(t === 1 || !was[u] ? now[u] : was[u].map((p, i) => mixXY(p, now[u][i], t)))).join('');
+      body.forEach(p => p.setAttribute('d', d));
+    };
+    paint(1);
+    if (lively && steps.length && !calm.matches) {
+      paint(0);
+      const from = performance.now();
+      const step = at => {
+        if (!body[0].isConnected) return;
+        const t = Math.min(1, Math.max(0, at - from) / 220);
+        paint(1 - (1 - t) * (1 - t));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    // The changed line goes on top, one dot-to-dot piece at a time.
+    const put = (p, q, shape, cls, k) => {
+      const d = pathOf(flip(shape[unitKey(p, q)], p > q));
+      LAYERS.forEach(([name, y], n) => {
+        const l = svg('path', { d, class: name + ' ' + cls, transform: low(y) });
+        if (k !== undefined) { l.setAttribute('pathLength', '1'); l.style.setProperty('--k', k); }
+        layer[n].appendChild(l);
+      });
+    };
+    if (erasing) {
+      steps.forEach(([p, q]) => g.appendChild(svg('line', { x1: X(p), y1: Y(p), x2: X(q), y2: Y(q), class: 'gone' + (lively ? ' fresh' : '') })));
+      if (lively) steps.forEach(([p, q], k) => put(p, q, was, 'leaving', steps.length - 1 - k));
+    } else {
+      steps.forEach(([p, q], k) => put(p, q, now, 'new' + (lively ? ' fresh' : ''), lively ? k : undefined));
+    }
+    g.append(...layer);
+    g.style.transform = 'rotate(' + vis * 90 + 'deg)';
+    if (snap) { g.getBoundingClientRect(); g.classList.remove('snap'); }
+  }
+
+  function buildWord() {
+    const n = count();
+    word.replaceChildren();
+    word.style.setProperty('--n', n);
+    word.className = 'word enter';
+    const token = ++enterToken;
+    setTimeout(() => { if (token === enterToken) word.classList.remove('enter'); }, 1000);
+    word.append(el('div', 'hl'), el('div', 'cursor'));
+    tiles = Array.from({ length: n }, (_, i) => {
+      const btn = el('button', 'tile');
+      btn.type = 'button';
+      btn.id = 'tile-' + i;
+      btn.dataset.k = i;
+      btn.style.gridColumn = i + 1;
+      btn.style.setProperty('--i', i);
+      const s = svg('svg', { viewBox: '-3 -3 106 106', 'aria-hidden': 'true' });
+      const g = svg('g', { class: 'spin' });
+      s.appendChild(g);
+      btn.appendChild(s);
+      btn.addEventListener('click', () => select(i));
+      btn.addEventListener('keydown', e => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        const j = Math.min(n - 1, Math.max(0, i + step));
+        select(j);
+        tiles[j].btn.focus();
+      });
+      const cap = el('span', 'cap');
+      cap.setAttribute('aria-hidden', 'true');
+      cap.style.gridColumn = i + 1;
+      cap.style.setProperty('--i', i);
+      word.append(btn, cap);
+      return { btn, g, cap };
+    });
+  }
+
+  // `temp` shows a Word Rush line change being made: { from, move }.
+  function renderTile(i, lively, temp) {
+    const t = tiles[i], cap = capAt(i);
+    if (temp) drawGlyph(t.g, GLYPHS[temp.from], temp.move, 0, true, true);
+    else drawGlyph(t.g, GLYPHS[baseAt(i)], moveAt(i), S.vis[i], lively);
+    t.cap.textContent = cap || '?';
+    t.cap.classList.toggle('none', !cap);
+    t.cap.classList.toggle('changed', !!cap && !!moveAt(i));
+    t.btn.classList.toggle('hint', S.mode === 'one' && i === S.hint);
+    t.btn.setAttribute('aria-pressed', i === S.sel ? 'true' : 'false');
+    t.btn.setAttribute('aria-label', 'Letter ' + (i + 1) + ': ' + (cap || 'not a letter') +
+      (moveAt(i) ? ', changed from ' + S.given[i] : ''));
+  }
+
+  function renderPad(swap, lively, temp) {
+    const i = S.sel;
+    rejG.replaceChildren();
+    if (temp) drawGlyph(padG, GLYPHS[temp.from], temp.move, 0, true, true);
+    else drawGlyph(padG, GLYPHS[baseAt(i)], moveAt(i), S.vis[i], lively, swap);
+    if (swap) {
+      padG.classList.remove('swap');
+      padG.getBoundingClientRect();
+      padG.classList.add('swap');
+    }
+    paintDots();
+  }
+
+  function paintDots() {
+    dots.forEach((d, p) => {
+      d.classList.toggle('pick', p === pick);
+      d.classList.toggle('cand', pick !== null && p !== pick && !!lineUnits(pick, p));
+      d.classList.toggle('dim', pick !== null && p !== pick && !lineUnits(pick, p));
+    });
+  }
+
+  const clockText = ms => {
+    const s = Math.ceil(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  };
+  function renderClock() {
+    const t = $('timer');
+    t.textContent = clockText(S.left);
+    t.classList.toggle('low', S.running && S.left <= 10000);
+    t.classList.toggle('idle', !S.running && !S.done);
+  }
+
+  function renderMeta() {
+    const i = S.sel, rush = S.mode === 'rush', won = !rush && S.done && !S.revealed;
+    word.style.setProperty('--sel', i);
+    // The pad and the chameleon take the selected block's colour, and it looks up at that block.
+    padBox.dataset.k = mascot.dataset.k = i;
+    mascot.style.setProperty('--lx', (6 * i / (count() - 1) - 2.5) + 'px');
+    mascot.style.setProperty('--ly', '-3px');
+    mascot.classList.toggle('party', won);
+    $('level').textContent = rush ? S.base.length + ' letters' : 'Level ' + level();
+    word.classList.toggle('done', S.done);
+    word.classList.toggle('won', won);
+
+    const box = $('pips');
+    if (rush) {
+      const n = S.found.length;
+      const goal = RUSH_GOAL[S.base.length];
+      if (!goal) box.replaceChildren();
+      else {
+        if (!box.querySelector('.bar')) {
+          const bar = el('span', 'bar');
+          bar.appendChild(el('i'));
+          box.replaceChildren(bar);
+        }
+        box.querySelector('i').style.width = 100 * n / goal + '%';
+      }
+      $('count').textContent = (goal ? n + ' / ' + goal + ' words' : n + (n === 1 ? ' word' : ' words')) +
+        (best ? ' · best ' + best : '');
+      renderClock();
+    } else {
+      const need = needCount(), changed = changedCount(), total = Math.max(need, changed);
+      if (box.querySelector('.bar')) box.replaceChildren();
+      while (box.children.length < total) box.appendChild(el('span', 'pip'));
+      while (box.children.length > total) box.lastChild.remove();
+      [...box.children].forEach((p, k) => {
+        p.classList.toggle('on', k < changed && k < need);
+        p.classList.toggle('over', k < changed && k >= need);
+      });
+      $('count').textContent = changed + ' of ' + need + ' changed';
+    }
+
+    $('timer').hidden = !rush;
+    $('hint').hidden = rush;
+    $('hint').disabled = S.done;
+    $('rot-l').disabled = $('rot-r').disabled = S.done;
+    $('mid').textContent = rush ? 'New letters' : 'Undo';
+    $('mid').disabled = S.done || (!rush && !S.moves[i]);
+    $('controls').hidden = S.done;
+    $('next').hidden = !S.done;
+    $('next').textContent = rush ? 'Play again' : 'Next word';
+    padBox.classList.toggle('locked', S.done);
+    padBox.classList.toggle('solved', won);
+    pad.setAttribute('aria-label', 'Dot grid for letter ' + (i + 1));
+  }
+
+  function renderAll() {
+    tiles.forEach((_, i) => renderTile(i));
+    renderPad(true);
+    renderMeta();
+  }
+
+  // ---- feedback ----
+  // A move that is not allowed: say why, flash the attempted line, wobble the pad.
+  function nope(text, a, b) {
+    say(text, 'bad');
+    rejG.replaceChildren();
+    if (a !== undefined) rejG.appendChild(svg('line', { x1: X(a), y1: Y(a), x2: X(b), y2: Y(b), class: 'reject' }));
+    padBox.classList.remove('nope');
+    void padBox.offsetWidth;
+    padBox.classList.add('nope');
+  }
+
+  function win() {
+    S.done = true;
+    S.revealed = false;
+    S.hint = -1;
+    solved += 1;
+    writeNum(STORE, solved);
+    pick = null;
+    tiles.forEach(t => t.btn.classList.remove('hint'));
+    paintDots();
+    say(PRAISE[solved % PRAISE.length], 'good');
+    burst(70);
+    buzz(30);
+  }
+
+  function fail(w) {
+    say(w + ' isn’t the word.', 'bad');
+    word.classList.remove('shake');
+    void word.offsetWidth;
+    word.classList.add('shake');
+    buzz([15, 50, 15]);
+  }
+
+  // Confetti made of the game's own pieces: dots and dashes, in the block colours.
+  function clearFx() {
+    cancelAnimationFrame(fxFrame);
+    const c = $('fx');
+    c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  }
+  function burst(howMany) {
+    if (calm.matches) return;
+    const c = $('fx'), ctx = c.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = c.clientWidth, H = c.clientHeight;
+    c.width = W * dpr;
+    c.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const r = word.getBoundingClientRect();
+    const css = getComputedStyle(document.documentElement);
+    const colours = ['--c0', '--sun', '--c3', '--c1', '--c2', '--sun', '--c4'].map(v => css.getPropertyValue(v).trim());
+    const parts = [];
+    for (let k = 0; k < howMany; k++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.5;
+      const speed = 3 + Math.random() * 7;
+      parts.push({
+        x: r.left + r.width * (0.08 + 0.84 * Math.random()), y: r.top + r.height * 0.4,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.4,
+        len: Math.random() < 0.4 ? 0 : 7 + Math.random() * 9,
+        col: colours[k % colours.length], age: 0, life: 48 + Math.random() * 34
+      });
+    }
+    cancelAnimationFrame(fxFrame);
+    let last = performance.now();
+    const tick = now => {
+      const dt = Math.min(3, (now - last) / 16.67);
+      last = now;
+      ctx.clearRect(0, 0, W, H);
+      let alive = false;
+      for (const p of parts) {
+        p.age += dt;
+        if (p.age > p.life) continue;
+        alive = true;
+        p.vy += 0.3 * dt;
+        p.vx *= Math.pow(0.985, dt);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        ctx.globalAlpha = Math.min(1, (p.life - p.age) / 14);
+        ctx.strokeStyle = ctx.fillStyle = p.col;
+        ctx.lineWidth = 6.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (p.len) {
+          const dx = Math.cos(p.rot) * p.len / 2, dy = Math.sin(p.rot) * p.len / 2;
+          ctx.moveTo(p.x - dx, p.y - dy);
+          ctx.lineTo(p.x + dx, p.y + dy);
+          ctx.stroke();
+        } else {
+          ctx.arc(p.x, p.y, 4.5, 0, 6.29);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      if (alive) fxFrame = requestAnimationFrame(tick);
+    };
+    fxFrame = requestAnimationFrame(tick);
+  }
+
+  // ---- moves shared by both modes ----
+  function select(i) {
+    if (S.done || i === S.sel) return;
+    const old = S.sel;
+    S.sel = i;
+    pick = null;
+    renderTile(old);
+    renderTile(i);
+    renderPad(true);
+    renderMeta();
+  }
+  function turn(dir) {
+    if (S.done) return;
+    if (S.mode === 'one') oneTurn(dir); else rushTurn(dir);
+  }
+  function drawLine(a, b) {
+    if (S.done) return;
+    if (S.mode === 'one') oneLine(a, b); else rushLine(a, b);
+  }
+
+  // ---- One Move ----
+  function afterOne(i) {
+    if (S.hint === i) S.hint = -1;
+    word.classList.remove('shake');
+    say('');
+    renderTile(i, true);
+    renderPad(false, true);
+    const letters = spelled();
+    if (letters.every(Boolean)) {
+      const w = letters.join('');
+      if (WORD_SET.has(w)) win();
+      else if (changedCount() >= needCount()) fail(w);
+    }
+    renderMeta();
+  }
+
+  function oneTurn(dir) {
+    const i = S.sel, m = S.moves[i];
+    if (m && m.type !== 'rotate') {
+      nope('This letter already has a line change. Undo it to turn it instead.');
+      return;
+    }
+    S.vis[i] += dir;
+    const turns = ((S.vis[i] % 4) + 4) % 4;
+    S.moves[i] = turns ? { type: 'rotate', turns } : null;
+    afterOne(i);
+  }
+
+  function oneLine(a, b) {
+    const i = S.sel, m = S.moves[i];
+    const units = lineUnits(a, b);
+    if (!units) {
+      nope('Lines run along a row, a column or a diagonal.', a, b);
+      return;
+    }
+    if (m && m.type === 'rotate') {
+      nope('This letter is already turned. Undo that to change a line.', a, b);
+      return;
+    }
+    if (m && lineUnits(m.a, m.b).slice().sort().join() === units.slice().sort().join()) {
+      S.moves[i] = null;
+      afterOne(i);
+      return;
+    }
+    const base = GLYPHS[S.given[i]];
+    const have = units.filter(u => base.has(u)).length;
+    if (have !== 0 && have !== units.length) {
+      nope('Part of that line is already there.', a, b);
+      return;
+    }
+    S.moves[i] = { type: have ? 'erase' : 'add', a, b };
+    afterOne(i);
+    if (m && !S.done && !msg.classList.contains('bad')) {
+      say('One move per letter, so your earlier line was undone.', 'tip');
+    }
+  }
+
+  function undoAt(i) {
+    S.moves[i] = null;
+    S.vis[i] = Math.round(S.vis[i] / 4) * 4;
+  }
+
+  function hint() {
+    if (S.done || S.mode !== 'one') return;
+    const off = [...S.given].map((_, i) => i).filter(i => capAt(i) !== S.answer[i]);
+    if (!off.length) return;
+    const i = off[hintCursor++ % off.length];
+    let text;
+    if (S.given[i] === S.answer[i]) {
+      text = 'This letter was right all along. Undo it.';
+    } else {
+      const way = NEIGHBOURS[S.given[i]].find(n => n.to === S.answer[i]).move.type;
+      text = 'This letter ' +
+        (way === 'rotate' ? 'needs a turn.' : way === 'add' ? 'needs one more line.' : 'has one line too many.') +
+        (S.moves[i] ? ' Undo it first.' : '');
+    }
+    const old = S.hint;
+    S.hint = i;
+    if (old >= 0 && old !== i) renderTile(old);
+    if (S.sel !== i) select(i);
+    renderTile(i);
+    say(text, 'tip');
+  }
+
+  function reveal() {
+    if (S.done || S.mode !== 'one') return;
+    [...S.given].forEach((ch, i) => {
+      undoAt(i);
+      if (ch === S.answer[i]) return;
+      const move = NEIGHBOURS[ch].find(n => n.to === S.answer[i]).move;
+      S.moves[i] = move;
+      if (move.type === 'rotate') S.vis[i] += move.turns === 3 ? -1 : move.turns;
+    });
+    S.done = true;
+    S.revealed = true;
+    S.hint = -1;
+    pick = null;
+    tiles.forEach((_, i) => renderTile(i, true));
+    renderPad(false, true);
+    renderMeta();
+    say('The word was ' + S.answer + '.', 'tip');
+  }
+
+  function resetAll() {
+    if (S.done || S.mode !== 'one') return;
+    S.moves.forEach((_, i) => undoAt(i));
+    S.hint = -1;
+    pick = null;
+    tiles.forEach((_, i) => renderTile(i));
+    renderPad(false);
+    renderMeta();
+    say('');
+  }
+
+  // ---- Word Rush ----
+  function startClock() {
+    stopClock();
+    S.running = true;
+    let last = performance.now();
+    clock = setInterval(() => {
+      const now = performance.now();
+      S.left = Math.max(0, S.left - (now - last));
+      last = now;
+      if (S.left <= 0) endRush(); else renderClock();
+    }, 200);
+  }
+  function stopClock() {
+    clearInterval(clock);
+    clock = 0;
+  }
+
+  function afterRush(i, temp) {
+    if (!S.running) startClock();
+    say('');
+    renderTile(i, false, temp);
+    renderPad(false, false, temp);
+    const w = spelled().join('');
+    if (WORD_SET.has(w)) {
+      if (S.found.includes(w)) say(w + ' is already scored.', 'idle');
+      else if (S.seen.includes(w)) say(w + ' was a starting word.', 'idle');
+      else {
+        S.found.push(w);
+        S.seen.push(w);
+        // Passing a goal swaps in a longer starting word and adds time.
+        const size = rushSize(S.found.length), grew = size > S.base.length;
+        if (grew) {
+          const start = rushStart(S.seen, size);
+          S.left += RUSH_BONUS;
+          S.base = [...start];
+          S.vis = S.base.map(() => 0);
+          S.sel = 0;
+          if (!S.seen.includes(start)) S.seen.push(start);
+          pick = null;
+          buildWord();
+          renderAll();
+        }
+        say(grew ? '+1  ' + w + '. Now ' + SIZE_NAME[size] + ' letters, +1:00.' : '+1  ' + w, 'good');
+        word.classList.remove('flash');
+        $('count').classList.remove('bump');
+        void word.offsetWidth;
+        word.classList.add('flash');
+        $('count').classList.add('bump');
+        burst(grew ? 48 : 16);
+        buzz(grew ? [20, 40, 20, 40, 20] : 20);
+      }
+    }
+    renderMeta();
+  }
+
+  // Turning skips any position that is not a letter, so M goes straight to W.
+  function rushTurn(dir) {
+    const i = S.sel, now = capAt(i);
+    for (let k = 1; k <= 3; k++) {
+      const to = letterOf(rotate(GLYPHS[S.base[i]], S.vis[i] + dir * k));
+      if (to && to !== now) {
+        S.vis[i] += dir * k;
+        afterRush(i);
+        return;
+      }
+    }
+    nope('Turning this letter never makes another one.');
+  }
+
+  function rushLine(a, b) {
+    const i = S.sel, from = capAt(i), units = lineUnits(a, b);
+    if (!units) {
+      nope('Lines run along a row, a column or a diagonal.', a, b);
+      return;
+    }
+    const shape = GLYPHS[from];
+    const have = units.filter(u => shape.has(u)).length;
+    if (have !== 0 && have !== units.length) {
+      nope('Part of that line is already there.', a, b);
+      return;
+    }
+    const move = { type: have ? 'erase' : 'add', a, b };
+    const to = letterOf(applyMove(shape, move));
+    if (!to) {
+      nope('That would not leave a letter.', a, b);
+      return;
+    }
+    S.base[i] = to;
+    S.vis[i] = 0;
+    afterRush(i, { from, move });
+  }
+
+  function rushShuffle() {
+    if (S.done || S.mode !== 'rush') return;
+    const start = rushStart(S.seen, S.base.length);
+    S.base = [...start];
+    S.vis = S.base.map(() => 0);
+    S.sel = 0;
+    if (!S.seen.includes(start)) S.seen.push(start);
+    pick = null;
+    buildWord();
+    renderAll();
+    say('New letters.', 'idle');
+  }
+
+  function endRush() {
+    if (S.mode !== 'rush' || S.done) return;
+    stopClock();
+    S.running = false;
+    S.done = true;
+    S.left = 0;
+    pick = null;
+    const n = S.found.length, record = n > best;
+    if (record) { best = n; writeNum(STORE_BEST, best); }
+    paintDots();
+    renderMeta();
+    say('Time. ' + n + (n === 1 ? ' word.' : ' words.'), 'good');
+    closeDialog(sheet);
+    $('over-score').textContent = n;
+    $('over-unit').textContent = n === 1 ? 'word' : 'words';
+    $('over-best').textContent = record ? 'That’s a new best!' : best ? 'Your best is ' + best + '.' : 'No words this time.';
+    $('over-words').replaceChildren(...S.found.map((w, k) => {
+      const chip = el('span', 'chip', w);
+      chip.dataset.k = k % 5;
+      return chip;
+    }));
+    openDialog(over);
+    buzz([30, 60, 30]);
+  }
+
+  // ---- screens ----
+  function renderHome() {
+    $('stat-one').textContent = 'Level ' + (solved + 1);
+    $('stat-rush').textContent = best ? 'Best ' + best : '';
+  }
+
+  function show(v) {
+    view = v;
+    $('home').hidden = v !== 'home';
+    game.hidden = v === 'home';
+    game.classList.toggle('rush', v === 'rush');
+    if (v === 'home') {
+      stopClock();
+      clearFx();
+      renderHome();
+      startDemo();
+    } else {
+      stopDemo();
+      $('mode-name').textContent = NAMES[v];
+    }
+  }
+
+  // Open a mode. `state` resumes a game that was already under way.
+  function enter(mode, state) {
+    stopClock();
+    clearFx();
+    if (mode === 'one') {
+      if (state) one = state;
+      if (!one) one = freshOne(solved + 1);
+      S = one;
+    } else {
+      S = state || freshRush();
+    }
+    pick = null;
+    hintCursor = 0;
+    show(mode);
+    buildWord();
+    renderAll();
+    if (mode === 'one' && S.done) {
+      if (S.revealed) say('The word was ' + S.answer + '.', 'tip');
+      else say(PRAISE[solved % PRAISE.length], 'good');
+    } else if (mode === 'rush' && S.done) {
+      say('Time. ' + S.found.length + (S.found.length === 1 ? ' word.' : ' words.'), 'good');
+    } else {
+      say('');
+    }
+    if (mode === 'rush' && S.running) startClock();
+  }
+
+  function next() {
+    if (S.mode === 'rush') { enter('rush'); return; }
+    clearFx();
+    one = S = freshOne(solved + 1);
+    pick = null;
+    hintCursor = 0;
+    buildWord();
+    renderAll();
+    say('');
+  }
+
+  // ---- the dot pad ----
+  function padPoint(e) {
+    const pt = pad.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    return pt.matrixTransform(pad.getScreenCTM().inverse());
+  }
+  function dotAt(e) {
+    const pt = padPoint(e);
+    for (let p = 0; p < 9; p++) if (Math.hypot(pt.x - X(p), pt.y - Y(p)) <= 13) return p;
+    return null;
+  }
+  function moveBand(e) {
+    if (pick === null) return;
+    const pt = padPoint(e);
+    band.setAttribute('x1', X(pick));
+    band.setAttribute('y1', Y(pick));
+    band.setAttribute('x2', pt.x);
+    band.setAttribute('y2', pt.y);
+    band.setAttribute('visibility', 'visible');
+  }
+  function pressDot(p, canDrag) {
+    if (!S || S.done) return;
+    if (pick !== null && pick !== p) {
+      const a = pick;
+      pick = null;
+      drawLine(a, p);
+    } else if (pick === p) {
+      pick = null;
+    } else {
+      pick = p;
+      dragging = canDrag;
+    }
+    paintDots();
+  }
+  function endDrag(e, commit) {
+    if (!dragging) return;
+    dragging = false;
+    band.setAttribute('visibility', 'hidden');
+    const q = commit ? dotAt(e) : null;
+    if (q !== null && pick !== null && q !== pick) {
+      const a = pick;
+      pick = null;
+      drawLine(a, q);
+    }
+    paintDots();
+  }
+
+  function buildPad() {
+    const lattice = svg('g', { class: 'lattice' });
+    for (const l of ALL_LINES) {
+      if (l.units.length === 1) lattice.appendChild(svg('line', { x1: X(l.a), y1: Y(l.a), x2: X(l.b), y2: Y(l.b) }));
+    }
+    padG = svg('g', { class: 'spin' });
+    rejG = svg('g');
+    band = svg('line', { class: 'band', visibility: 'hidden' });
+    const layer = svg('g', { class: 'dots' });
+    for (let p = 0; p < 9; p++) {
+      const g = svg('g', {
+        class: 'dot', role: 'button', tabindex: '0',
+        'aria-label': 'Dot in row ' + (Math.floor(p / 3) + 1) + ', column ' + (p % 3 + 1)
+      });
+      g.appendChild(svg('circle', { class: 'hit', cx: X(p), cy: Y(p), r: 13 }));
+      g.appendChild(svg('circle', { class: 'halo', cx: X(p), cy: Y(p), r: 4 }));
+      g.appendChild(svg('circle', { class: 'peg', cx: X(p), cy: Y(p), r: 3.4 }));
+      g.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        pressDot(p, true);
+        if (dragging) moveBand(e);
+      });
+      g.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pressDot(p, false); }
+      });
+      layer.appendChild(g);
+      dots.push(g);
+    }
+    const at = (r, deg) => (50 + r * Math.sin(deg * Math.PI / 180)).toFixed(1) + ' ' + (52 - r * Math.cos(deg * Math.PI / 180)).toFixed(1);
+    const starPath = 'M' + Array.from({ length: 10 }, (_, k) => at(k % 2 ? 15.5 : 27, k * 36)).join(' L') + ' Z';
+    const rayPath = Array.from({ length: 12 }, (_, k) => 'M50 50 L' + at(46, k * 30 - 7) + ' L' + at(46, k * 30 + 7) + ' Z').join(' ');
+    const prize = svg('g', { class: 'prize' }), star = svg('g', { class: 'star' });
+    star.append(
+      svg('path', { class: 'under', d: starPath, transform: 'translate(0 3.5)' }),
+      svg('path', { class: 'body', d: starPath }),
+      svg('ellipse', { class: 'face', cx: 43, cy: 50, rx: 2.6, ry: 3.6 }),
+      svg('ellipse', { class: 'face', cx: 57, cy: 50, rx: 2.6, ry: 3.6 }),
+      svg('ellipse', { class: 'blush', cx: 37.5, cy: 56, rx: 3, ry: 2 }),
+      svg('ellipse', { class: 'blush', cx: 62.5, cy: 56, rx: 3, ry: 2 }),
+      svg('path', { class: 'smile', d: 'M44.5 57 Q50 63.5 55.5 57' })
+    );
+    prize.append(svg('path', { class: 'rays', d: rayPath }), star);
+    pad.append(lattice, padG, rejG, band, layer, prize);
+    window.addEventListener('pointermove', e => { if (dragging) moveBand(e); });
+    window.addEventListener('pointerup', e => endDrag(e, true));
+    window.addEventListener('pointercancel', e => endDrag(e, false));
+  }
+
+  // ---- the start screen's self-solving example: MOPD becomes WORD ----
+  function buildDemo() {
+    const box = $('demo');
+    box.style.setProperty('--n', 4);
+    box.appendChild(el('div', 'hl'));
+    demoG = [...'MOPD'].map((ch, i) => {
+      const t = el('div', 'tile still');
+      t.style.gridColumn = i + 1;
+      t.style.setProperty('--i', i);
+      t.dataset.k = i;
+      const s = svg('svg', { viewBox: '-3 -3 106 106' });
+      const g = svg('g', { class: 'spin' });
+      s.appendChild(g);
+      t.appendChild(s);
+      box.appendChild(t);
+      return g;
+    });
+  }
+  function stopDemo() {
+    clearTimeout(demoTimer);
+    demoTimer = 0;
+  }
+  function startDemo() {
+    stopDemo();
+    const box = $('demo');
+    // The chameleon turns the colour of whichever letter is changing.
+    const watch = (k, mood) => {
+      homeCham.dataset.k = k;
+      homeCham.classList.toggle('party', mood === 'happy');
+      homeCham.style.setProperty('--ly', '5px');
+      homeCham.style.setProperty('--lx', (2 * k - 3) + 'px');
+      if (homeCham.dataset.mood !== mood) feel(homeCham, mood);
+    };
+    const reset = () => demoG.forEach((g, i) => drawGlyph(g, GLYPHS['MOPD'[i]], null, 0, false, true));
+    const turnM = lively => drawGlyph(demoG[0], GLYPHS.M, null, 2, false, !lively);
+    const legP = lively => drawGlyph(demoG[2], GLYPHS.P, { type: 'add', a: 4, b: 8 }, 0, lively, false);
+    box.classList.remove('won');
+    if (calm.matches) {
+      reset();
+      turnM(false);
+      legP(false);
+      box.classList.add('won');
+      watch(2, 'happy');
+      return;
+    }
+    // Play it forwards, then undo each step in reverse so nothing jumps.
+    const legOff = () => drawGlyph(demoG[2], GLYPHS.R, { type: 'erase', a: 4, b: 8 }, 0, true, false);
+    const turnBack = () => {
+      drawGlyph(demoG[2], GLYPHS.P, null, 0, false, false);
+      drawGlyph(demoG[0], GLYPHS.M, null, 0, false, false);
+    };
+    reset();
+    const script = [
+      [() => {}, 1000],
+      [() => { turnM(true); watch(0, 'idle'); }, 1000],
+      [() => { legP(true); watch(2, 'idle'); }, 900],
+      [() => { box.classList.add('won'); watch(2, 'happy'); }, 2800],
+      [() => { box.classList.remove('won'); watch(3, 'idle'); }, 700],
+      [legOff, 500],
+      [turnBack, 500]
+    ];
+    let k = 0;
+    const step = () => {
+      const [fn, wait] = script[k];
+      fn();
+      k = (k + 1) % script.length;
+      demoTimer = setTimeout(step, wait);
+    };
+    step();
+  }
+
+  // ---- the menu sheet ----
+  function mini(ch, k, move) {
+    const s = svg('svg', { viewBox: '-3 -3 106 106', 'aria-hidden': 'true', 'data-k': k });
+    const g = svg('g', { class: 'spin snap' });
+    drawGlyph(g, GLYPHS[ch], move || null, move && move.type === 'rotate' ? move.turns : 0, false);
+    s.appendChild(g);
+    return s;
+  }
+  function openSheet() {
+    $('how-one').hidden = view === 'rush';
+    $('how-rush').hidden = view === 'one';
+    $('sec-one').hidden = view !== 'one';
+    $('sec-rush').hidden = view !== 'rush';
+    $('sec-nav').hidden = view === 'home';
+    if (view === 'one') {
+      $('act-reset').disabled = S.done || !changedCount();
+      $('act-reveal').disabled = S.done;
+      $('act-skip').textContent = S.done ? 'Next word' : 'Skip this word';
+    }
+    if (view === 'rush') $('act-shuffle').disabled = $('act-end').disabled = S.done;
+    $('solved-count').textContent = solved;
+    $('best-count').textContent = best;
+    openDialog(sheet);
+  }
+  function buildSheet() {
+    const demos = [
+      { from: 'N', to: 'Z', move: { type: 'rotate', turns: 1 }, label: 'Turn it' },
+      { from: 'F', to: 'E', move: { type: 'add', a: 6, b: 8 }, label: 'Add a line' },
+      { from: 'Q', to: 'O', move: { type: 'erase', a: 4, b: 8 }, label: 'Erase a line' }
+    ];
+    demos.forEach((d, k) => {
+      const box = el('div', 'demo');
+      const pair = el('div', 'pair');
+      pair.setAttribute('role', 'img');
+      pair.setAttribute('aria-label', d.from + ' becomes ' + d.to);
+      pair.append(mini(d.from, k + 2), el('span', '', '→'), mini(d.from, k + 2, d.move));
+      box.append(pair, el('span', '', d.label));
+      $('demos').appendChild(box);
+    });
+    Object.keys(GLYPHS).forEach((ch, k) => {
+      const cell = el('div', 'abc-cell');
+      const s = mini(ch, k % 5);
+      s.setAttribute('role', 'img');
+      s.removeAttribute('aria-hidden');
+      s.setAttribute('aria-label', 'Shape of the letter ' + ch);
+      cell.append(s, el('span', '', ch));
+      $('abc').appendChild(cell);
+    });
+    for (const d of [sheet, over]) d.addEventListener('click', e => { if (e.target === d) closeDialog(d); });
+    $('menu').addEventListener('click', openSheet);
+    $('home-how').addEventListener('click', openSheet);
+    $('sheet-close').addEventListener('click', () => closeDialog(sheet));
+    $('act-reset').addEventListener('click', () => { closeDialog(sheet); resetAll(); });
+    $('act-reveal').addEventListener('click', () => { closeDialog(sheet); reveal(); });
+    $('act-skip').addEventListener('click', () => { closeDialog(sheet); next(); });
+    $('act-shuffle').addEventListener('click', () => { closeDialog(sheet); rushShuffle(); });
+    $('act-end').addEventListener('click', () => { closeDialog(sheet); endRush(); });
+    $('act-home').addEventListener('click', () => { closeDialog(sheet); show('home'); });
+    $('over-again').addEventListener('click', () => { closeDialog(over); enter('rush'); });
+    $('over-home').addEventListener('click', () => { closeDialog(over); show('home'); });
+  }
+
+  // ---- start ----
+  function start(data) {
+    for (const key in FIRST_GAME) {
+      try { if (localStorage.getItem(key) === null) writeNum(key, readNum(FIRST_GAME[key])); } catch (e) { /* start from nothing */ }
+    }
+    solved = readNum(STORE);
+    best = readNum(STORE_BEST);
+    for (const c of document.querySelectorAll('.cham')) c.appendChild($('cham-art').content.cloneNode(true));
+    buildPad();
+    buildSheet();
+    buildDemo();
+
+    $('go-one').addEventListener('click', () => enter('one'));
+    $('go-rush').addEventListener('click', () => enter('rush'));
+    $('back').addEventListener('click', () => show('home'));
+    $('rot-l').addEventListener('click', () => turn(-1));
+    $('rot-r').addEventListener('click', () => turn(1));
+    $('mid').addEventListener('click', () => {
+      if (S.done) return;
+      if (S.mode === 'rush') { rushShuffle(); return; }
+      undoAt(S.sel);
+      pick = null;
+      afterOne(S.sel);
+    });
+    $('hint').addEventListener('click', hint);
+    $('next').addEventListener('click', next);
+
+    // Pick up where an open page left off, including one saved by the
+    // earlier single-mode version (a bare One Move puzzle).
+    const d = data || {};
+    const savedOne = usableOne(d.one) ? d.one : (!d.view && usableOne(d)) ? d : null;
+    if (savedOne) {
+      one = Object.assign({ n: 1, sel: 0, done: false, revealed: false, hint: -1 }, savedOne, { mode: 'one' });
+      used.add(one.answer);
+    }
+    if ((d.view === 'one' || (!d.view && savedOne)) && one) enter('one');
+    else if (d.view === 'rush' && usableRush(d.game)) enter('rush', d.game);
+    else show('home');
+
+    const hot = window.claude && window.claude.hot;
+    if (hot && hot.snapshot) hot.snapshot(() => ({ view, one, game: view === 'rush' ? S : null }));
+  }
+
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
