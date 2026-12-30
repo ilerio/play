@@ -1,0 +1,270 @@
+/* Money, the board and jobs: gates, wages, sponsors, prizes and building
+   work, what the board expects, and who gets hired and fired. */
+(function (root) {
+  'use strict';
+  var FL = root.FL = root.FL || {};
+  var Y = FL.Money = {}, W = FL.World, C = FL.Calendar, clamp = FL.clamp, exp = Math.exp;
+
+  /* The ledger's columns. Money in, then money out. */
+  Y.LINES = [['gate', 'Gate receipts'], ['spon', 'Sponsor'], ['tv', 'Television'], ['prize', 'Prize money'], ['sales', 'Players sold'], ['wages', 'Wages'], ['fees', 'Players bought'], ['staff', 'Staff and running costs'], ['works', 'Building work'], ['youth', 'Finding youngsters'], ['other', 'Other']];
+  Y.book = function (w, c, k, v) { var q = w.clubs[c]; q.cash = Math.round(q.cash + v); q.book[k] = Math.round((q.book[k] || 0) + v); };
+
+  /* ---------- Coming in ---------- */
+
+  Y.PRICES = [{ v: 0, t: 'Low', say: 'Fuller ground, happier fans.' }, { v: 1, t: 'Normal', say: 'What people expect.' }, { v: 2, t: 'High', say: 'More a head. Fans grumble.' }];
+  var PRICE = [0.78, 1, 1.24], PULL = [1.13, 1, 0.87];
+  Y.ticket = function (c) { return Math.round((7.5 + Math.max(0, c.rep - 54) * 0.5) * PRICE[c.price] * 2) / 2; };
+
+  /* How many would turn up, before the walls get in the way. */
+  Y.crowd = function (w, f, luck) {
+    var h = w.clubs[f.h], a = w.clubs[f.a], k = 7500 * exp((h.rep - 54) * 0.066) * 0.86 * Math.pow(clamp(h.mood, 15, 100) / 60, 0.4) * PULL[h.price];
+    k *= f.c === 'FR' ? 0.35 : f.c === 'CUP' ? 0.72 + 0.12 * f.rd : f.c === 'MER' ? 1.05 : h.div === 0 ? 1.04 : 0.96;
+    k *= clamp(1 + (a.rep - h.rep) * 0.007, 0.85, 1.22) * (W.derby(f.h, f.a) ? 1.2 : 1) * (1 + (luck || 0) * 0.05);
+    return Math.max(300, Math.round(Math.min(h.fac.seats * (f.c === 'FR' ? 0.6 : 0.995), k)));
+  };
+  /* Take the money at the gate. A neutral ground is shared. */
+  Y.gate = function (w, f) {
+    var r = W.rng(w), n = f.n ? Math.round(clamp((w.clubs[f.h].rep + w.clubs[f.a].rep) * 480 - 34000, 12000, 46000)) : Y.crowd(w, f, r.gauss()), v = n * (f.n ? 20 : Y.ticket(w.clubs[f.h]));
+    f.at = n;
+    if (f.n) { Y.book(w, f.h, 'gate', v * 0.35); Y.book(w, f.a, 'gate', v * 0.35); }
+    else if (f.c === 'CUP') { Y.book(w, f.h, 'gate', v * 0.6); Y.book(w, f.a, 'gate', v * 0.35); }
+    else Y.book(w, f.h, 'gate', v);
+    return n;
+  };
+
+  Y.TV = { 0: 1.9e6, 1: 0.6e6, '-1': 3.2e6 };
+  Y.sponsor = function (rep) { return W.round(330000 * exp((rep - 54) * 0.105)); };
+  Y.LEAGUE = [3.2e6, 0.7e6];
+  Y.CUPS = { CUP: [40000, 100000, 250000, 450000, 1200000], CUPL: 450000, MER: { G: 1.2e6, W: 180000, D: 60000, QF: 7e5, SF: 1.1e6, F: 1.8e6, C: 3.2e6 } };
+  Y.finish = function (div, place) { return Math.round(Y.LEAGUE[div] * (17 - place) / 16); };
+
+  /* What a normal year brings in. */
+  Y.expect = function (w, c) {
+    var q = w.clubs[c], gate = Math.min(q.fac.seats, 7500 * exp((q.rep - 54) * 0.066) * 0.86) * Y.ticket(q) * 16.5;
+    return gate + Y.sponsor(q.rep) + Y.TV[q.div] + (q.div < 0 ? 3e6 : Y.LEAGUE[q.div] * 0.53) + (q.rep > 72 ? 1.4e6 : 60000);
+  };
+
+  /* ---------- Going out ---------- */
+
+  Y.wages = function (w, c) {
+    var s = 0;
+    W.squad(w, c).forEach(function (p) { s += p.loan ? p.wage * p.loan.share : p.wage; });
+    W.away(w, c).forEach(function (p) { s += p.wage * (1 - p.loan.share); });
+    W.kids(w, c).forEach(function (p) { s += p.wage; });
+    return Math.round(s);
+  };
+  Y.upkeep = function (q) { return (q.fac.tr + q.fac.yo) * 55000 + q.fac.md * 35000 + q.fac.seats * 14; };
+  Y.staff = function (w, c) { return Y.expect(w, c) * 0.155 + Y.upkeep(w.clubs[c]) + (c === w.you.club ? w.you.scouts.reduce(function (s, q) { return s + q.wage * 52; }, 0) : 0); };
+
+  /* ---------- Building ---------- */
+
+  Y.WORKS = [
+    { k: 'seats', t: 'Stadium', say: 'More seats, if you can fill them.' }, { k: 'tr', t: 'Training ground', say: 'Everybody improves faster.' },
+    { k: 'yo', t: 'Academy', say: 'Better youngsters every March.' }, { k: 'md', t: 'Medical room', say: 'Shorter injuries, and fewer.' }
+  ];
+  /* The next step up: { to, cost, weeks } or null at the top. */
+  Y.upgrade = function (q, k) {
+    if (k === 'seats') { var add = q.fac.seats < 12000 ? 2000 : q.fac.seats < 25000 ? 3500 : 5000; return q.fac.seats >= 80000 ? null : { to: q.fac.seats + add, cost: W.round(add * (190 + q.fac.seats * 0.012)), weeks: 14 + Math.round(add / 500) }; }
+    var n = q.fac[k]; return n >= 10 ? null : { to: n + 1, cost: W.round((k === 'md' ? 130000 : 190000) * Math.pow(1.42, n)), weeks: 8 + n * 2 };
+  };
+  Y.build = function (w, c, k) {
+    var q = w.clubs[c], u = Y.upgrade(q, k);
+    if (!u) return 'There is nothing left to build.';
+    if (q.works.some(function (x) { return x.k === k; })) return 'The builders are already on it.';
+    if (q.works.length >= 2) return 'The builders can only do two jobs at once.';
+    if (q.cash < u.cost) return 'The club does not have the money.';
+    Y.book(w, c, 'works', -u.cost); q.works.push({ k: k, to: u.to, left: u.weeks, of: u.weeks });
+    return '';
+  };
+
+  /* How far into the red the bank lets a club go. Gates come in from August
+     to May and wages go out all year, so a dip in the summer is normal. */
+  Y.credit = function (w, c) { return W.round(Y.expect(w, c) * 0.12); };
+
+  /* ---------- Every Monday ---------- */
+
+  Y.weekly = function (w) {
+    var done = [], r = W.rng(w);
+    w.clubs.forEach(function (q) {
+      Y.book(w, q.id, 'wages', -Y.wages(w, q.id)); Y.book(w, q.id, 'staff', -Y.staff(w, q.id) / 52);
+      Y.book(w, q.id, 'spon', (q.spon ? q.spon.v : Y.sponsor(q.rep)) / 52); Y.book(w, q.id, 'tv', Y.TV[q.div] / 52);
+      if (q.div < 0) Y.book(w, q.id, 'gate', Math.min(q.fac.seats, 7500 * exp((q.rep - 54) * 0.066) * 0.86) * Y.ticket(q) * 17 / 52 + 3e6 / 52);
+      q.works = q.works.filter(function (x) { if (--x.left > 0) return true; q.fac[x.k] = x.to; if (q.id === w.you.club) done.push(x); return false; });
+      // fans drift back to an even temper, and prices nudge them
+      q.mood = Math.round(clamp(q.mood + (58 - q.mood) * 0.02 + [0.35, 0, -0.45][q.price], 5, 99) * 10) / 10;
+      // computer clubs put spare money into bricks
+      if (q.id !== w.you.club && w.day % 28 === 0 && !q.works.length && q.cash > Y.expect(w, q.id) * 0.22) {
+        var k = r.pick(['tr', 'yo', 'md', 'seats']), u = Y.upgrade(q, k), cap = clamp(2 + (q.rep - 52) / 3.1, 1, 10);
+        if (u && u.cost < (q.cash - Y.expect(w, q.id) * 0.12) * 0.6 && (k === 'seats' ? q.fac.seats < 7500 * exp((q.rep - 54) * 0.066) * 1.05 : q.fac[k] < cap)) Y.build(w, q.id, k);
+      }
+    });
+    return done;
+  };
+  /* Instalments that fall due today. */
+  Y.dues = function (w) {
+    var left = [];
+    w.owed.forEach(function (o) { if (o.d > w.day) { left.push(o); return; } Y.book(w, o.f, 'fees', -o.v); Y.book(w, o.t, 'sales', o.v); });
+    if (left.length !== w.owed.length) w.owed = left;
+  };
+
+  /* Share out the season's prizes. */
+  Y.prizes = function (w) {
+    [0, 1].forEach(function (d) { C.table(w, 'L' + d).forEach(function (t, i) { Y.book(w, t.c, 'prize', Y.finish(d, i + 1)); }); });
+  };
+  Y.cupMoney = function (w, f) {
+    if (f.c === 'CUP') { Y.book(w, f.w, 'prize', Y.CUPS.CUP[f.rd]); if (f.rd === 4) Y.book(w, f.w === f.h ? f.a : f.h, 'prize', Y.CUPS.CUPL); }
+    else if (f.c === 'MER') {
+      var m = Y.CUPS.MER;
+      if (f.g !== undefined) { if (f.s[0] === f.s[1]) { Y.book(w, f.h, 'prize', m.D); Y.book(w, f.a, 'prize', m.D); } else Y.book(w, f.s[0] > f.s[1] ? f.h : f.a, 'prize', m.W); if (f.rd === 0) { Y.book(w, f.h, 'prize', m.G); Y.book(w, f.a, 'prize', m.G); } }
+      else if (f.leg !== 1) { if (f.rd === 'F') { Y.book(w, f.w, 'prize', m.C); Y.book(w, f.w === f.h ? f.a : f.h, 'prize', m.F); } else { Y.book(w, f.w, 'prize', f.rd === 'QF' ? m.SF : m.F * 0.5); Y.book(w, f.w === f.h ? f.a : f.h, 'prize', f.rd === 'QF' ? m.QF : m.SF); } }
+    }
+  };
+
+  /* Budgets for the year. For computer clubs, and as the board's offer to you. */
+  Y.budget = function (w, c, bold) {
+    var q = w.clubs[c], e = Y.expect(w, c), bill = Y.wages(w, c), k = bold === undefined ? 1 : [0.86, 1, 1.18][bold + 1];
+    var spare = q.cash - bill * 7 - w.owed.reduce(function (s, o) { return s + (o.f === c ? o.v : o.t === c ? -o.v * 0.8 : 0); }, 0);
+    // your board always finds something to spend, more if you promise more
+    if (bold !== undefined && q.cash > -e * 0.1) spare = Math.max(spare * [0.7, 1, 1.15][bold + 1], e * [0.05, 0.11, 0.2][bold + 1]) / 0.62 / k * (spare * 0.62 > e * 0.11 ? 0.62 * k : 1);
+    return { bill: Math.round(Math.max(e * 0.565 / 52 * (0.94 + 0.06 * k), Math.min(bill * 1.02, e * 0.70 / 52)) * (q.cash < 0 ? 0.82 : 1)), fees: spare > 0 ? W.round(spare * 0.62 * k) : 0 };
+  };
+  Y.newYear = function (w) {
+    w.clubs.forEach(function (q) {
+      q.last = q.book; q.book = {};
+      if (q.id !== w.you.club) {
+        // somebody rich turns up before a club goes under
+        var e = Y.expect(w, q.id);
+        if (q.cash < -e * 0.35) Y.book(w, q.id, 'other', -q.cash + e * 0.05);
+        // and owners take their share out of a club that cannot spend it
+        if (q.cash > e * 0.36) Y.book(w, q.id, 'other', -(q.cash - e * 0.36) * 0.7);
+        var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees; q.spon = null;
+      }
+    });
+  };
+  /* Move money between the two budgets: a year's wages costs a year's wages. */
+  Y.shift = function (w, v) { var q = W.mine(w); if (v > 0 ? q.fees < v : q.bill + v / 52 < Y.wages(w, q.id)) return false; q.fees = Math.round(q.fees - v); q.bill = Math.round(q.bill + v / 52); return true; };
+
+  /* Three sponsors to choose from: safe, by results, or a long deal. */
+  Y.sponsors = function (w, r) {
+    var v = Y.sponsor(W.mine(w).rep), N = ['Hexley Tools', 'Lumo Lamps', 'Fipwell Bread', 'Tandry Bikes', 'Orbel Radio', 'Quillfish', 'Volt & Vane', 'Fernwax', 'Northglow', 'Pebblebank', 'Otterly Tea', 'Marrowby Paint'], n = r.shuffle(N.slice());
+    return [{ n: n[0], v: W.round(v * 1.04), yrs: 1, win: 0 }, { n: n[1], v: W.round(v * 0.78), yrs: 1, win: W.round(v * 0.026) }, { n: n[2], v: W.round(v * 0.97), yrs: 3, win: 0 }];
+  };
+
+  /* ---------- The board ---------- */
+
+  /* Where a club ought to finish, going by its size. */
+  Y.rank = function (w, c) { var q = w.clubs[c], n = 1; w.clubs.forEach(function (x) { if (x.div === q.div && x.id !== c && x.rep > q.rep) n++; }); return n; };
+  Y.aim = function (div, n) {
+    if (div === 0) return n <= 1 ? 'Win the title' : n <= 4 ? 'Finish in the top four' : n <= 8 ? 'Finish in the top half' : n <= 11 ? 'Finish in mid-table' : 'Stay up';
+    return n <= 1 ? 'Win the division' : n <= 3 ? 'Win promotion' : n <= 6 ? 'Challenge for promotion' : n <= 10 ? 'Finish in the top half' : 'Stay clear of the bottom';
+  };
+  function rung(div, n) { var l = div === 0 ? [1, 4, 8, 11, 13] : [1, 3, 6, 10, 14]; for (var i = 0; i < l.length; i++) if (n <= l[i]) return i; return l.length - 1; }
+  Y.goals = function (w) {
+    var q = W.mine(w), at = rung(q.div, Y.rank(w, q.id) + 1), l = q.div === 0 ? [1, 4, 8, 11, 13] : [1, 3, 6, 10, 14], out = [];
+    [-1, 0, 1].forEach(function (b) { var i = clamp(at - b, 0, l.length - 1), g = { bold: b, place: l[i], t: Y.aim(q.div, l[i]), b: Y.budget(w, q.id, b) }; if (!out.some(function (o) { return o.place === g.place; })) out.push(g); });
+    return out;
+  };
+  Y.setGoal = function (w, g) { var q = W.mine(w); w.you.goal = { place: g.place, bold: g.bold, t: g.t, s: W.season(w), cup: q.rep > 72 ? 3 : q.rep > 62 ? 2 : 1 }; q.bill = Math.max(g.b.bill, Y.wages(w, q.id)); q.fees = g.b.fees; w.you.conf = clamp(w.you.conf + [3, 0, -2][g.bold + 1], 30, 90); };
+
+  Y.word = function (v) { return v >= 80 ? 'Delighted' : v >= 62 ? 'Pleased' : v >= 45 ? 'Satisfied' : v >= 30 ? 'Worried' : v >= 16 ? 'Losing patience' : 'About to act'; };
+
+  /* How strong a side is, for working out what was expected. */
+  function might(w, c) { var men = W.squad(w, c).map(function (p) { return p.r; }).sort(function (a, b) { return b - a; }).slice(0, 14); return men.reduce(function (s, v) { return s + v; }, 0) / (men.length || 1); }
+  Y.might = might;
+  Y.odds = function (w, f) { return 1 / (1 + exp(-(might(w, f.h) - might(w, f.a) + (f.n ? 0 : 2.6)) / 7.5)); };
+
+  /* A result, seen from the boardroom and the stands. */
+  Y.felt = function (w, f) {
+    if (f.c === 'FR') return;
+    var e = Y.odds(w, f), got = f.s[0] > f.s[1] ? 1 : f.s[0] < f.s[1] ? 0 : 0.5, big = W.derby(f.h, f.a) ? 1.6 : 1, k = f.c === 'CUP' ? 0.8 : f.c === 'MER' ? 0.9 : 1, you = w.you;
+    [[f.h, got - e], [f.a, e - got]].forEach(function (q) {
+      var c = w.clubs[q[0]]; c.mood = Math.round(clamp(c.mood + q[1] * 5.5 * big, 5, 99) * 10) / 10;
+      if (q[0] === you.club) { you.conf = clamp(you.conf + q[1] * 5.2 * k * big + (got === 0.5 ? 0.15 : 0), 0, 100); you.rep = clamp(you.rep + q[1] * 0.16, 10, 99); }
+      else c.boss.hot = clamp(c.boss.hot * 0.985 - q[1] * 5, -30, 60);
+    });
+  };
+
+  /* Monday morning in the boardroom. Returns '', 'warn' or 'sack'. */
+  Y.board = function (w) {
+    var you = w.you, q = W.mine(w), g = you.goal, t;
+    if (!q) return '';
+    if (g && w.fx.some(function (f) { return f.c === 'L' + q.div && f.s; })) {
+      t = clamp(58 + (g.place - C.place(w, q.id)) * 2.6 + (q.mood - 58) * 0.2, 6, 92);
+      you.conf += (t - you.conf) * 0.035;
+    }
+    if (q.cash < -Y.credit(w, q.id)) you.conf -= 0.9;
+    you.conf = Math.round(clamp(you.conf, 0, 100) * 10) / 10;
+    if (you.conf < 9 && w.day - you.since > 70) return 'sack';
+    if (you.conf < 24 && !you.warn) { you.warn = 1; return 'warn'; }
+    if (you.conf > 40) you.warn = 0;
+    return '';
+  };
+
+  /* The verdict at the end of the season. Returns { t, d: change }. */
+  Y.verdict = function (w) {
+    var you = w.you, g = you.goal, q = W.mine(w), n, d, cup;
+    if (!q || !g) return null;
+    n = C.place(w, q.id); cup = C.cupRun(w, q.id);
+    d = n <= g.place ? 12 + Math.min(8, (g.place - n) * 1.5) + (g.bold > 0 ? 5 : 0) : -Math.min(30, 7 + (n - g.place) * 3.2);
+    if (cup.n === 5) d += 14; else if (cup.n > g.cup) d += 4;
+    if (w.mer.won === q.id) d += 20;
+    you.conf = clamp(Math.round(you.conf + d), 0, 100); you.rep = clamp(you.rep + d * 0.22, 10, 99);
+    return { place: n, d: d, ok: n <= g.place, t: n <= g.place ? 'You were asked to ' + low(g.t) + ' and came ' + nth(n) + '. The board are ' + (d > 18 ? 'thrilled.' : 'pleased.') : 'You were asked to ' + low(g.t) + ' and came ' + nth(n) + '. The board expected more.' };
+  };
+  function low(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  function nth(n) { var t = n % 100; return n + (t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); }
+  Y.nth = nth;
+
+  /* Reputation follows results, slowly. Once a year. */
+  Y.renown = function (w) {
+    [0, 1].forEach(function (d) {
+      C.table(w, 'L' + d).forEach(function (t, i) {
+        var c = w.clubs[t.c], want = d === 0 ? 80 - i * 1.15 : 65.5 - i * 0.85;
+        c.rep = Math.round(clamp(c.rep + clamp((want - c.rep) * 0.12, -1.5, 1.5) + (c.base - c.rep) * 0.05 + (w.cup.won === c.id ? 0.7 : 0) + (w.mer.won === c.id ? 1 : 0), 48, 88) * 100) / 100;
+      });
+    });
+    w.clubs.forEach(function (c) { if (c.div < 0) c.rep = Math.round(clamp(c.rep + (c.base - c.rep) * 0.15 + (w.mer.won === c.id ? 0.8 : 0), 60, 90) * 100) / 100; });
+  };
+
+  /* ---------- Jobs ---------- */
+
+  /* Other clubs lose patience too. Returns [{ c, was, now }]. */
+  Y.sackings = function (w) {
+    var r = W.rng(w), out = [];
+    if (W.sday(w) < 100 || W.sday(w) > 325) return out;
+    w.clubs.forEach(function (c) {
+      if (c.id === w.you.club || c.div < 0 || w.day - c.boss.on < 120) return;
+      if (c.boss.hot > 17 && r.chance(0.10 + (c.boss.hot - 17) * 0.012)) { var was = c.boss, n = W.person0(r); c.boss = { f: n.first, l: n.last, on: w.day, hot: 0 }; c.mood = Math.min(99, c.mood + 6); out.push({ c: c.id, was: was, now: c.boss }); }
+    });
+    return out;
+  };
+  /* Clubs that would have you, best first. */
+  Y.suitors = function (w, n, low) {
+    var you = w.you, r = W.rng(w), l = w.clubs.filter(function (c) { return c.div >= 0 && c.id !== you.club && c.rep <= you.rep + 14 && (low || c.rep > you.rep - 4); });
+    if (l.length < n) l = w.clubs.filter(function (c) { return c.div >= 0 && c.id !== you.club; }).sort(function (a, b) { return a.rep - b.rep; }).slice(0, 6);
+    return r.shuffle(l).slice(0, n).sort(function (a, b) { return b.rep - a.rep; }).map(function (c) { return c.id; });
+  };
+  /* Pack your things: the spell goes in the book. */
+  Y.leave = function (w, why) {
+    var you = w.you, q = W.mine(w), sp = you.spells[you.spells.length - 1];
+    if (!q) return;
+    if (sp && sp.to === null) { sp.to = w.day; sp.why = why; }
+    q.price = 1; q.plan = 'even'; q.hard = 1; q.spon = q.spon && q.spon.yrs > 1 ? q.spon : null; q.boss = Object.assign(W.person0(W.rng(w)), {}); q.boss = { f: q.boss.first, l: q.boss.last, on: w.day, hot: 0 };
+    var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees;
+    W.squad(w, q.id).forEach(function (p) { p.vow = null; p.foc = ''; p.learn = null; p.sulk = 0; p.lift = 0; });
+    w.deals = []; you.club = -1; you.goal = null; you.know = {}; you.scouts = []; delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
+  };
+  Y.join = function (w, c) {
+    var you = w.you, q = w.clubs[c], r = W.rng(w), n, i;
+    if (you.club >= 0) Y.leave(w, 'Moved to ' + W.name(w, c));
+    you.club = c; you.since = w.day; you.conf = 60; you.warn = 0; you.offers = [];
+    you.rep = Math.max(you.rep, Math.round(q.rep * 0.75));
+    you.spells.push({ c: c, from: w.day, to: null, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, cups: 0 });
+    you.scouts = [];
+    for (i = 0; i < 2; i++) { n = W.person0(r); you.scouts.push({ n: n.first + ' ' + n.last, sk: r.int(1, 3), wage: 0, at: i ? 'L1' : 'L0', pos: '', age: 0, weeks: 0 }); you.scouts[i].wage = 300 + you.scouts[i].sk * 250; }
+    q.xi = []; q.bench = []; q.take = { corner: 0, freekick: 0, penalty: 0 }; q.tac = FL.Tactics.create(q.tac.formation); q.boss = { f: you.f, l: you.l, on: w.day, hot: 0 }; q.price = 1; q.plan = 'even'; q.hard = 1;
+    W.squad(w, c).forEach(function (p) { p.list = 0; p.talk = -99; p.want = ''; });
+    var l = W.squad(w, c).filter(function (p) { return !p.loan && W.age(w, p) > 24; }).sort(function (a, b) { return b.per.pro + b.per.loy + b.r * 0.4 - (a.per.pro + a.per.loy + a.r * 0.4); });
+    q.cap = l[0] ? l[0].id : 0;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

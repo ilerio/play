@@ -1,0 +1,311 @@
+/* The manager's office: the frame round every career screen, the calendar
+   that runs a day at a time, saving, and small helpers all the screens share.
+
+   Screens register themselves with O.page(name, title, draw); draw returns
+   an element. Nothing here decides anything about football: it asks
+   js/career and shows the answer. */
+(function (root) {
+  'use strict';
+  var FL = root.FL = root.FL || {};
+  var UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, S = FL.Saves;
+  var O = FL.Office = { w: null, slot: 0, at: 'home', see: {}, pages: {}, order: [], busy: false, node: null };
+
+  O.page = function (name, title, draw, needs) { O.pages[name] = { t: title, draw: draw, job: needs !== false }; O.order.push(name); };
+
+  /* ---------- Small things shared by every screen ---------- */
+
+  O.own = function (p) { return W.owner(p) === O.w.you.club; };
+  O.open = function (fn) { return function (e) { if (e) e.stopPropagation(); fn(); }; };
+  O.man = function (p, text) { return el('button.link', { onclick: O.open(function () { O.player(p.id); }), 'data-key': 'p' + p.id }, text || W.full(p)); };
+  O.team = function (c, short) { if (c < 0) return el('span.dim', 'No club'); var q = W.club(O.w, c); return el('button.link.club' + (c === O.w.you.club ? '.mine' : ''), { onclick: O.open(function () { O.club(c); }), 'data-key': 'c' + c }, FL.crest(q, 20), el('span', short ? q.short : q.name)); };
+  O.tone = function (r) { var c = W.mine(O.w), b = c ? c.rep : 62; return r >= b + 4 ? 'good' : r < b - 5 ? 'low' : 'mid'; };
+  O.plus = function (n) { return n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : '0'; };
+  O.span = function (q) { return q ? (q[0] === q[1] ? String(q[0]) : q[0] + '\u2013' + q[1]) : '?'; };
+  O.rating = function (p) { var q = M.rated(O.w, p); return el('b.' + O.tone((q[0] + q[1]) / 2), O.span(q)); };
+  O.hope = function (p) { var q = M.promise(O.w, p); return q ? el('span' + (W.age(O.w, p) < 28 && q[1] > (W.mine(O.w) || { rep: 62 }).rep + 6 ? '.good' : ''), O.span(q)) : el('span.dim', '?'); };
+  O.mood = function (p) { return el('span.' + UI.tone(p.mor, 64, 38), P.word(p.mor)); };
+  O.legs = function (p) { return el('span.legs', UI.bar(p.cond, UI.tone(p.cond, 80, 60)), Math.round(p.cond)); };
+  O.last5 = function (p) { var l = p.st.l5, v = l.reduce(function (a, b) { return a + b; }, 0) / (l.length || 1); return l.length ? el('span.' + UI.tone(v, 7, 5.9), v.toFixed(1)) : el('span.dim', '\u2013'); };
+  O.flag = function (p) { var o = P.out(O.w, p); return o ? el('i.flag.bad', p.inj ? P.back(O.w, p) : 'Banned') : p.want ? el('i.flag.bad', 'Wants out') : p.list === 1 ? el('i.flag', 'For sale') : p.list === 2 ? el('i.flag', 'Loan list') : p.loan ? el('i.flag', 'On loan') : p.cond < 62 ? el('i.flag', 'Tired') : null; };
+  O.chips = function (run) { return el('span.run', { role: 'img', 'aria-label': 'Last matches: ' + run.join(' ') }, run.slice(-5).map(function (r) { return el('i.' + { W: 'w', D: 'd', L: 'l' }[r], r); })); };
+  /* His division and, once a ball has been kicked, his place in it. */
+  O.begun = function (d) { return O.w.fx.some(function (f) { return f.c === 'L' + d && f.s; }); };
+  O.where = function (c, short) { var q = O.w.clubs[c], n = q.div < 0 ? '' : C.SHORT['L' + q.div]; return q.div < 0 ? FL.CLUBS[c].nation : O.begun(q.div) ? (short ? n.split(' ')[0] : n) + ', ' + UI.nth(C.place(O.w, c)) : n; };
+  O.runOf = function (c) { return O.w.clubs[c].run.map(function (v) { return v > 0 ? 'W' : v < 0 ? 'L' : 'D'; }); };
+  O.panel = function (title, body, more, cls) { return el('section.panel' + (cls ? '.' + cls : ''), el('header', el('h2', title), more || null), body); };
+  O.fact = function (k, v) { return el('div.fact', el('dt', k), el('dd', v)); };
+  O.facts = function (l) { return el('dl.facts', l.map(function (q) { return q ? O.fact(q[0], q[1]) : null; })); };
+  O.POS = [{ v: '', t: 'All' }, { v: 'GK', t: 'Keepers' }, { v: 'CB', t: 'Centre-backs' }, { v: 'FB', t: 'Full-backs' }, { v: 'CM', t: 'Midfielders' }, { v: 'WM', t: 'Wingers' }, { v: 'ST', t: 'Strikers' }];
+  var RANK = { GK: 0, CB: 1, FB: 2, CM: 3, WM: 4, ST: 5 };
+  O.rank = function (p) { return RANK[p.pos] * 100 - p.r; };
+
+  /* A dialog over the top. body can be a function that is asked again each
+     time box.paint() is called. */
+  O.sheet = function (title, body, actions, cls) {
+    var inner = el('div.inner'), foot = el('div.actions'), box = el('section.sheet' + (cls || ''), { role: 'dialog', 'aria-label': title }, title ? el('h2', title) : null, inner, foot);
+    box.paint = function () { var top = over.scrollTop; UI.redraw(over, draw); over.scrollTop = top; };
+    function draw() {
+      UI.clear(inner); UI.clear(foot);
+      var b = typeof body === 'function' ? body(box) : body, a = typeof actions === 'function' ? actions(box) : actions;
+      [].concat(b).forEach(function (n) { if (n) inner.append(n); }); [].concat(a || []).forEach(function (n) { if (n) foot.append(n); });
+      if (box.after) box.after();
+    }
+    var over = el('div.overlay.over', box);
+    over.repaint = box.paint; box.paint();
+    // a press beside it, or a pull down on it, is the same as its own way out
+    function back() { var b = box.querySelector('[data-back]'); if (b) b.click(); }
+    over.addEventListener('pointerdown', function (e) { if (e.target === over) back(); });
+    if (box.querySelector('[data-back]')) UI.swipe(over, box, back);
+    UI.show(over, true);
+    return box;
+  };
+  O.shut = function () { UI.close(); O.fresh(); };
+  O.back = function (t) { return el('button', { onclick: O.shut, 'data-back': true, 'data-key': 'back' }, t || 'Close'); };
+  /* Something changed: draw everything on show again, and save. */
+  O.fresh = function () { if (!O.node) return; O.paint(); UI.stack.forEach(function (n) { if (n.repaint) n.repaint(); }); O.keep(); };
+
+  /* ---------- Saving ---------- */
+
+  O.keep = function (now) {
+    clearTimeout(O.keepT); if (!O.w || !O.slot) return;
+    var go = function () { O.keepT = 0; var e = S.save(O.slot, O.w); if (e && e !== O.keepE) UI.toast(e); O.keepE = e; };
+    if (now) go(); else O.keepT = setTimeout(go, 900);
+  };
+  // as the page is put away there may be no later chance
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pagehide', function () { if (O.keepT) O.keep(true); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && O.keepT) O.keep(true); });
+  }
+
+  /* Where a career is kept, in a sentence: in this browser, and in some
+     places with a second copy that follows the player about (career/cloud.js). */
+  O.WHY = { away: 'The copy kept online cannot be reached just now.', full: 'There is no room left online for a copy.', torn: 'The copy kept online is damaged.', newer: 'The copy kept online was made by a newer version of the game. Load the page again to use it.',
+    big: 'This career has grown too big to keep a copy of online.', room: 'There is no room in this browser for another career.' };
+  O.kept = function (slot) {
+    var c = FL.Cloud, word = c ? c.word(slot) : '', here = S.lasting(), file = FL.Host.canSave();
+    if (word === 'same') return here ? 'Saved in this browser as you go, with a copy kept online for your Claude account.' : 'This browser will not keep anything for the game, but a copy is kept online for your Claude account as you go.';
+    if (word === 'ahead') return 'Saved' + (here ? ' in this browser' : '') + '. The copy kept online is a little behind and will catch up in a moment.';
+    if (word === 'clash') return 'Saved' + (here ? ' in this browser' : '') + '. The copy kept online is a different one: choose between them at the title screen.';
+    if (word) return 'Saved' + (here ? ' in this browser' : '') + '. ' + (O.WHY[word] || O.WHY.away) + (word === 'away' ? ' It will catch up when it can.' : '');
+    if (!here) return 'This browser will not keep anything for the game, so this career lasts only until the page is closed.' + (file ? ' Save it to a file to keep it.' : '');
+    if (c && c.state === 'looking') return 'Saved in this browser as you go.';
+    if (FL.Host.framed) return 'Saved in this browser only, as you go.' + (file ? ' A file is the way to keep it safe or take it elsewhere.' : '');
+    return 'Saved in slot ' + slot + ' by itself as you go.';
+  };
+  /* The same about all of them, for under the list. Nothing to add when
+     the game is simply open in a browser that keeps things. */
+  O.keptAll = function () {
+    var c = FL.Cloud, here = S.lasting(), file = FL.Host.canSave();
+    if (c && c.state === 'on') return 'Careers are saved in this browser as you go, and a copy of each is kept online for your Claude account, so they follow you to another browser or device.' + (file ? ' A file is yours whatever happens.' : '');
+    if (c && c.state === 'looking') return 'Looking for copies kept online for your Claude account\u2026';
+    if (!here) return 'This browser will not keep anything for the game, so careers last only until the page is closed.' + (file ? ' Save one to a file to keep it.' : '');
+    if (FL.Host.framed) return 'Careers are saved in this browser only.' + (file ? ' Save one to a file to keep it safe or to take it elsewhere.' : ' Clearing the browser\u2019s data would lose them.');
+    return '';
+  };
+
+  /* ---------- The frame ---------- */
+
+  O.IDLE = { frame: function () { /* the office covers the pitch, so nothing is drawn */ } };
+
+  O.enter = function (w, slot) {
+    O.w = w; O.slot = slot || O.slot; O.at = 'home'; O.see = {}; O.busy = false;
+    // from here on the copy in this browser is the one being played, whatever turns up elsewhere
+    if (FL.Cloud) FL.Cloud.open = O.slot;
+    O.show();
+  };
+  O.show = function () {
+    FL.app.scene = O.IDLE; FL.app.input.enabled = false; FL.app.input.release(); FL.Hud.board = null;
+    O.node = el('div.office', { 'aria-label': 'Office' }); UI.show(O.node); O.paint(); UI.focus(O.node.querySelector('.go'));
+  };
+
+  function shade(h) { var n = parseInt(h.slice(1), 16), l = (0.30 * (n >> 16) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)) / 255; return l > 0.52 ? '#10151f' : '#ffffff'; }
+
+  /* The date, set in lamps like the scoreboard at the ground. */
+  O.clock = function () {
+    var q = W.date(O.w.day), t = q.wd + ' ' + q.d + ' ' + q.m, w = FL.textWidth('WWW 00 WWW'), c = el('canvas.clock', { role: 'img', 'aria-label': t + ' ' + q.y }), x;
+    c.width = w + 6; c.height = 13; x = c.getContext('2d'); x.fillStyle = '#05080f'; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = '#141c2c'; for (var i = 3; i < c.width - 3; i += 2) for (var j = 3; j < 10; j += 2) x.fillRect(i, j, 1, 1);
+    FL.text(x, t, 3 + Math.floor((w - FL.textWidth(t)) / 2), 3, '#ffd84a');
+    return c;
+  };
+  O.ahead = function () {
+    var w = O.w, c = w.you.club, f = c >= 0 && C.next(w, c), n;
+    if (c < 0) return 'Looking for a club';
+    if (!f) return C.window(w) ? 'Window shuts in ' + UI.count(C.shuts(w), 'day') : 'No match fixed';
+    n = f.d - w.day; return (f.h === c ? 'v ' : 'at ') + W.name(w, f.h === c ? f.a : f.h) + (n ? n === 1 ? ' tomorrow' : ' in ' + n + ' days' : ' today');
+  };
+  O.nextWord = function () { var w = O.w; return O.busy ? 'Stop' : N.must(w).length ? 'Answer first' : K.mine(w) ? 'Match day' : 'Continue'; };
+
+  function top() {
+    var w = O.w, c = w.you.club, q = W.mine(w), k = c >= 0 && W.club(w, c);
+    var bill = c >= 0 ? Y.wages(w, c) : 0;
+    return el('header.topbar',
+      el('button.badge', { style: c >= 0 ? 'background:' + k.kit.shirt + ';color:' + shade(k.kit.shirt) : '', onclick: function () { O.go(c >= 0 ? 'club' : 'home'); }, 'data-key': 'badge' }, c >= 0 ? FL.crest(k, 44) : null, el('span', el('strong', c >= 0 ? k.name : w.you.f + ' ' + w.you.l), el('small', c >= 0 ? O.where(c) : 'Out of work'))),
+      el('div.when', O.clock(), el('small', O.ahead())),
+      c >= 0 ? el('dl.purse', el('div', el('dt', 'To spend on fees'), el('dd', UI.money(q.fees))), el('div', el('dt', 'Wages a week'), el('dd' + (bill > q.bill ? '.bad' : ''), UI.money(bill), el('small', ' of ' + UI.money(q.bill)))), el('div', el('dt', 'In the bank'), el('dd' + (q.cash < -Y.credit(w, c) ? '.bad' : ''), UI.money(q.cash)))) : el('div.purse'),
+      UI.narrow() ? null : go(''));
+  }
+  /* On with the calendar. On a phone it has a line of its own and says what is next. */
+  function go(what) {
+    var w = O.w, c = w.you.club, f = c >= 0 && C.next(w, c);
+    return el('button.go' + (f && f.d === w.day && !N.must(w).length ? '.now' : ''), { onclick: O.next, 'data-key': 'go', 'data-first': true }, el('span', O.nextWord()), what ? el('small', what) : null);
+  }
+
+  /* A phone's menu: five places along the bottom, where a thumb reaches. A
+     place with more than one page has them as tabs at the top. */
+  var PLACES = [{ t: 'Home', p: ['home'] }, { t: 'Team', p: ['squad', 'tactics', 'academy'] }, { t: 'Matches', p: ['matches'] }, { t: 'Transfers', p: ['market'] }, { t: 'Club', p: ['club', 'training', 'history'] }];
+  function shut(n) { return O.pages[n].job && O.w.you.club < 0; }
+  function places(un) {
+    return el('nav.rail', { 'aria-label': 'Office' }, PLACES.map(function (q) {
+      var on = q.p.indexOf(O.at) >= 0, open = q.p.filter(function (n) { return !shut(n); });
+      if (on) q.last = O.at;
+      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un > 99 ? '99+' : un) : q.t === 'Team' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
+    }));
+  }
+  function within() {
+    var q = PLACES.filter(function (x) { return x.p.indexOf(O.at) >= 0; })[0], l;
+    if (!q || q.p.length < 2) return null;
+    l = q.p.filter(function (n) { return !shut(n); }).map(function (n) { return { v: n, t: O.pages[n].t, n: n === 'academy' ? O.newBoys(O.w) || '' : '' }; }); if (q.t === 'Club') l.push({ v: '', t: 'Menu' });
+    return el('div.within', UI.tabs(l, O.at, function (n) { if (n) O.go(n); else O.menu(); }, q.t));
+  }
+
+  O.paint = function () {
+    if (!O.node) return;
+    var moved = O.shown !== O.at;
+    UI.redraw(O.node, draw, function () { return moved ? O.node.querySelector('.rail .on') : null; });
+  };
+  function draw() {
+    var w = O.w, old = O.node.querySelector('.page'), y = old && O.shown === O.at ? old.scrollTop : 0, page, n, un = N.unread(w);
+    if (O.pages[O.at].job && w.you.club < 0) O.at = 'home';
+    var slim = UI.narrow();
+    UI.clear(O.node); O.node.classList.toggle('phone', slim);
+    O.node.append(top(), slim ? places(un) : el('nav.rail', { 'aria-label': 'Office' }, O.order.map(function (n) { var q = O.pages[n]; return el('button' + (O.at === n ? '.on' : ''), { onclick: function () { O.go(n); }, 'data-key': 'nav-' + n, disabled: q.job && w.you.club < 0, 'aria-current': O.at === n ? 'page' : undefined }, q.t, n === 'home' && un ? el('b', un > 99 ? '99+' : un) : n === 'academy' && O.newBoys(w) ? el('b', O.newBoys(w)) : null); }), el('button.quiet', { onclick: O.menu, 'data-back': true, 'data-key': 'menu' }, 'Menu')),
+      page = el('main.page.' + O.at));
+    if (slim) { O.node.insertBefore(go(O.ahead()), O.node.querySelector('.rail')); page.append(within() || ''); }
+    page.append(O.pages[O.at].draw(w, O.see[O.at] || (O.see[O.at] = {})));
+    page.scrollTop = y;
+    // a long list of matches opens at the next one
+    if (O.shown !== O.at && (n = page.querySelector('tr.next'))) page.scrollTop = Math.max(0, n.getBoundingClientRect().top - page.getBoundingClientRect().top - page.clientHeight * 0.45);
+    O.shown = O.at;
+  }
+  O.go = function (name, see) { O.busy = false; O.at = name; if (see) { O.see[name] = Object.assign(O.see[name] || {}, see); if (see.tab) O.shown = ''; } O.paint(); };
+  /* Settings a screen keeps while the office is open. */
+  O.set = function (k, v) { (O.see[O.at] || (O.see[O.at] = {}))[k] = v; if (k === 'tab') O.shown = ''; O.paint(); };
+
+  /* ---------- Moving the calendar on ---------- */
+
+  O.next = function () {
+    var w = O.w, m = N.must(w)[0];
+    if (O.busy) { O.busy = false; return; }
+    if (m) { O.read(m.i); return; }
+    if (K.mine(w)) { O.matchday(); return; }
+    O.busy = true; O.mark = w.nn; O.paint(); setTimeout(tick, 30);
+  };
+  function tick() {
+    var w = O.w, e, t0 = Date.now(), c;
+    if (!O.busy || !O.node) { O.halt(null); return; }
+    try { e = K.day(w); } catch (x) { O.busy = false; O.paint(); UI.toast('Something went wrong: ' + x.message); throw x; }
+    if (e) { O.halt(e); return; }
+    c = O.node.querySelector('.when'); if (c) { UI.clear(c); c.append(O.clock(), el('small', O.ahead())); }
+    c = O.node.querySelector('.go small'); if (c) c.textContent = O.ahead();
+    setTimeout(tick, Math.max(4, 46 - (Date.now() - t0)));
+  }
+  /* Something to see: stop, and open the newest thing that asked for it. */
+  O.halt = function (e) {
+    var w = O.w, m = null, i;
+    O.busy = false;
+    for (i = w.news.length - 1; i >= 0 && w.news[i].i >= (O.mark || 0); i--) if (w.news[i].stop && !w.news[i].done && !w.news[i].read) m = w.news[i];
+    if (e && e.k === 'must') m = e.m;
+    if (e) { O.at = 'home'; if (m) { O.see.home = O.see.home || {}; O.see.home.m = m.i; m.read = 1; } }
+    O.paint(); O.keep(); UI.focus(O.node.querySelector('.go'));
+    if (e && e.k === 'match') O.matchday();
+  };
+
+  /* ---------- Menu ---------- */
+
+  O.menu = function () {
+    var w = O.w;
+    // drawn again when it is learnt where things can be kept, so both parts are asked each time
+    O.sheet('Menu', function () { return [el('p.dim', S.about(w).text + '. ' + O.kept(O.slot)), UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return w.level; }, set: function (v) { w.level = v; O.keep(); } })]; }, function () { return [
+      el('button.primary', { onclick: O.shut, 'data-back': true, 'data-first': true }, 'Back to the office'), el('button', { onclick: function () { O.keep(true); if (FL.Cloud) FL.Cloud.flush(); UI.toast(O.keepE || 'Saved.'); } }, 'Save now'), FL.Host.canSave() ? el('button', { onclick: function () { O.download(w); } }, 'Save to a file') : null,
+      el('button', { onclick: FL.Menus.controls }, 'Controls'), el('button', { onclick: FL.Menus.options }, 'Options'), el('button', { onclick: O.leave }, 'Quit to title')]; }, '.menu').parentNode.live = true;
+  };
+  O.leave = function () { O.keep(true); if (FL.Cloud) { FL.Cloud.open = 0; FL.Cloud.flush(); } O.node = null; O.w = null; FL.Menus.title(); };
+  /* A file of the career, for the player to keep. How it reaches them
+     depends on where the game is running (ui/host.js). */
+  O.download = function (w) {
+    FL.Host.save('floodlit-' + (w.you.f + '-' + w.you.l).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + W.when(w.day, true).slice(4).replace(/ /g, '-').toLowerCase() + '.json', S.toFile(w)).then(function (say) { if (say) UI.toast(say); });
+  };
+
+  O.load = function (slot) {
+    var w; try { w = S.load(slot); } catch (e) { UI.ask({ title: 'That career will not open', text: e.message + '\nIf you saved it to a file, you can bring it back from there.' }); return; }
+    if (w) O.enter(w, slot);
+  };
+  O.slots = function () {
+    O.sheet('Careers', function (box) {
+      var cl = FL.Cloud, odd = {}, note = O.keptAll();
+      if (cl) cl.clashes().forEach(function (c) { odd[c.slot] = c; });
+      return [el('div.slots', S.list().map(function (q) {
+        // c: this one and the copy kept online have each moved on without the other
+        var c = odd[q.slot], online = cl && !q.empty && cl.word(q.slot);
+        return el('div.slot', q.empty ? null : q.club >= 0 ? FL.crest(FL.CLUBS[q.club], 40) : el('span'), el('div', el('strong', q.empty ? 'Empty' : q.name), q.empty ? null : el('small.dim', q.text.replace(q.name + ', ', '')), c ? el('small.warn', 'Not the same as the copy kept online') : null),
+          q.empty ? el('button', { onclick: function () { O.create(q.slot); } }, 'New career') : [c ? el('button.primary', { onclick: function () { O.clash(c); } }, 'Choose') : null, el('button' + (c ? '' : '.primary'), { onclick: function () { O.load(q.slot); } }, 'Load'),
+            !c && FL.Host.canSave() ? el('button', { onclick: function () { try { O.download(S.load(q.slot)); } catch (e) { UI.toast(e.message); } } }, 'To a file') : null,
+            el('button', { onclick: function () { UI.ask({ title: 'Delete this career?', text: q.text + '\n' + (c ? 'The copy kept online is a different one, and will take its place here.' : (online ? 'The copy kept online goes with it. ' : '') + 'It cannot be brought back unless you have saved it to a file.'), options: [{ t: 'Keep it', v: false, back: true, primary: true }, { t: 'Delete', v: true }] }, function (y) { if (y) { S.remove(q.slot); box.paint(); } }); } }, 'Delete')]);
+      })), note ? el('p.dim.kept', note) : null];
+    }, [el('button', { onclick: O.upload }, 'Bring one in from a file'), el('button', { onclick: function () { UI.show(null); FL.Menus.title(); }, 'data-back': true }, 'Back')], '.mid').parentNode.live = true;
+  };
+  /* The copy here and the copy kept online have each been played on, or
+     are two careers that happen to share a slot. Only the player can say
+     which is wanted; until they do, neither is touched. */
+  O.clash = function (c) {
+    var room = !!S.vacant(), when = function (at) { var d = new Date(at); return isNaN(d) ? '' : ' (saved ' + d.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ')'; };
+    UI.ask({ title: 'Which one do you want?', text: 'In this browser: ' + c.here.text + when(c.here.at) + '\nKept online: ' + c.there.text + when(c.there.at) + '\nThey are not the same, and neither is just an older copy of the other.' + (room ? '' : ' To keep both, delete a career first.'),
+      options: [room ? { t: 'Keep both', v: 'both', primary: true } : null, { t: 'This browser\u2019s', v: 'here' }, { t: 'The online one', v: 'there' }, { t: 'Decide later', v: '', back: true, primary: !room }].filter(Boolean) }, function (v) {
+      if (!v) return;
+      FL.Cloud.settle(c.slot, v).then(function (e) { UI.toast(e ? O.WHY[e] || O.WHY.away : v === 'both' ? 'Kept both.' : v === 'here' ? 'Kept this browser\u2019s.' : 'Kept the online one.'); FL.Menus.refresh(); });
+    });
+  };
+  O.upload = function () {
+    var f = el('input', { type: 'file', accept: '.json,application/json', onchange: function () {
+      if (!f.files[0]) return;
+      f.files[0].text().then(function (t) {
+        var w = S.fromFile(t), slot = S.vacant();
+        if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career first, then bring this one in.' }); return; }
+        O.enter(w, slot); O.keep(true); UI.toast('Brought in ' + S.about(w).name + '.');
+      }).catch(function (e) { UI.ask({ title: 'That file will not open', text: e.message }); });
+    } });
+    f.click();
+  };
+
+  /* ---------- Starting out ---------- */
+
+  O.create = function (slot) {
+    var o = { f: 'Alex', l: 'Marsh', look: { skin: 1, hair: 0, style: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, face = el('div.pickface'), list, info = el('div.clubinfo');
+    slot = slot || S.vacant();
+    if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.', options: [{ t: 'Show my careers', v: 1, primary: true }, { t: 'Back', v: 0, back: true }] }, function (v) { if (v) O.slots(); }); return; }
+    function paintFace() { UI.clear(face).append(FL.face(o.look, FL.CLUBS[o.club].kit, 96)); }
+    function nums(n, names) { var l = []; for (var i = 0; i < n; i++) l.push({ v: i, t: names[i] }); return l; }
+    function part(label, k, names) { return UI.choice({ label: label, list: nums(names.length, names), get: function () { return o.look[k]; }, set: function (v) { o.look[k] = v; paintFace(); } }); }
+    function field(label, k) { return el('label.field', label, el('input', { value: o[k], maxlength: '14', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { o[k] = e.target.value; } })); }
+    function paintClub() {
+      var c = FL.CLUBS[o.club], n = FL.CLUBS.filter(function (q) { return q.division === c.division && q.level > c.level; }).length + 1;
+      UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([['Division', c.division ? 'Second' : 'First'], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n)], ['Rivals', FL.CLUBS[W.rival(c.id)].name]]),
+        el('p', c.level < 60 ? 'A small club with little money. Hard work, and nobody expects much.' : c.level < 66 ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
+      list.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === o.club); }); paintFace();
+    }
+    list = el('div.clubpick', [1, 0].map(function (d) { return [el('h3', d ? 'Second Division' : 'First Division'), FL.CLUBS.filter(function (c) { return c.division === d; }).map(function (c) { return el('button', { 'data-c': c.id, onclick: function () { o.club = c.id; paintClub(); } }, FL.crest(c, 26), el('span', c.name)); })]; }));
+    function go() {
+      o.f = o.f.trim() || 'Alex'; o.l = o.l.trim() || 'Marsh';
+      // a career kept elsewhere may have arrived in the slot while this was being filled in
+      if (S.raw(slot)) slot = S.vacant();
+      if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.' }); return; }
+      var w = K.create({ seed: o.seed, first: o.f, last: o.l, look: o.look, club: o.club, level: o.level });
+      O.enter(w, slot); O.keep(true);
+      var m = w.news[0]; if (m) O.read(m.i);
+    }
+    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', face, field('First name', 'f'), field('Last name', 'l'), el('div.options', part('Skin', 'skin', ['Fair', 'Light', 'Tan', 'Brown', 'Dark']), part('Hair colour', 'hair', ['Black', 'Brown', 'Sandy', 'Blond', 'Red']), part('Hair', 'style', ['Short', 'Long', 'Curly', 'Shaved']), UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), list, info),
+      el('div.actions', el('button.primary', { onclick: go, 'data-first': true }, 'Start'), el('button', { onclick: function () { UI.close(); }, 'data-back': true }, 'Back')))), true);
+    paintClub();
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

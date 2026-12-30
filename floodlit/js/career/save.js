@@ -1,0 +1,144 @@
+/* Saves: three careers side by side, each with an autosave, plus files to
+   keep or carry to another computer. A save is the world as text, squeezed.
+   Each one carries a version number so that old ones can be brought up to
+   date later. They live in the browser; cloud.js keeps a second copy of each
+   somewhere that follows the person about, when there is such a place. */
+(function (root) {
+  'use strict';
+  var FL = root.FL = root.FL || {};
+  var S = FL.Saves = {}, KEY = 'floodlit.save.', mem = {};
+  S.SLOTS = 3;
+
+  /* Older saves are brought forward one version at a time:
+     STEPS[1] turns a version 1 world into a version 2 world, and so on. */
+  var STEPS = {};
+  S.fresh = function (w) { while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };
+
+  /* ---------- Squeezing ---------- */
+
+  /* LZW with codes that grow from 9 to 16 bits, packed fifteen bits to a
+     character so that it survives any storage that takes text. */
+  S.pack = function (text) {
+    var src = utf8(text), dict = new Map(), next = 256, bits = 9, out = [], acc = 0, n = 0, i, k, cur = src.charCodeAt(0), key;
+    function put(code) { for (k = bits - 1; k >= 0; k--) { acc = acc << 1 | code >> k & 1; if (++n === 15) { out.push(String.fromCharCode(acc + 32)); acc = 0; n = 0; } } }
+    for (i = 1; i < src.length; i++) {
+      var c = src.charCodeAt(i); key = cur * 256 + c;
+      if (dict.has(key)) { cur = dict.get(key); continue; }
+      put(cur);
+      if (next < 65536) { dict.set(key, next++); if (next > (1 << bits) && bits < 16) bits++; }
+      cur = c;
+    }
+    if (src.length) put(cur);
+    if (n) out.push(String.fromCharCode((acc << 15 - n) + 32));
+    return src.length + ':' + out.join('');
+  };
+  S.unpack = function (packed) {
+    var at = packed.indexOf(':'), size = +packed.slice(0, at), i = at + 1, acc = 0, n = 0, bits = 9, first = [], prev = [], len = [], next = 256, out = new Uint8Array(size), pos = 0, last = -1, code, j, c, l;
+    if (!size) return '';
+    for (j = 0; j < 256; j++) { first[j] = j; prev[j] = -1; len[j] = 1; }
+    function get() { var v = 0; for (var k = 0; k < bits; k++) { if (!n) { if (i >= packed.length) throw new Error('The save is cut short.'); acc = packed.charCodeAt(i++) - 32; n = 15; } v = v << 1 | acc >> --n & 1; } return v; }
+    var tail = [];
+    while (pos < size) {
+      code = get();
+      if (code > next || (code === next && last < 0)) throw new Error('The save is damaged.');
+      c = code < next ? first[code] : first[last];
+      if (last >= 0 && next < 65536) { first[next] = first[last]; prev[next] = last; tail[next] = c; len[next] = len[last] + 1; next++; }
+      l = len[code]; j = pos + l - 1; var q = code;
+      while (q >= 256) { out[j--] = tail[q]; q = prev[q]; }
+      out[j] = q; pos += l; last = code;
+      // the writer is one entry ahead of us
+      if (next + 1 > (1 << bits) && bits < 16) bits++;
+    }
+    return text8(out);
+  };
+  /* The same squeezed text in letters, digits, - and _ only, six bits to a
+     character: for keeping it somewhere that counts bytes, or that minds
+     which characters it is given. */
+  var SIX = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', BACK = {};
+  SIX.split('').forEach(function (c, i) { BACK[c] = i; });
+  S.plain = function (packed) {
+    var at = packed.indexOf(':') + 1, out = [packed.slice(0, at)], run = '', acc = 0, n = 0, i;
+    for (i = at; i < packed.length; i++) {
+      acc = acc << 15 | packed.charCodeAt(i) - 32; n += 15;
+      while (n >= 6) { n -= 6; run += SIX[acc >> n & 63]; }
+      acc &= (1 << n) - 1;
+      if (run.length > 4096) { out.push(run); run = ''; }
+    }
+    if (n) run += SIX[acc << 6 - n & 63];
+    out.push(run);
+    return out.join('');
+  };
+  S.unplain = function (text) {
+    var at = text.indexOf(':') + 1, out = [text.slice(0, at)], run = '', acc = 0, n = 0, i, v;
+    for (i = at; i < text.length; i++) {
+      v = BACK[text[i]]; if (v === undefined) throw new Error('The save is damaged.');
+      acc = acc << 6 | v; n += 6;
+      if (n >= 15) { n -= 15; run += String.fromCharCode((acc >> n & 32767) + 32); acc &= (1 << n) - 1; }
+      if (run.length > 4096) { out.push(run); run = ''; }
+    }
+    out.push(run);
+    return out.join('');
+  };
+  function utf8(t) { return unescape(encodeURIComponent(t)); }
+  function text8(a) { if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(a); var s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return decodeURIComponent(escape(s)); }
+
+  /* ---------- Slots ---------- */
+
+  /* The browser's own store, if it will let this page have one. Inside a
+     frame it may refuse, and then careers last only as long as the page. */
+  var kept;
+  function store() {
+    if (kept === undefined) { try { kept = root.localStorage || null; if (kept) kept.getItem(KEY + '1.about'); } catch (e) { kept = null; } }
+    return kept;
+  }
+  S.lasting = function () { return !!store(); };
+  function read(k) { var s = store(); return s ? s.getItem(KEY + k) : mem[k] || null; }
+  function write(k, v) { var s = store(); if (s) s.setItem(KEY + k, v); else mem[k] = v; }
+  function wipe(k) { var s = store(); if (s) s.removeItem(KEY + k); else delete mem[k]; }
+
+  /* A line about a save, readable without opening it. */
+  S.about = function (w) { var c = w.you.club; return { v: w.v, name: w.you.f + ' ' + w.you.l, club: c, text: w.you.f + ' ' + w.you.l + ', ' + (c < 0 ? 'out of work' : FL.World.name(w, c)) + ', ' + FL.World.when(w.day, true), day: w.day, at: Date.now() }; };
+
+  /* Somebody who wants to hear when a slot is saved or deleted (cloud.js). */
+  S.watch = null;
+  function tell(slot, gone) { if (S.watch) { try { S.watch(slot, gone); } catch (e) { /* their trouble, not the save's */ } } }
+
+  /* Returns '' or what went wrong. */
+  S.save = function (slot, w) {
+    try { write(slot, S.pack(JSON.stringify(w))); write(slot + '.about', JSON.stringify(S.about(w))); }
+    catch (e) { return /quota/i.test(e.name + e.message) ? 'The browser has no room left. Export this career to a file.' : 'It could not be saved: ' + e.message; }
+    tell(slot, false);
+    return '';
+  };
+  S.load = function (slot) { var t = read(slot); return t ? S.fresh(JSON.parse(S.unpack(t))) : null; };
+  S.remove = function (slot) { tell(slot, true); wipe(slot); wipe(slot + '.about'); };
+
+  /* A slot exactly as it is stored, for copying somewhere else without
+     opening it: the line about it, as an object and as text, and the save. */
+  S.raw = function (slot) {
+    var data = read(slot), line = read(slot + '.about');
+    if (!data || !line) return null;
+    try { return { about: JSON.parse(line), line: line, data: data }; } catch (e) { return null; }
+  };
+  S.putRaw = function (slot, line, data) { write(slot, data); write(slot + '.about', line); };
+  /* A small note kept beside a slot. One argument less reads it; null takes
+     it away. */
+  S.note = function (slot, name, v) {
+    var k = slot + '.' + name;
+    if (v === undefined) { try { return JSON.parse(read(k) || 'null'); } catch (e) { return null; } }
+    try { if (v === null) wipe(k); else write(k, JSON.stringify(v)); } catch (e) { /* no room: it will be worked out again */ }
+  };
+  S.list = function () { var out = [], i, a; for (i = 1; i <= S.SLOTS; i++) { a = read(i + '.about'); try { a = a ? JSON.parse(a) : null; } catch (e) { a = null; } out.push(a ? Object.assign({ slot: i }, a) : { slot: i, empty: true }); } return out; };
+  S.latest = function () { var l = S.list().filter(function (a) { return !a.empty; }).sort(function (a, b) { return b.at - a.at; }); return l[0] || null; };
+  S.vacant = function () { var l = S.list().filter(function (a) { return a.empty; }); return l.length ? l[0].slot : 0; };
+
+  /* ---------- Files ---------- */
+
+  S.toFile = function (w) { return JSON.stringify({ game: 'Floodlit', v: w.v, about: S.about(w), world: w }); };
+  S.fromFile = function (text) {
+    var o; try { o = JSON.parse(text); } catch (e) { throw new Error('That is not a Floodlit career file.'); }
+    if (!o || o.game !== 'Floodlit' || !o.world || !o.world.players || !o.world.clubs) throw new Error('That is not a Floodlit career file.');
+    if (o.world.v > FL.World.VERSION) throw new Error('That career was saved by a newer version of the game.');
+    return S.fresh(o.world);
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
