@@ -56,7 +56,8 @@
   function model(w) {
     var c = you(), q = W.mine(w), auto = q.xi.length !== 11, list = null;
     function pl(id) { var p = w.players[id]; return p && p.club === c && !p.kid ? p : null; }
-    function man(p) { return p && { id: p.id, name: p.l, num: p.num, pos: p.pos, alt: p.alt, attrs: p.a, cond: p.cond, val: FL.Lineup.worth(W.def(p), p.cond, [p.pos]), off: P.out(w, p) ? P.out(w, p) + (p.inj ? ', ' + P.back(w, p) : '') : '', tags: p.mor < 38 ? ['Unhappy'] : p.form > 1.2 ? ['In form'] : [] }; }
+    function man(p) { return p && { id: p.id, name: p.l, num: p.num, pos: p.pos, alt: p.alt, attrs: p.a, cond: p.cond, off: P.out(w, p) ? P.out(w, p) + (p.inj ? ', ' + P.back(w, p) : '') : '', tags: p.mor < 38 ? ['Unhappy'] : p.form > 1.2 ? ['In form'] : p.form < -1.2 ? ['Out of form'] : [] }; }
+    function there(m, i) { return i < 0 ? [m.pos] : FL.FORMATIONS[q.tac.formation][i]; }
     function now() {
       if (list) return list;
       if (auto) { var l = K.lineup(w, c); list = { xi: l.xi.map(function (p) { return p ? p.id : 0; }), bench: l.bench.map(function (p) { return p.id; }) }; }
@@ -70,7 +71,8 @@
     return {
       kit: W.club(w, c).kit, keeper: W.club(w, c).keeper,
       slots: function () { return FL.FORMATIONS[q.tac.formation]; }, men: function () { return now().xi.map(function (i) { return man(pl(i)); }); }, bench: function () { return now().bench.map(function (i) { return man(pl(i)); }); }, rest: function () { return rest().map(man); },
-      fit: function (m, i) { var p = w.players[m.id]; return FL.Lineup.worth(W.def(p), p.cond, i < 0 ? [p.pos] : FL.FORMATIONS[q.tac.formation][i]); },
+      fit: function (m, i) { return FL.Lineup.rating(W.def(w.players[m.id]), there(m, i)); },
+      today: function (m, i) { return FL.Lineup.today(W.def(w.players[m.id]), m.cond, there(m, i)); },
       swap: function (a, b) {
         var l = now(), r = rest().map(function (p) { return p.id; }), z = { xi: l.xi, bench: l.bench, rest: r }, x = z[a.z][a.i], y = z[b.z][b.i], p;
         p = b.z === 'xi' ? w.players[x] : a.z === 'xi' ? w.players[y] : null;

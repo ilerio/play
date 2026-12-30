@@ -5,8 +5,9 @@
    model:
      kit, keeper          shirts to draw
      slots()              the formation's slots
-     men(), bench(), rest()   lists of { id, name, num, pos, cond, form, val, tags:[text], off:reason } or null
-     fit(man, slotIndex)  how good he would be there
+     men(), bench(), rest()   lists of { id, name, num, pos, cond, tags:[text], off:reason } or null
+     fit(man, slotIndex)  his rating there, or with -1 in his own position: the one on his page
+     today(man, slotIndex)  how he will play today when that differs, and why
      swap(a, b)           a, b: { z: 'xi' | 'bench' | 'rest', i }. Returns a reason when it is not allowed
      tac(), set(change)   the tactics and a way to change them
      note()               a line under the bench
@@ -55,18 +56,18 @@
     function tone(v, man) { var own = model.fit(man, -1); return v >= own - 3 ? 'good' : v >= own - 9 ? 'mid' : 'bad'; }
 
     function shirt(man, i, slot) {
-      var at = { z: 'xi', i: i }, chosen = pick && list(pick.z)[pick.i], trial = chosen && !same(pick, at) ? Math.round(model.fit(chosen, i)) : 0;
-      var b = el('button.man' + (same(pick, at) ? '.on' : '') + (man ? '' : '.gap') + (man && man.off ? '.off' : ''), { style: 'left:' + (50 + slot[2] * 43) + '%;top:' + (i ? 79 - slot[1] * 67 : 93) + '%', onclick: function (e) { tap(at, e); }, 'data-at': 'xi' + i, 'aria-label': man ? slot[4] + ', ' + man.name + ', ' + Math.round(model.fit(man, i)) : slot[4] + ', empty' },
+      var at = { z: 'xi', i: i }, chosen = pick && list(pick.z)[pick.i], trial = chosen && !same(pick, at) ? model.fit(chosen, i) : 0, v = man ? model.fit(man, i) : 0;
+      var b = el('button.man' + (same(pick, at) ? '.on' : '') + (man ? '' : '.gap') + (man && man.off ? '.off' : ''), { style: 'left:' + (50 + slot[2] * 43) + '%;top:' + (i ? 79 - slot[1] * 67 : 93) + '%', onclick: function (e) { tap(at, e); }, 'data-at': 'xi' + i, 'aria-label': man ? slot[4] + ', ' + man.name + ', ' + v : slot[4] + ', empty' },
         el('span.shirt', FL.shirt(i ? model.kit : model.keeper), el('b', man ? man.num : '')),
         el('span.who', man ? man.name : 'Empty'),
-        el('span.val', el('i', slot[4]), man ? el('b.' + tone(model.fit(man, i), man), Math.round(model.fit(man, i))) : null, trial ? el('em.' + tone(trial, chosen), '\u2192' + trial) : null));
+        el('span.val', el('i', slot[4]), man ? el('b.' + tone(v, man), v) : null, trial ? el('em.' + tone(trial, chosen), '\u2192' + trial) : null));
       if (man) b.append(UI.bar(man.cond, UI.tone(man.cond, 75, 55)));
       if (man && man.tags && man.tags.length) b.append(el('span.tag', man.tags[0]));
       return b;
     }
 
     function row(man, z, i) {
-      var at = { z: z, i: i }, slot = pick && pick.z === 'xi' ? pick.i : -1, v = slot >= 0 ? Math.round(model.fit(man, slot)) : Math.round(man.val);
+      var at = { z: z, i: i }, slot = pick && pick.z === 'xi' ? pick.i : -1, v = model.fit(man, slot);
       return el('button.sparerow' + (same(pick, at) ? '.on' : '') + (man.off ? '.off' : ''), { onclick: function (e) { tap(at, e); }, 'data-at': z + i },
         el('span.pos', man.pos), el('span.name', man.name, man.off || (man.tags && man.tags.length) ? el('small', man.off || man.tags[0]) : null), UI.bar(man.cond, UI.tone(man.cond, 75, 55)), el('b.' + (slot >= 0 ? tone(v, man) : 'mid'), v));
     }
@@ -86,10 +87,12 @@
     }
 
     function paintInfo() {
-      var man = pick && list(pick.z)[pick.i], slot = pick && pick.z === 'xi' ? model.slots()[pick.i] : null, r;
+      var man = pick && list(pick.z)[pick.i], slot = pick && pick.z === 'xi' ? model.slots()[pick.i] : null, r, now, away;
       UI.clear(info);
       if (!man) { info.append(el('p.dim', 'Pick a man, then pick who or where to swap him with.' + (model.profile ? ' Tap a man twice for his page.' : ''))); if (model.auto) info.append(el('div.actions', el('button', { onclick: function () { model.auto(); pick = null; paint(); } }, 'Pick the best side'))); return; }
       info.append(el('div.infoline', el('strong', man.name), el('span.dim', FL.POS_NAME[man.pos] + (man.alt ? ', also ' + FL.POS_NAME[man.alt].toLowerCase() : '')), el('span.dim', 'Condition ' + Math.round(man.cond) + '%')));
+      away = slot && slot[0] !== man.pos; now = model.today(man, slot ? pick.i : -1);
+      if (away || now) info.append(el('p.dim', 'Rated ' + model.fit(man, -1) + (away ? ', ' + model.fit(man, pick.i) + ' in this position' : '') + (now ? ', but plays like a ' + now.v + ' today: ' + now.why.join(', ') : '') + '.'));
       if (slot) {
         r = FL.Tactics.ROLES[slot[0]];
         info.append(UI.choice({ label: 'Role', list: r.map(function (q, n) { return { v: n ? q.k : '', t: q.name, say: q.say }; }), get: function () { var k = model.tac().roles[pick.i]; return r.some(function (q, n) { return n && q.k === k; }) ? k : ''; }, set: function (v) { var l = model.tac().roles.slice(); l[pick.i] = v; model.set({ roles: l }); } }));
@@ -148,11 +151,13 @@
   /* A model for a side in the middle of a match. */
   FL.TeamSheet.live = function (story, t, kit, keeper) {
     var s = story.sides[t];
-    function man(m) { return m && { id: m.def.id, name: m.def.last, num: m.def.num, pos: m.def.pos, alt: m.def.alt, attrs: m.def.attrs, cond: m.cond, val: m.slot >= 0 ? FL.Lineup.worth(m.def, m.cond, s.slots[m.slot]) : FL.Lineup.worth(m.def, m.cond, [m.def.pos]), src: m, tags: m.yellow ? ['Booked'] : m.goals ? [UI.count(m.goals, 'goal')] : [] }; }
+    function man(m) { return m && { id: m.def.id, name: m.def.last, num: m.def.num, pos: m.def.pos, alt: m.def.alt, attrs: m.def.attrs, cond: m.cond, src: m, tags: m.yellow ? ['Booked'] : m.goals ? [UI.count(m.goals, 'goal')] : [] }; }
+    function there(m, i) { return i < 0 ? [m.pos] : s.slots[i]; }
     return {
       kit: kit, keeper: keeper,
       slots: function () { return s.slots; }, men: function () { return s.men.map(man); }, bench: function () { return s.bench.map(man); },
-      fit: function (m, i) { return FL.Lineup.worth(m.src.def, m.src.cond, i < 0 ? [m.pos] : s.slots[i]); },
+      fit: function (m, i) { return FL.Lineup.rating(m.src.def, there(m, i)); },
+      today: function (m, i) { return FL.Lineup.today(m.src.def, m.src.cond, there(m, i)); },
       swap: function (a, b) {
         if (a.z === 'bench') { var q = a; a = b; b = q; }
         if (a.z === 'xi' && b.z === 'xi') { story.trade(t, a.i, b.i); return ''; }
