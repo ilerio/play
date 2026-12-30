@@ -32,6 +32,29 @@
     build: { share: 0.29, p: 0.17 }, wing: { share: 0.22, p: 0.17 }, counter: { share: 0.12, p: 0.21 }, edge: { share: 0.15, p: 0.17 },
     through: { share: 0.07, p: 0.38 }, corner: { share: 0.08, p: 0.17 }, freekick: { share: 0.05, p: 0.11 }, penalty: { share: 0.02, p: 0.77 }
   };
+  /* You asked for a way of playing, so that is what you should get to play: in
+     a match you watch, how a side is told to play leans on the kinds of attack
+     it has far more than the dice alone would. How many times as many: */
+  var LEAN = {
+    wide: { wing: 1.7, build: 0.8, edge: 0.6, through: 0.8 }, narrow: { wing: 0.45, edge: 1.5, through: 1.3 },
+    patient: { build: 1.7, edge: 1.3, counter: 0.35, through: 0.9 }, quick: { build: 0.55, counter: 1.9, through: 1.6 },
+    counter: { counter: 1.5, build: 0.6, edge: 0.8 }, high: { counter: 1.8 }, bold: { corner: 1.3, edge: 1.2, wing: 1.1, counter: 0.7 }, shy: { counter: 1.6, build: 0.8, edge: 0.7 }
+  };
+  // which of them go for a side
+  function ways(t) {
+    return [t.width > 0 ? 'wide' : t.width < 0 ? 'narrow' : '', t.tempo > 0 ? 'quick' : t.tempo < 0 ? 'patient' : '', t.counter ? 'counter' : '', t.press > 0 ? 'high' : '', t.mentality > 0 ? 'bold' : t.mentality < 0 ? 'shy' : ''].filter(Boolean);
+  }
+  /* And what is said about it, on top of the usual lines. */
+  var STYLED = {
+    build: {
+      patient: ['{A} pass it side to side until {p} sees a gap', 'No hurry from {A}. They are all up, and {p} has it'], quick: ['{A} go forward at once, through {p}', 'No waiting about. {p} runs at them'],
+      wide: ['{A} stretch them right across, and {p} has room'], narrow: ['{A} go up through the middle with {p}'], bold: ['{A} pour forward. {p} has help all around'], shy: ['{A} keep their men at home. {p} has little help'], counter: ['{A} let them come, and now {p} has grass in front']
+    },
+    wing: { wide: ['{A} go wide again, to {p}', '{p} is waiting on the touchline, and gets it'], quick: ['Straight out to {p}, and off down the side'], bold: ['Everybody is up for this one. {p} has it out wide'] },
+    counter: { high: ['{A} win it high up! {p} is nearly there already', 'The pressing pays off. {p} takes it off them'], counter: ['{A} sat deep for this. {p} breaks', 'Just what {A} were waiting for. {p} is away'], quick: ['One pass, and {p} is running at them'], shy: ['{A} have soaked it up, and {p} breaks'] },
+    edge: { patient: ['{A} pass it until it opens up for {p}'], narrow: ['{A} work it through the middle to {p}'], bold: ['{A} have them penned in, and it comes to {p}'] },
+    through: { quick: ['One early ball, and {p} is through!'], narrow: ['Right through the middle, and {p} is in!'] }
+  };
   var STARTS = { build: ['CM', 'WM', 'FB'], wing: ['WM', 'FB'], counter: ['CM', 'WM', 'ST'], edge: ['CM', 'ST', 'WM'], through: ['ST', 'WM'] };
 
   // what each position adds to attack, midfield and defence
@@ -140,6 +163,7 @@
     block: ['{q} gets everything in front of it', 'Blocked by {q}', '{p} shoots, {q} gets a leg to it', '{q} throws himself in the way of it', 'Charged down by {q}'],
     post: ['Off the post! So close from {p}', '{p} smacks the bar!'],
     lost: ['{q} snuffs it out', 'The cross is cleared by {q}', 'The move breaks down', '{q} gets back to stop {p}', '{k} comes out and claims it', '{p} runs into {q}', 'Too long, and {k} has it'],
+    offside: ['The flag is up. {p} is offside', '{p} goes too early, and up goes the flag', 'Offside against {p}'],
     savePen: ['{k} saves the penalty!'], widePen: ['{p} misses the penalty!'],
     yellow: ['{p} is booked', 'Late from {p}. Yellow card', '{p} pulls {q} back and goes in the book'],
     second2: ['Second yellow for {p}, and {A} are down to {n}'], red: ['Red card! {p} is off, and {A} have {n} men'],
@@ -151,9 +175,11 @@
 
   function last(m) { return m && m.def ? m.def.last : ''; }
 
-  S.say = function (key, t, w, more) {
+  S.say = function (key, t, w, more, how) {
     if (this.quiet || this.hush) return;
-    var l = LINES[key], n = this.rng.int(0, l.length - 1), self = this;
+    // how they were told to play comes first, and a few of the usual lines
+    var own = how && STYLED[key] ? how.reduce(function (a, h) { return a.concat(STYLED[key][h] || []); }, []) : [];
+    var l = own.length ? own.concat(LINES[key].slice(0, 2)) : LINES[key], n = this.rng.int(0, l.length - 1), self = this;
     if (l.length > 1 && this.said[key] === n) n = (n + 1) % l.length;
     this.said[key] = n;
     var A = this.sides[t], B = this.sides[1 - t];
@@ -232,7 +258,12 @@
     mix.wing *= 1 + 0.5 * w; mix.corner *= 1 + 0.25 * w; mix.build *= 1 - 0.18 * w; mix.edge *= 1 - 0.18 * w; mix.through *= (1 - 0.12 * w) * (1 + 0.4 * far.press + 0.2 * Math.max(0, far.mentality));
     if (s.tac.counter) { mix.counter *= 2.6; mix.build *= 0.7; }
     mix.counter *= 1 + 0.35 * Math.max(0, far.mentality);
-    if (!this.quiet) mix.penalty /= MORE;      // no more of these than there ever were
+    var worth = function () { var n = 0, v = 0, q; for (q in mix) if (q !== 'penalty') { n += mix[q]; v += mix[q] * KINDS[q].p; } return v / n; }, was = worth();
+    if (!this.quiet) {
+      mix.penalty /= MORE;      // no more of these than there ever were
+      ways(s.tac).forEach(function (w) { for (var q in LEAN[w]) mix[q] *= LEAN[w][q]; });
+      fin *= was / worth();     // another sort of attack, not a better one
+    }
     for (k in mix) sum += mix[k];
     var x = r.next() * sum;
     for (k in mix) if ((x -= mix[k]) < 0) { kind = k; break; }
@@ -256,7 +287,7 @@
     this.wait = ch;
     // most of what comes to nothing at their end goes by without a word
     if (q && !shoot && !this.quiet && !q.goal) this.hush = !r.chance((this.o.play >= 0 ? TELL : WATCHED)[q.why]);
-    if (!shoot) { if (q) this.lead(t, kind); this.say(kind, t, { p: by }, { chance: kind }); }
+    if (!shoot) { if (q) this.lead(t, kind); this.say(kind, t, { p: by }, { chance: kind }, ways(this.sides[t].tac)); }
     if (play) this.queue.push({ type: 'chance', team: t, chance: ch, clock: this.clock(), min: this.min });
     else { this.settle(q); this.hush = false; }
   };
@@ -315,7 +346,7 @@
       this.say(pen ? 'goalPen' : ch.kind === 'corner' && q.rolled ? 'goalHead' : ch.kind === 'freekick' && q.rolled ? 'goalFk' : as ? 'goalFed' : 'goal', t, { p: sc || sh, m: as }, { goal: true, why: 'goal', played: !q.rolled });
     } else {
       if (q.why === 'block' || q.why === 'lost' || q.why === 'cleared') d.tackles++;
-      this.say({ saved: pen ? 'savePen' : 'saved', wide: pen ? 'widePen' : 'wide', block: 'block', post: 'post' }[q.why] || 'lost', t, { p: sh, q: d }, { why: q.why, played: !q.rolled });
+      this.say({ saved: pen ? 'savePen' : 'saved', wide: pen ? 'widePen' : 'wide', block: 'block', post: 'post', offside: 'offside' }[q.why] || 'lost', t, { p: sh, q: d }, { why: q.why, played: !q.rolled });
     }
   };
 

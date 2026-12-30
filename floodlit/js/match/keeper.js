@@ -220,7 +220,7 @@
     var T = m.teams[p.team], r = m.rng, best = null, bs = 0.62;
     for (var i = 0; i < T.players.length; i++) {
       var q = T.players[i], d = dist(q.x, q.y, p.x, p.y);
-      if (q === p || q.st !== 'move' || d < 8 || d > 34) continue;
+      if (q === p || q.st !== 'move' || d < 8 || d > 34 || m.isOff(q)) continue;
       var open = clamp(A.nearestOpp(m, q) / 8, 0, 1), s = A.lane(m, p, q.x, q.y, 18) * 0.6 + open * 0.5 - d * 0.004 + r.range(0, 0.12);
       if (s > bs) { bs = s; best = q; }
     }
@@ -229,7 +229,7 @@
     var far = null, fs = -9;
     for (i = 0; i < T.players.length; i++) {
       q = T.players[i];
-      if (q.gk || q.depth < 0.3) continue;
+      if (q.gk || q.depth < 0.3 || m.isOff(q)) continue;
       s = clamp(A.nearestOpp(m, q) / 6, 0, 1) + q.n.heading * 0.5 + r.range(0, 0.5);
       if (s > fs) { fs = s; far = q; }
     }

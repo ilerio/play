@@ -91,6 +91,8 @@
      through is held longest: it is the pose that says what he did. */
   K.KICK = [0.034, 0.084, 0.184, 0.234, 0.290];
   K.KICKS = 5;
+  // a shot goes on longer: the leg comes right up across him and down again
+  K.SEEN = { drive: 0.40, loft: 0.40, volley: 0.40 };
 
   /* The body and the kicking leg at each of the five. The standing leg is
      added by plant(). R is always the kicking leg. */

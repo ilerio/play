@@ -9,11 +9,11 @@
   /* How long each state lasts, in seconds. */
   P.DUR = {
     tackle: 0.34, recover: 0.30, slide: 0.62, getup: 0.42, fall: 0.95, stumble: 0.35,
-    header: 0.56, overhead: 0.84, dive: 0.80, grab: 0.45
+    header: 0.56, overhead: 0.98, dive: 0.80, grab: 0.45
   };
 
   // an overhead kick: when he leaves the ground, for how long, and how high
-  P.OVER = [0.05, 0.50, 0.62];
+  P.OVER = [0.15, 0.50, 0.52];
 
   // leaps of joy: when he leaves the ground, for how long, and how high
   P.JUMPS = { starjump: [0.20, 0.54, 0.6], backflip: [0.22, 0.66, 1.15] };
@@ -169,6 +169,12 @@
         // he turns his back on goal as he goes up, and comes down on it
         var o = P.OVER, w0 = (p.stT - o[0]) / o[1];
         if (p.over && p.stT < 0.2) turnTowards(p, p.over.face, 20 * dt);
+        // and throws himself where the ball is going to be
+        if (p.over && p.over.at && p.stT < FL.Actions.OVER_IN) {
+          var left = Math.max(0.05, FL.Actions.OVER_IN - p.stT), ex = (p.over.at.x - p.x) / left - p.vx, ey = (p.over.at.y - p.y) / left - p.vy, el = Math.sqrt(ex * ex + ey * ey), most = 16 * dt;
+          if (el > most) { ex *= most / el; ey *= most / el; }
+          p.vx += ex; p.vy += ey;
+        }
         p.z = w0 > 0 && w0 < 1 ? o[2] * 4 * w0 * (1 - w0) : 0;
         slowDown(p, w0 < 1 ? 2.5 : 14, dt);
         if (p.stT >= P.DUR.overhead) { p.z = 0; p.over = null; P.set(p, 'getup'); }
@@ -213,7 +219,7 @@
   };
 
   /* Push overlapping players apart; the stronger one gives less ground. */
-  function down(p) { return p.st === 'fall' || p.st === 'slide' || p.st === 'dive' || (p.st === 'overhead' && p.stT > 0.12) || p.out; }
+  function down(p) { return p.st === 'fall' || p.st === 'slide' || p.st === 'dive' || (p.st === 'overhead' && p.stT > P.OVER[0]) || p.out; }
   P.separate = function (m) {
     var a = m.players, R = 0.78;
     for (var i = 0; i < a.length; i++) {

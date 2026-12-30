@@ -188,7 +188,7 @@
     var T = m.teams[p.team], best = null, bs = -9, a = Math.atan2(dy, dx), fwd = T.dir;
     for (var i = 0; i < 11; i++) {
       var q = T.players[i];
-      if (q === p || q.out || q.gk || q.st === 'fall') continue;
+      if (q === p || q.out || q.gk || q.st === 'fall' || m.isOff(q)) continue;
       var x = q.x + q.vx * 0.5, y = q.y + q.vy * 0.5, d = dist(x, y, p.x, p.y);
       if (d < 3 || d > (m.restart && m.restart.type === 'throw' ? 20 : 34)) continue;
       var off = Math.abs(FL.angDiff(Math.atan2(y - p.y, x - p.x), a));

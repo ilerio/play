@@ -8,8 +8,9 @@
   var clamp = FL.clamp, len = FL.len, dist = FL.dist, DT = FL.DT;
 
   /* opts: seed, teams [home, away], human [bool, bool], halfSeconds,
-     levels [0..3, 0..3] (see AI.LEVEL). With chance set it is a single attack
-     instead of a whole match: no kick-off, no clock (see chance.js). */
+     levels [0..3, 0..3] (see AI.LEVEL), offside (false plays without it). With
+     chance set it is a single attack instead of a whole match: no kick-off, no
+     clock (see chance.js). */
   function Match(opts) {
     this.rng = new FL.Rng(opts.seed === undefined ? 1 : opts.seed);
     this.halfSeconds = opts.halfSeconds || 180;
@@ -24,7 +25,7 @@
     var levels = opts.levels || [3, 3];
     for (var t = 0; t < 2; t++) {
       var def = opts.teams[t], slots = FL.FORMATIONS[def.formation];
-      var team = { index: t, def: def, dir: t === 0 ? 1 : -1, level: levels[t], tac: def.tactics || {}, players: [], human: H.create(), chaser: null, cover: null, own: false, line: 0, lastFrom: null };
+      var team = { index: t, def: def, dir: t === 0 ? 1 : -1, level: levels[t], tac: def.tactics || {}, look: FL.Tactics.look(def.tactics || {}), players: [], human: H.create(), chaser: null, cover: null, own: false, line: 0, lastFrom: null };
       for (var i = 0; i < 11; i++) { var p = P.create(def.players[i], t, i, slots[i]); p.duty = FL.Tactics.role(p.pos, team.tac.roles && team.tac.roles[i]); team.players.push(p); this.players.push(p); }
       this.teams.push(team);
     }
@@ -34,6 +35,7 @@
     this.passTo = null; this.passFrom = null; this.noTouch = null; this.shot = null;
     this.possTeam = 0; this.restart = null; this.threat = null; this.heavy = 0;
     this.feed = null; this.chance = opts.chance || null;
+    this.offside = opts.offside !== false; this.early = null; this.caught = null;
     this.path = []; this.pathAge = 0; this.pathDirty = true;
     this.bestEta = [9, 9]; this.bestEtaOut = [9, 9];
     this.first = this.rng.int(0, 1);
@@ -42,7 +44,7 @@
   }
   FL.Match = Match;
 
-  function newStats() { return { shots: 0, onTarget: 0, passes: 0, completed: 0, tackles: 0, saves: 0, corners: 0, fouls: 0, yellows: 0, reds: 0, poss: 0 }; }
+  function newStats() { return { shots: 0, onTarget: 0, passes: 0, completed: 0, tackles: 0, saves: 0, corners: 0, fouls: 0, offsides: 0, yellows: 0, reds: 0, poss: 0 }; }
 
   /* A ball that has run off the grass comes back off the boards. */
   function boards(b) {
@@ -77,10 +79,59 @@
     if (this.possTeam !== p.team) { this.teams[0].lastFrom = this.teams[1].lastFrom = null; }
     this.carrier = p; this.holder = null; this.lastTouch = p; this.possTeam = p.team;
     this.passTo = null; this.passFrom = null; this.kind = 'dribble';
-    this.shot = null; this.noTouch = null; this.pathDirty = true;
+    this.shot = null; this.noTouch = null; this.pathDirty = true; this.early = null;
     this.kickId++;
   };
   M.touch = function (p) { this.lastTouch = p; this.pathDirty = true; };
+
+  /* ---------- Offside ---------- */
+
+  M.LEVEL = 0.3;        // metres past the line that still count as level with it
+
+  /* How far up the pitch a man of side t may stand, in the direction he
+     attacks: as far as the last man but one of theirs (their keeper is one of
+     them), the ball or the halfway line, whichever is furthest. */
+  M.offLine = function (t) {
+    var T = this.teams[t], O = this.teams[1 - t].players, a = -99, b = -99, i, u;
+    if (this.tick && T.offTick === this.tick) return T.offU;
+    for (i = 0; i < 11; i++) { if (O[i].out) continue; u = O[i].x * T.dir; if (u > a) { b = a; a = u; } else if (u > b) b = u; }
+    T.offTick = this.tick;
+    return (T.offU = Math.max(b, this.ball.x * T.dir, 0));
+  };
+  /* Would he be offside if the ball were played now? From a throw-in, a
+     corner or a goal kick nobody is. */
+  M.isOff = function (p) { return this.offside && !p.gk && !(this.restart && this.restart.type !== 'freekick') && !p.out && p.x * this.teams[p.team].dir > this.offLine(p.team) + M.LEVEL; };
+
+  /* p has just played it. What counts is where his team-mates stand at that moment. */
+  M.played = function (p) {
+    var men = null, l = this.teams[p.team].players, i;
+    this.early = null;
+    if (!this.offside) return;
+    for (i = 1; i < 11; i++) if (l[i] !== p && this.isOff(l[i])) (men = men || []).push(l[i]);
+    if (men) this.early = { team: p.team, men: men, by: p };
+  };
+  /* Was he too far up when it was played, with nobody of theirs having played it since? */
+  M.isEarly = function (p) { return !!this.early && this.early.team === p.team && this.early.men.indexOf(p) >= 0; };
+
+  /* Who has a flag over his head just now: with the ball at somebody's feet,
+     everybody it cannot be played to; once it is on its way, those who may
+     not touch it. */
+  M.flagged = function (t) {
+    var self = this, w = this.carrier || this.holder, R = this.restart;
+    if (!this.offside || this.phase !== 'play') return [];
+    if (this.caught && R && this.caught.team === t) return [this.caught];
+    if (R) { if (R.team !== t) return []; } else if (!w) return this.early && this.early.team === t ? this.early.men : []; else if (w.team !== t) return [];
+    return this.teams[t].players.filter(function (p) { return p !== w && !(R && R.taker === p) && self.isOff(p); });
+  };
+
+  /* He was offside and has played it: up goes the flag. */
+  M.offsideBy = function (p) {
+    var e = this.early, b = this.ball;
+    this.stats[p.team].offsides++; this.early = null; this.caught = p;
+    this.emit('offside', { p: p, from: e && e.by });
+    this.setRestart('freekick', 1 - p.team, clamp(p.x, -F.HL + 1, F.HL - 1), clamp(p.y, -F.HW + 1, F.HW - 1));
+    b.vx *= 0.3; b.vy *= 0.3;
+  };
 
   /* ---------- One step ---------- */
 
@@ -292,7 +343,7 @@
   M.restartTaken = function (p) {
     var type = this.restart.type;
     if (type === 'penalty') this.pen = this.kickId;
-    this.restart = null; this.noTouch = p; p.hands = false;
+    this.restart = null; this.caught = null; this.noTouch = p; p.hands = false;
     p.touchCd = 0.5; p.throwT = type === 'throw' ? 0 : 9;
     if (type === 'throw') p.kickT = 9;
     this.emit('taken', { type: type });
@@ -326,7 +377,7 @@
     // has the man on the ball lost it?
     if (p) {
       var d = dist(b.x, b.y, p.x, p.y);
-      if (d > 2.9 || (b.z > 1.4 && !(this.time - p.trapAt < 0.4)) || p.st === 'fall' || p.st === 'slide') { this.carrier = null; this.kind = 'loose'; this.kickId++; this.kicker = p; this.kickT = 0; this.pathDirty = true; }
+      if (d > 2.9 || (b.z > 1.4 && !(this.time - p.trapAt < 0.4)) || p.st === 'fall' || p.st === 'slide') { this.carrier = null; this.kind = 'loose'; this.kickId++; this.kicker = p; this.kickT = 0; this.pathDirty = true; this.played(p); }
       else if (p.buf && A.canKick(this, p) && p.st === 'move') { var bf = p.buf; p.buf = null; this.useBuffer(p, bf); }
     }
     if (!K.contact(this, this.teams[0].players[0]) && !K.contact(this, this.teams[1].players[0])) this.contacts();
@@ -449,7 +500,7 @@
     this.duel = this.kickId; this.above = null;
     for (i = 0; i < this.players.length; i++) {
       p = this.players[i];
-      if (p.out || p.touchCd > 0 || p === this.noTouch || (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(p))) continue;
+      if (p.out || p.touchCd > 0 || p === this.noTouch || this.isEarly(p) || (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(p))) continue;
       if ((p.gk && K.inBox(this, p, b.x, b.y)) || dist(p.x, p.y, b.x, b.y) > 1.7) continue;
       s = A.leap(this, p);
       if (s > best[p.team]) { best[p.team] = s; up[p.team] = p; }
@@ -473,6 +524,8 @@
       if (p === c || p.touchCd > 0 || p === this.noTouch) continue;
       if (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(p)) continue;
       if (p.gk && K.inBox(this, p, b.x, b.y)) continue;     // hands, handled elsewhere
+      // one who was offside leaves it alone, unless it was you who played it to him
+      if (this.early && this.passTo !== p && !(this.isHuman(p.team) && this.ctrl[p.team] === p) && this.isEarly(p)) continue;
       if (c && (c.team === p.team || high)) continue;
       d = dist(p.x, p.y, b.x, b.y);
       var reach;
@@ -494,6 +547,7 @@
       var s = d - (high ? 0.45 * p.n.heading + 0.15 * p.n.strength + (p.st === 'header' ? 0.25 : p.st === 'overhead' ? 0.4 : 0) + 0.35 * this.rng.next() : 0);
       if (s < bs) { bs = s; best = p; }
     }
+    if (best && this.isEarly(best)) { this.offsideBy(best); return; }
     if (best && high && !c && this.kind !== 'shot' && this.duel !== this.kickId) best = this.contest(best);
     if (!best) return;
     p = best;

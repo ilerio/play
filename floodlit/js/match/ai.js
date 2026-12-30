@@ -66,6 +66,7 @@
     for (var i = 0; i < m.players.length; i++) {
       var p = m.players[i];
       AI.intercept(m, p);
+      if (m.early && m.passTo !== p && m.isEarly(p)) p.eta += 4;      // not his to go for
       if (p.eta < m.bestEta[p.team]) m.bestEta[p.team] = p.eta;
       if (!p.gk && p.eta < m.bestEtaOut[p.team]) m.bestEtaOut[p.team] = p.eta;
     }
@@ -162,9 +163,10 @@
       if (q.gk || q.out) continue;
       if (q.x * dir > last) last = q.x * dir;
       // and the one of theirs who will soonest be nearest our goal
-      deep = Math.min(deep, (q.x + q.vx * 0.5) * dir);
+      if (m.carrier ? !m.isOff(q) : !m.isEarly(q)) deep = Math.min(deep, (q.x + q.vx * 0.5) * dir);
     }
     T.line = Math.max(last, bu, 0);
+    T.off = m.offside ? m.offLine(t) : 99;
 
     /* The block follows the ball at a pace men can keep up with: up the
        pitch together at a steady run, back towards their own goal as fast as
@@ -188,10 +190,13 @@
       T.refU += T.have ? clamp(du, -0.2 * calm, 0.5 * calm) : clamp(du, -0.85, 0.25 * calm); T.refY += clamp(dy, -0.4 * calm, 0.4 * calm);
       T.mix += clamp(T.have - T.mix, -0.03 * calm, 0.03 * calm);
     }
-    var ru = T.refU, ry = T.refY, k = T.mix, bold = T.tac.mentality || 0, wide = T.tac.width || 0;
+    var ru = T.refU, ry = T.refY, k = T.mix, L = T.look;
     // with the ball: stretched. Without it: narrow, and squeezed up as it nears the goal
-    var backA = clamp(ru - 22 + bold * 2, -36, 10), backD = clamp(ru - 15 + bold * 1.5 + (T.tac.press || 0) * 2, -40, 2);
-    var lenA = 33, lenD = 32 - clamp((-14 - ru) * 0.5, 0, 13), halfA = 21.5 + wide * 2.5, halfD = 15 + wide * 1.5;
+    // (a side that throws men forward pins the other one back, and one that keeps them at home draws it out)
+    var backA = clamp(ru - 22 + L.lineA, -38, 10 + Math.max(0, L.lineA) * 0.6), ahead = Math.max(0, L.lineD) * clamp((ru + 26) / 22, 0, 1), backD = clamp(ru - 15 + ahead + Math.min(0, L.lineD) - 1.5 * O.look.bold, -40, 2 + ahead);
+    // (when the back line stays at home the front men do not come back with it)
+    // (holding a line high up is for when the ball is a long way off: near its own goal every side drops back)
+    var lenA = 33 + 0.8 * Math.max(0, -L.lineA), lenD = 32 + L.lenD - clamp((-14 - ru) * 0.5, 0, 13), halfA = 21.5 + Math.min(0, L.halfA), halfD = 15 + L.halfD;
 
     /* Without the ball the back line is one line. It drops off, a moment
        late, in front of anybody running at it, so that a man is not left
@@ -213,11 +218,13 @@
       p = T.players[i];
       if (p.gk) continue;
       var u = back + p.depth * length, y = p.lane * half * dir + ry * shift;
+      // told to play wide, it is the wide men who go wider: the rest are wanted in the middle
+      if (L.halfA > 0) y += FL.sign(p.lane) * clamp((Math.abs(p.lane) - 0.35) / 0.3, 0, 1) * L.halfA * k * dir;
       // without the ball the midfield stays between it and the back line while it can
       if (p.depth > 0.2 && p.depth <= 0.8 && u > screen) u = FL.lerp(screen, u, k);
       // the full-back on the ball's side goes up in support
       if (p.pos === 'FB') u += 9 * k * clamp(ru / 8, 0, 1) * clamp(p.flank * dir * ry / 6, 0, 1);
-      u += (p.duty.go || 0) * up; if (p.duty.tuck) y = FL.lerp(y, y * p.duty.tuck, up);
+      u += (p.duty.go || 0) * up; if (p.pos === 'FB' || (p.depth > 0.2 && p.depth <= 0.8)) u += L.join * up; if (p.duty.tuck) y = FL.lerp(y, y * p.duty.tuck, up);
       if (own && p.depth > 0.4) u = Math.min(u, T.line - 0.8);
       // a man who has made a run stays up there until the rest catch him up
       if (p.adv) { if (!T.have || (p.adv.t -= THINK) <= 0) p.adv = null; else u = Math.max(u, Math.min(p.adv.u, F.HL - 7)); }
@@ -241,7 +248,7 @@
     if (human && !own && !human.gk && human.eta < be + 0.3) best = human;
     T.chaser = m.holder ? null : best;
 
-    if (own) { attack(m, T, O); keepLanes(m, T); return; }
+    if (own) { attack(m, T, O); onside(m, T); keepLanes(m, T); return; }
 
     /* Cover: one man between the ball and the goal, behind the challenge.
        A midfielder for choice: the back line keeps its shape if it can. */
@@ -259,13 +266,23 @@
     // at an angle, from his own side, so that the two do not get mixed up
     if (cov) { cov.tx = cx; cov.ty = cy + (best ? clamp((cov.sy - best.sy) * 0.5, -3, 3) : 0); cov.job = 'cover'; }
 
+    /* A side that presses sends two more, one from either side of the ball, so
+       that there is nowhere to go with it. Not near its own goal, where
+       they are wanted at home. */
+    var hunt = [];
+    if (L.press > 0 && gd > 42) {
+      hunt = T.players.filter(function (p) { return !p.gk && !p.out && p !== best && p !== cov && p.pos !== 'CB' && p.st !== 'fall' && dist(p.sx, p.sy, b.x, b.y) < 30; }).sort(function (p, q) { return dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y); }).slice(0, 2);
+      if (hunt.length > 1 && hunt[0].y > hunt[1].y) hunt.reverse();
+      hunt.forEach(function (p, n) { p.tx = b.x + 1.2 * dir; p.ty = clamp(b.y + (hunt.length < 2 ? FL.sign(p.y - b.y) : n * 2 - 1) * 4.5, -32, 32); p.job = 'cover'; });
+    }
+
     /* Everybody else keeps his place and looks after his own patch: he leans
        towards whoever has come into it, and only around his own box does he
        get properly tight. Out in the field the back line stays a line. */
     var taken = [];
     for (i = 0; i < 11; i++) {
       p = T.players[i];
-      if (p.gk || p.out || p === best || p === cov || p.depth > 0.8) continue;
+      if (p.gk || p.out || p === best || p === cov || hunt.indexOf(p) >= 0 || (p.depth > 0.8 && L.press <= 0)) continue;
       var mk = null, ms = 10;
       for (var j = 0; j < 11; j++) {
         q = O.players[j];
@@ -278,6 +295,8 @@
       var qd = dist(mk.x, mk.y, gx, 0) || 1, box = qd < 22, tight = box ? 1.8 : 2.8, w = box ? 0.62 : qd < 42 ? 0.34 : 0.15, reach = box ? 6 : 3.5;
       // better sides get tighter, and better defenders tighter still
       w *= (0.75 + 0.25 * p.n.positioning) * (1.25 - 0.45 * lv.react);
+      // pressing, whoever is anywhere near the ball goes right up to his man; sitting off, he lets him have it
+      if (!box && L.press > 0 && dist(p.sx, p.sy, b.x, b.y) < 26) { w = Math.max(w, 0.8); reach = 10; tight = 1.5; } else if (!box && L.press < 0) w *= 0.5;
       var bx = b.x - mk.x, by = b.y - mk.y, bl = len(bx, by) || 1;
       var mx = mk.x + mk.vx * 0.2 + (gx - mk.x) / qd * tight + bx / bl * 0.7;
       var my = mk.y + mk.vy * 0.2 + (0 - mk.y) / qd * tight + by / bl * 0.7;
@@ -302,7 +321,8 @@
       if (p.run) {
         // a run is over when its time is up or he has got there. He does not
         // trot back: he waits where he has got to, and has a breather
-        if (p.run.t <= 0 || p.st !== 'move' || dist(p.x, p.y, p.run.x, p.run.y) < 1.5) { p.run = null; p.rest = r.range(2.5, 4.5); p.adv = { u: p.x * dir, t: r.range(4, 6) }; }
+        // (one who got to their line and was never given it has not run far, and soon goes again)
+        if (p.run.t <= 0 || p.st !== 'move' || dist(p.x, p.y, p.run.x, p.run.y) < 1.5) { p.rest = p.run.held ? r.range(0.7, 1.6) : r.range(2.5, 4.5); p.run = null; p.adv = { u: p.x * dir, t: r.range(4, 6) }; }
         else { running++; p.tx = p.run.x; p.ty = p.run.y; p.job = 'run'; }
       }
       if (!p.run) free.push(p);
@@ -313,11 +333,13 @@
     var behind = 0;
     for (i = 0; i < 11; i++) { p = O.players[i]; if (!p.gk && !p.out && p.x * dir > bu + 1) behind++; }
     T.brk = T.have && bu > -28 && bu < 32 && behind <= (T.brk ? 6 : 5);
+    // and a side that waits for it goes as soon as it wins the ball, whoever is back
+    if (T.look.counter && T.have && T.mix < 0.9 && bu < 30) T.brk = true;
 
     /* Runs beyond their line: one at a time, a second once the first is
        under way, each man straight up his own lane. */
     T.runWait = (T.runWait || 0) - THINK;
-    if (m.carrier && m.holdT > 0.25 && T.have && running < (T.brk ? 3 : 2) && (T.runWait <= 0 || T.brk) && bu > -30) {
+    if (m.carrier && m.holdT > 0.25 && T.have && running < (T.brk ? 3 : 2) + (T.look.bold > 0 ? 1 : 0) && (T.runWait <= 0 || T.brk) && bu > -30) {
       var who = null, ws = 0.25, wx = 0, wy = 0;
       for (i = 0; i < free.length; i++) {
         p = free[i];
@@ -336,7 +358,7 @@
         if (s > ws) { ws = s; who = p; wx = ux * dir; wy = by; }
       }
       // in a single attack there is no time to wait for the right moment
-      var often = T.brk ? 1 : (m.chance ? 0.55 : 0.2) * (1 + 0.25 * (T.tac.mentality || 0)) * (bu > 12 ? 1.5 : 1);
+      var often = T.brk ? 1 : (m.chance ? 0.55 : 0.2) * (1 + 0.3 * T.look.bold) * (1 + 0.35 * T.look.tempo) * (bu > 12 ? 1.5 : 1);
       if (who && r.chance(often)) {
         who.run = { t: r.range(2.2, 3.0) + (T.brk ? 0.8 : 0), x: wx, y: wy };
         who.tx = wx; who.ty = wy; who.job = 'run';
@@ -357,7 +379,7 @@
         x = p.sx + (n ? Math.cos(a) * 4 : 0); y = p.sy + (n ? Math.sin(a) * 4 : 0);
         var far = dist(x, y, c.x, c.y);
         if (Math.abs(x) > F.HL - 3 || Math.abs(y) > F.HW - 2 || far < 6 || far > 24) continue;
-        if (p.depth > 0.4 && x * dir > T.line + 0.5) continue;
+        if (p.depth > 0.4 && x * dir > Math.min(T.line + 0.5, T.off - 0.3)) continue;
         s = A.lane(m, c, x, y, 18) * 0.7 + clamp(A.nearestOpp(m, p, x, y) / 7, 0, 1) * 0.45 + threat(T, x, y) * 0.7 - (n ? 0.06 : 0);
         for (var v = 0; v < used.length; v++) if (dist(x, y, used[v].x, used[v].y) < 7) s -= 0.5;
         // having picked a spot he sticks with it unless another is clearly better
@@ -372,13 +394,32 @@
 
     // wide attack: get bodies into the box for the cross
     if (bu > 28 && Math.abs(b.y) > 13) {
-      var spots = [[F.HL - 6, -FL.sign(b.y) * 4], [F.HL - 9, FL.sign(b.y) * 2.2], [F.HL - 15, -FL.sign(b.y) * 1]], cnt = 0;
+      var spots = [[F.HL - 6, -FL.sign(b.y) * 4], [F.HL - 9, FL.sign(b.y) * 2.2], [F.HL - 15, -FL.sign(b.y) * 1], [F.HL - 9, -FL.sign(b.y) * 9]], cnt = 0, most = T.look.width > 0 ? 4 : 3;
       var fw = T.players.filter(function (q) { return q !== c && !q.gk && !q.out && q.depth > 0.4; });
       fw.sort(function (q, w) { return w.x * dir - q.x * dir + (w.depth - q.depth) * 12; });
-      for (i = 0; i < fw.length && cnt < 3; i++) {
+      for (i = 0; i < fw.length && cnt < most; i++) {
         p = fw[i];
         p.tx = spots[cnt][0] * dir; p.ty = spots[cnt][1]; p.job = 'run'; p.run = null; cnt++;
       }
+    }
+  }
+
+  /* Nobody waits where the ball cannot be played to him. A man on a run goes
+     as far as their line and hangs on it, a step or two back, so that he is
+     moving when it comes; the moment you aim he goes right up to it. Once the
+     ball is on its way whoever was onside may go where he likes. One who has
+     got beyond the line comes back, and does not dawdle. */
+  AI.HANG = 1.7;        // metres short of the line
+  function onside(m, T) {
+    var c = m.carrier || m.holder, dir = T.dir, h = T.human, i, p, lim, n = T.index;
+    if (!m.offside) return;
+    for (i = 1; i < 11; i++) {
+      p = T.players[i];
+      if (p.out || p === c || (!c && !m.isEarly(p))) continue;
+      lim = T.off - (p.job !== 'run' ? 0.7 : m.isHuman(n) && h.aim ? 0.15 : AI.HANG);
+      if (p.tx * dir <= lim) continue;
+      p.tx = lim * dir; if (p.run) p.run.held = true;
+      if (p.x * dir > T.off + 0.1) p.job = 'onside';
     }
   }
 
@@ -515,7 +556,7 @@
      real player takes time to react. Without this men dither between two.
      Weaker sides take longer; the covering man never hesitates. */
   function commit(m, p) {
-    var now = m.restart || p.job === 'run' || p.job === 'cover';
+    var now = m.restart || p.job === 'run' || p.job === 'cover' || p.job === 'onside';
     if (!now && dist(p.tx, p.ty, p.cx, p.cy) >= 3 && (p.cT += FL.DT) < 0.08 + 0.4 * AI.LEVEL[m.teams[p.team].level].react) return;
     p.cx = p.tx; p.cy = p.ty; p.cT = 0;
   }
@@ -527,6 +568,7 @@
     commit(m, p);
     var dx = p.cx - p.x, dy = p.cy - p.y, d = len(dx, dy), sprint, top;
     if (p.job === 'run') { p.idle = false; P.goTo(m, p, p.cx, p.cy, p.energy > 0.12); return; }
+    if (p.job === 'onside') { p.idle = false; P.goTo(m, p, p.cx, p.cy, d > 3 && p.energy > 0.3); return; }
     if (m.restart) {
       if (d < (p.idle ? 1.6 : 0.6)) { P.stop(p); p.idle = true; return; }
       p.idle = false; P.goTo(m, p, p.cx, p.cy, d > 12, d > 6 ? 1.15 : 0.9);
@@ -602,7 +644,7 @@
     var over = AI.overhead(m, p);
     if (over) {
       q = m.path[Math.round((A.OVER_IN + m.pathAge) / FL.Ball.PATH_DT)];
-      if (q && q.z > A.OVER_LOW && q.z < A.OVER_HIGH && dist(q.x, q.y, p.x + p.vx * A.OVER_IN * 0.8, p.y + p.vy * A.OVER_IN * 0.8) < 0.85) A.goOver(m, p, over);
+      if (q && q.z > A.OVER_LOW && q.z < A.OVER_HIGH && dist(q.x, q.y, p.x + p.vx * A.OVER_IN * 0.8, p.y + p.vy * A.OVER_IN * 0.8) < 0.85) A.goOver(m, p, over, { x: q.x, y: q.y });
       return;
     }
     // told nothing he lets it come down to him, unless somebody is there to take it off his head
@@ -622,8 +664,11 @@
     var d = dist(p.x, p.y, b.x, b.y), gd = dist(b.x, b.y, gx, 0) || 1, deep = gd > 62;
     var stand = d > 4 ? 0.6 : (deep ? lv.pressGap + 1.5 : gd < 25 ? 0.5 : lv.pressGap * (0.6 + 0.5 * Math.sin(m.time * 1.7 + p.id)));
     var ex = b.x + c.vx * clamp(d * 0.09, 0.1, 0.55), ey = b.y + c.vy * clamp(d * 0.09, 0.1, 0.55);
+    // pressing high he goes right to him wherever it is; sitting off he stands between him and the goal until it gets dangerous
+    var way = T.look.press, off = way < 0 && gd > 38;
+    if (way > 0 && d <= 4) stand *= 0.6; else if (off) stand = 6.5;
     stand = Math.max(0.35, stand);
-    P.goTo(m, p, ex + (gx - ex) / gd * stand, ey + (0 - ey) / gd * stand, d > 2.6 && p.energy > 0.12 && (!deep || p.energy > 0.6));
+    P.goTo(m, p, ex + (gx - ex) / gd * stand, ey + (0 - ey) / gd * stand, d > 2.6 && p.energy > 0.12 && (off ? d > 12 : !deep || way > 0 || p.energy > 0.6));
     challenge(m, p, c);
   }
 
@@ -709,7 +754,7 @@
     /* Pass? */
     for (i = 0; i < 11; i++) {
       q = T.players[i];
-      if (q === p || q.st !== 'move') continue;
+      if (q === p || q.st !== 'move' || m.isOff(q)) continue;
       var ld = q.run ? 0.95 : 0.6, qx = q.x + q.vx * ld, qy = q.y + q.vy * ld;
       d = dist(qx, qy, p.x, p.y);
       if (d < 4 || d > 36 || Math.abs(qx) > F.HL - 1 || Math.abs(qy) > F.HW - 0.5) continue;
@@ -740,7 +785,7 @@
     if (u > 27 && Math.abs(p.y) > 11) {
       for (i = 0; i < 11; i++) {
         q = T.players[i];
-        if (q === p || q.gk || q.x * dir < F.HL - 17 || Math.abs(q.y) > 11) continue;
+        if (q === p || q.gk || q.x * dir < F.HL - 17 || Math.abs(q.y) > 11 || m.isOff(q)) continue;
         var cs = 0.34 + clamp((u - 30) / 40, 0, 0.35) + clamp(A.nearestOpp(m, q) / 6, 0, 1) * 0.16 + q.n.heading * 0.12 + noise();
         if (cs > best) { best = cs; act = crossTo(m, p, q); }
       }
@@ -782,11 +827,11 @@
       R.kick = function () { A.shoot(m, p, ps * r.range(1.6, 3.1), pen ? r.range(0.2, 1.5) : r.range(1.2, 2.2), pen ? r.range(0.5, 0.75) : 0.45, 0); };
       return;
     }
-    if (R.type === 'freekick' && p.x * T.dir > 18) { R.type = 'corner'; }   // swing it in, as from a corner
-    if (R.type === 'corner') {
+    // a free kick near enough is swung in, as from a corner
+    if (R.type === 'corner' || (R.type === 'freekick' && p.x * T.dir > 18)) {
       for (i = 0; i < 11; i++) {
         q = T.players[i];
-        if (q === p || q.gk || q.out || dist(q.x, q.y, T.dir * F.HL, 0) > 17) continue;
+        if (q === p || q.gk || q.out || dist(q.x, q.y, T.dir * F.HL, 0) > 17 || m.isOff(q)) continue;
         var s = q.n.heading + clamp(A.nearestOpp(m, q) / 4, 0, 1) * 0.6 + r.range(0, 0.7);
         if (s > bs) { bs = s; best = q; }
       }
@@ -796,7 +841,7 @@
     for (i = 0; i < 11; i++) {
       q = T.players[i];
       var d = dist(q.x, q.y, p.x, p.y);
-      if (q === p || q.gk || q.out || d < 3 || d > (R.type === 'throw' ? 17 : 26)) continue;
+      if (q === p || q.gk || q.out || d < 3 || d > (R.type === 'throw' ? 17 : 26) || m.isOff(q)) continue;
       s = A.lane(m, p, q.x, q.y, 12) + clamp(A.nearestOpp(m, q) / 6, 0, 1) * 0.7 + threat(T, q.x, q.y) - d * 0.01 + r.range(0, 0.3);
       if (R.type === 'kickoff' && q === R.mate) s += 0.6;
       if (s > bs) { bs = s; best = q; }

@@ -41,6 +41,7 @@
     if (p.st !== 'header' && p.st !== 'overhead') { p.kickT = 0; p.face = Math.atan2(v.vy, v.vx); }
     m.pathDirty = true;
     m.emit('kick', { p: p, power: len(v.vx, v.vy), kind: kind });
+    m.played(p);
     if (m.restart) m.restartTaken(p);
   };
 
@@ -58,7 +59,7 @@
     var mates = m.teams[p.team].players, best = null, bs = 1e9, a = Math.atan2(dy, dx);
     for (var i = 0; i < mates.length; i++) {
       var q = mates[i];
-      if (q === p || q.out || q.st === 'fall') continue;
+      if (q === p || q.out || q.st === 'fall' || m.isOff(q)) continue;
       var qx = q.x + q.vx * 0.45, qy = q.y + q.vy * 0.45, d = dist(qx, qy, p.x, p.y);
       if (d < min || d > max) continue;
       var off = Math.abs(FL.angDiff(Math.atan2(qy - p.y, qx - p.x), a));
@@ -90,7 +91,7 @@
   /* A ball in behind: the best spot ahead of a runner that he reaches
      before any opponent. Returns { x, y, margin } or null. */
   A.throughSpot = function (m, p, q) {
-    if (!q.run) return null;
+    if (!q.run || m.isOff(q)) return null;
     var rx = q.run.x - q.x, ry = q.run.y - q.y, rl = len(rx, ry), opp = m.teams[1 - p.team].players, best = null;
     if (rl < 3) return null;
     rx /= rl; ry /= rl;
@@ -240,7 +241,7 @@
     var mates = m.teams[p.team].players, best = null, bs = 1e9;
     for (var i = 0; i < mates.length; i++) {
       var q = mates[i];
-      if (q === p || q.gk || q.out || q.st === 'fall') continue;
+      if (q === p || q.gk || q.out || q.st === 'fall' || m.isOff(q)) continue;
       // carrying on the way he is running costs him nothing
       var gone = Math.min(t, 0.5), s = dist(q.x + q.vx * gone, q.y + q.vy * gone, x, y) / P.topSpeed(m, q, true) + (q === m.passTo ? -0.1 : 0);
       if (s < bs) { bs = s; best = q; }
@@ -415,17 +416,18 @@
 
   /* ---------- Overhead kicks ---------- */
 
-  A.OVER_IN = 0.24;     // seconds from going up to meeting it
+  A.OVER_IN = 0.35;     // seconds from sinking to spring to meeting it
   A.OVER_LOW = 1.2; A.OVER_HIGH = 2.2;      // metres: how high the ball may be then
-  A.OVER_HIT = [0.21, 0.38];                // seconds into it that his boot is up there
+  A.OVER_HIT = [0.31, 0.46];                // seconds into it that his boot is up there (any later and a defender's head gets there first)
 
   /* How good he is at them. */
   A.acrobat = function (p) { return 0.7 * p.n.shooting + 0.3 * p.n.dribbling; };
 
-  /* Up he goes, turning his back on goal. aim is a shot, as in A.plan. */
-  A.goOver = function (m, p, aim) {
+  /* Up he goes, turning his back on goal. aim is a shot, as in A.plan; at is
+     where the ball will be when he gets to it. */
+  A.goOver = function (m, p, aim, at) {
     P.set(p, 'overhead'); p.touchCd = Math.min(p.touchCd, 0);
-    p.over = { aim: aim, face: Math.atan2(p.y - aim.goal.y * 0.5, p.x - m.teams[p.team].dir * F.HL) };
+    p.over = { aim: aim, at: at, face: Math.atan2(p.y - aim.goal.y * 0.5, p.x - m.teams[p.team].dir * F.HL) };
     m.emit('overhead', { p: p });
   };
 
@@ -693,5 +695,7 @@
     if (b.vz > 0.3 && b.z < 0.02) b.z = 0.02;
     m.carrier = null; m.lastTouch = p; m.kicker = p; m.kind = 'loose'; m.kickId++; m.kickT = 0;
     m.passTo = null; m.passFrom = null; m.pathDirty = true;
+    // off an opponent who only got in its way, or off their keeper, those who were offside still are
+    if (!m.early || m.early.team === p.team) m.played(p);
   };
 })(typeof window !== 'undefined' ? window : globalThis);

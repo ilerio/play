@@ -43,40 +43,51 @@
   /* The foot he would use: the one on that side of him if it is clearly to
      one side, else the one that is off the ground, else his better one. */
   function pick(p, s, side) {
-    if (Math.abs(side) > 0.14) return side > 0 ? 'R' : 'L';
+    if (Math.abs(side) > 0.09) return side > 0 ? 'R' : 'L';
     if (G.DEFS[s.gait]) return s.phase < 0.5 ? 'R' : 'L';
     return p.id % 4 === 1 ? 'L' : 'R';
   }
 
+  /* How he stands to send a ball at x, y off in direction out: which way he
+     is drawn, and with which foot. It is the foot on the side of him the ball
+     is on, as he is drawn. When he has to send it well to one side of the way
+     he is going, the body opens only part of the way (across), and a ball in
+     the middle is played across him with the far foot. */
+  function stance(p, s, x, y, out, hard) {
+    var run = len(p.vx, p.vy) > 1.3 ? Math.atan2(p.vy, p.vx) : s.body, off = turn(out, run), wide = Math.abs(off), d = keepDir(s, out);
+    // to hit one hard back the way he came he has to turn round for it
+    var across = wide > 1.17 && (!hard || wide < 2.1), side;
+    if (across) d = (d + (off > 0 ? 7 : 1)) % 8;
+    side = sideOf(p, x, y, d * EIGHTH);
+    return { d: d, wide: wide, x: across ? 'X' : '', side: side, foot: across && Math.abs(side) < 0.22 ? (off > 0 ? 'L' : 'R') : pick(p, s, side) };
+  }
+
   /* He has just struck the ball. What sort of kick was it? */
   function strike(m, p, s) {
-    var b = m.ball, v = len(p.vx, p.vy), out = p.face, run = v > 1.3 ? Math.atan2(p.vy, p.vx) : s.body, off = turn(out, run), wide = Math.abs(off);
-    var pace = len(b.vx, b.vy), h = b.pz, kind = m.kind, a, x = '', d = keepDir(s, out), wound = s.set < 0.12;
+    var b = m.ball, v = len(p.vx, p.vy), pace = len(b.vx, b.vy), h = b.pz, kind = m.kind, a, q;
     if (h > 0.55 && kind !== 'pass' && pace > 9) a = 'volley';
     else if (kind === 'lob' || (kind === 'shot' && b.vz > 6.5 && pace < 16)) a = 'loft';
     else a = pace > (kind === 'shot' ? 18.5 : 21) ? 'drive' : 'pass';
-    var foot = wound ? s.foot : pick(p, s, (b.py - p.py) * Math.cos(out) - (b.px - p.px) * Math.sin(out));
-    if (wide > 2.6 && v > 1.3 && a === 'pass' && kind === 'pass' && pace < 17 && h < 0.4) { a = 'heel'; d += 4; }
-    else if (wide > 1.17 && (a === 'pass' || wide < 2.1) && !(wound && foot === (off > 0 ? 'R' : 'L'))) {
-      // well to one side: the body opens only part of the way, and it is
-      // played across him with the far foot. To hit one hard back the way
-      // he came he has to turn round for it
-      x = 'X'; foot = off > 0 ? 'L' : 'R'; d += off > 0 ? 7 : 1;
+    q = stance(p, s, b.px, b.py, p.face, a !== 'pass');
+    if (q.wide > 2.6 && v > 1.3 && a === 'pass' && kind === 'pass' && pace < 17 && h < 0.4) {
+      a = 'heel'; q.x = ''; q.d = (dirOf(p.face) + 4) % 8; q.foot = pick(p, s, sideOf(p, b.px, b.py, q.d * EIGHTH));
     }
-    s.foot = foot; s.dir = d % 8; s.body = turn(s.dir * EIGHTH, 0); s.dirT = 0; s.last = -1; s.pivot = s.lead = 0;
-    s.act = { a: a + x + foot, x: p.x, y: p.y };
+    // the leg he has drawn back is the one he hits it with, unless the ball is well across to the other side
+    if (s.set > 0.12 || Math.abs(q.side) > 0.22) s.foot = q.foot;
+    s.dir = q.d; s.body = turn(s.dir * EIGHTH, 0); s.dirT = 0; s.last = -1; s.pivot = s.lead = 0;
+    s.act = { a: a + q.x + s.foot, x: p.x, y: p.y, T: K.SEEN[a] || K.KICK[K.KICKS - 1] };
   }
 
   /* Is he standing over the ball while you choose where it goes? */
   function aiming(m, p) {
-    var R = m.restart;
+    var R = m.restart, near = FL.dist(p.x, p.y, m.ball.x, m.ball.y);
     if (!m.isHuman(p.team) || m.ctrl[p.team] !== p || !m.teams[p.team].human.aim) return false;
-    return m.carrier === p || !!(R && R.taker === p && R.ready && !R.kick && FL.dist(p.x, p.y, m.ball.x, m.ball.y) < 1.2);
+    return near < 1.2 && (m.carrier === p || !!(R && R.taker === p && R.ready && !R.kick));
   }
-  /* And how far round from the way he faces is that? */
-  function aimed(m, p, body) {
+  /* And which way is that? */
+  function aimed(m, p, s) {
     var T = m.teams[p.team], a = T.human.aim, q = a.goal ? { x: T.dir * FL.Pitch.HL, y: a.goal.y } : a.to >= 0 ? T.players[a.to] : a;
-    return q.x + q.y < 1e9 ? turn(Math.atan2(q.y - p.y, q.x - p.x), body) : 0;
+    return q.x + q.y < 1e9 ? Math.atan2(q.y - p.y, q.x - p.x) : s.body;
   }
 
   /* Seconds until he meets a ball that he already means to hit, or 9. */
@@ -93,7 +104,7 @@
   function reach(m, p, s) {
     var x = 0, y = 0, most = 1.7 * DT, b = m.ball, d;
     s.lx0 = s.lx; s.ly0 = s.ly;
-    if ((p.st === 'header' && s.met < 0 && p.stT < 0.28) || (p.st === 'overhead' && m.kicker !== p && p.stT < 0.32)) {
+    if ((p.st === 'header' && s.met < 0 && p.stT < 0.28) || (p.st === 'overhead' && m.kicker !== p && p.stT > FL.Player.OVER[0] && p.stT < FL.Actions.OVER_HIT[1])) {
       x = b.x - p.x; y = b.y - p.y; d = len(x, y);
       if (d > 1.7 || b.z < 1.4) x = y = 0; else { var k = clamp(d - 0.25, 0, 0.5) / (d || 1); x *= k; y *= k; most = 3.6 * DT; }
     }
@@ -138,22 +149,23 @@
     if (!onFoot || p.hands) { if (p.st !== 'header') s.body = p.face; s.dir = dirOf(s.body); s.dirT = 9; s.pivot = 0; s.act = null; s.load = false; s.kick = p.kickT; if (!onFoot) { s.gait = null; s.moving = false; } return; }
     // a kick is seen through in the direction it was struck
     if (p.kickT < 0.05 && p.kickT < s.kick) strike(m, p, s);
-    else if (s.act && p.kickT >= K.KICK[K.KICKS - 1]) { s.act = null; s.phase = s.was = s.foot === 'R' ? 0.5 : 0; }   // on to the foot he kicked with
+    else if (s.act && p.kickT >= s.act.T) { s.act = null; s.phase = s.was = s.foot === 'R' ? 0.5 : 0; }   // on to the foot he kicked with
     s.kick = p.kickT;
     var struck = !!s.act || p.throwT < 0.26;
     if (p.throwT < 0.05 && p.throwT < s.thrown) { s.body = p.face; s.dir = dirOf(p.face); s.dirT = 0; s.last = -1; s.pivot = s.lead = 0; }
     s.thrown = p.throwT;
     // drawing the leg back, either while you aim or for a ball on its way
-    var near = struck || p.st !== 'move' ? 9 : soon(m, p), ready = near < 0.10;
-    s.wound = !struck && !p.hands && speed < 2 && aiming(m, p);
+    var near = struck || p.st !== 'move' ? 9 : soon(m, p), ready = near < 0.20;
+    // (on the run as well: the match hardly moves while you aim)
+    s.wound = !struck && !p.hands && aiming(m, p);
     if (ready || s.wound) {
-      var round = s.wound ? aimed(m, p, s.body) : 0;
-      // across him with the far foot if he is going to have to turn for it
-      if (Math.abs(round) > 1.17) s.foot = round > 0 ? 'L' : 'R';
-      else if (s.set > DT * 1.5) s.foot = pick(p, s, sideOf(p, m.ball.x, m.ball.y, s.body));
+      // he turns to where you aim as the leg goes back
+      var q = stance(p, s, m.ball.x, m.ball.y, s.wound ? aimed(m, p, s) : s.body, s.wound && !!m.teams[p.team].human.aim.goal);
+      s.to = q.d;
+      if (s.set > DT * 1.5 || Math.abs(q.side) > 0.22) s.foot = q.foot;
     }
     if (ready || s.wound) s.set = 0;
-    s.load = ready && !s.wound;
+    s.load = ready && !s.wound; s.near = near;
     if (s.load) { s.tx = p.x + p.vx * near; s.ty = p.y + p.vy * near; }   // where he will be when he meets it
 
     var want = p.st === 'move' ? len(p.wx, p.wy) : 0, wish = want > 0.5 ? Math.atan2(p.wy, p.wx) : s.body, head = speed > 0.4 ? Math.atan2(p.vy, p.vx) : wish;
@@ -258,12 +270,12 @@
         if (s.met < 0 && t < 0.32) return head(t < 0.034 ? 'dip' : t < 0.09 ? 'rise' : t < 0.25 ? 'arch' : 'hit', turned);
         return head('down', turned);
       }
-      case 'overhead': { var q = pic('fall', t < 0.12 ? 0 : t < 0.52 ? 1 : 2, d); q.over = true; return q; }      // the coded figure just goes over
+      case 'overhead': { var q = pic('fall', t < 0.2 ? 0 : t < 0.65 ? 1 : 2, d); q.over = true; return q; }      // the coded figure just goes over
       case 'move':
         if (m.holder === p || p.hands || p.throwT < 0.26) return null;
         if (s.act) return stood(s.act.a, at(K.KICK, p.kickT), K.KICKS, s, p.x - s.act.x, p.y - s.act.y);
-        if (s.wound) return pic('wind' + s.foot, clamp(Math.floor(m.teams[p.team].human.aimT / 0.035), 0, 2), s.dir);
-        if (s.load) return stood('load' + s.foot, 0, 1, s, p.x - s.tx, p.y - s.ty);
+        if (s.wound) return pic('wind' + s.foot, clamp(Math.floor(m.teams[p.team].human.aimT / 0.035), 0, 2), s.to);
+        if (s.load) { u = stood('load' + s.foot, 0, 1, s, p.x - s.tx, p.y - s.ty); u.near = s.near; return u; }
         if (s.land > 0 && len(p.vx, p.vy) < 3) return head('land', s.dir);
     }
     return null;

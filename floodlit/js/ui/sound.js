@@ -110,7 +110,7 @@
   S.stands = function (why, yours) {
     if (why === 'goal') return ['roar', yours ? 1 : 0.35];
     if (why === 'post' || why === 'saved' || why === 'wide') return ['ooh', yours ? 0.75 : 0.4];
-    return why === 'claimed' ? ['clap', 0.3] : null;
+    return why === 'claimed' ? ['clap', 0.3] : why === 'offside' ? ['ooh', yours ? 0.4 : 0.2] : null;
   };
   /* How near a goal the ball is, 0 at 40 metres to 1 at 10. */
   S.near = function (m) {

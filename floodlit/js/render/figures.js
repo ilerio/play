@@ -29,25 +29,22 @@
 
   /* ---------- Which picture? ---------- */
 
-  // the picture in which the foot meets the ball, for each way he can face
-  var HIT = {
-    'o.strike': [6, 6, 6, 5, 5, 6, 5, 5], 'o.pass2': [6, 5, 5, 5, 5, 6, 5, 5], 'k.strike': [6, 6, 5, 6, 5, 7, 3, 6], 'o.header': [5, 4, 5, 5, 5, 4, 3, 4]
-  };
+  // the picture in which the head meets the ball, for each way he can face
+  var HIT = [5, 4, 5, 5, 5, 4, 3, 4];
+  /* A kick. In every picture of it he uses his right foot; for the left it is
+     seen in a mirror. 1 to 3 draw the leg back, 4 brings it down, 5 meets the
+     ball, 6 to 8 follow it up and across him, 9 to 11 put the foot down again.
+     When each comes, in seconds after he has hit it: a pass leaves out the
+     top of the swing, both ways. */
+  var SHOT = { t: [0.035, 0.080, 0.140, 0.260, 0.330], f: [5, 6, 7, 8, 9, 10] }, PASS = { t: [0.045, 0.170, 0.235], f: [5, 6, 9, 10] };
+  // and while the ball is still coming: seconds until he meets it
+  var LOAD = { t: [0.05, 0.13], f: [4, 3, 1] };
   var MIRROR = [6, 5, 4, 3, 2, 1, 0, 7];
   var BRAKE = [2, 3, 3, 4, 4, 3];
   var HEAD = { dip: 7, rise: 2, arch: -1, hit: 0, through: 0, down: 0, land: 6, flick: -1, nodBack: -1, nodHit: 0, nodOver: 0 };
 
   function since(times, t) { var i = 0; while (i < times.length && t >= times[i]) i++; return i; }
-  function cut(i) { return i < 0 ? 0 : i > 8 ? 8 : i; }
-
-  function kick(m, a, f, d, left) {
-    // left-footed is right-footed seen in a mirror
-    var way = left ? MIRROR[d] : d, h = HIT[m + '.' + a][way], back = m === 'k' && way === 6, i;
-    if (f === 'back') i = back ? 6 : 3;
-    else if (f < 0) i = back ? [5, 6, 7][f + 3] : [1, 2, 3][f + 3];
-    else i = back ? [3, 3, 4, 5, 0][f] : f < 3 ? cut(h + f) : f === 3 ? (a === 'pass2' ? 8 : h) : a === 'pass2' ? 8 : 0;
-    return [m, a, i, way, left];
-  }
+  function kick(m, i, d, left) { return [m, 'shot4', i, left ? MIRROR[d] : d, left]; }
 
   /* Celebrations: which picture, t seconds in. The clips drop to their knees and
      leave the ground at a different picture for each way he can face. */
@@ -64,18 +61,14 @@
     return 3 + Math.floor(u * (d === 2 ? 3 : 4));
   }
 
-  /* An overhead kick, t seconds in: up, back, over, and flat on his back.
-     For each way he can face, the picture he springs from, the one with his
-     boot highest, the one where he lands and the last. They are spread out so
-     that his boot is up as he meets the ball (A.OVER_IN in match/actions.js)
-     and his back comes down when the match has him down (P.OVER in player.js).
-     Three of the eight fell the wrong way, so those are others in a mirror. */
-  var OVER = [[3, 8, 18, 20], [3, 7, 17, 21], [2, 8, 18, 22], [3, 8, 19, 21], null, null, null, [3, 8, 19, 21]];
-  function over(t, d) {
-    var turn = d > 3 && d < 7, to = turn ? MIRROR[d] : d, k = OVER[to], at = [0, FL.Actions.OVER_IN, FL.Player.OVER[0] + FL.Player.OVER[1], 0.74], i = 0;
-    while (i < 2 && t >= at[i + 1]) i++;
-    return ['o', 'bicycle2', Math.min(k[3], Math.floor(k[i] + (k[i + 1] - k[i]) * (t - at[i]) / (at[i + 1] - at[i]))), to, turn];
-  }
+  /* An overhead kick, t seconds in. When each picture ends: 0 to 2 he sinks
+     and springs (off the grass at P.OVER[0] in player.js), 3 to 6 he goes over
+     backwards and the leg comes up, 7 his boot meets it (A.OVER_IN in
+     match/actions.js), 8 to 12 it goes on over his head and he drops, 13 he
+     lands on his back, 14 and 15 he lies there. Drawn for five ways he can
+     face; the other three are those in a mirror. */
+  var OVER = [0.040, 0.110, 0.150, 0.195, 0.235, 0.275, 0.305, 0.375, 0.420, 0.465, 0.530, 0.580, 0.630, 0.700, 0.780];
+  function over(t, d) { var turn = d > 3 && d < 7; return ['o', 'overhead', since(OVER, t), turn ? MIRROR[d] : d, turn]; }
 
   /* q is a pose from the renderer, p the player. Gives [who, clip, picture,
      way he faces, mirrored]. last is what he was given before. */
@@ -91,20 +84,19 @@
       return [m, k, ((Math.round((a === 'back' ? -ph : ph) + FL.ART.starts[m][k][d]) % 8) + 8) % 8, d];
     }
     if ((k = /^(drive|pass|loft|volley|heel)X?([RL])$/.exec(a))) {
-      f = f % K.KICKS;
-      if (k[1] === 'heel') { q = kick(m, 'strike', 0, d, k[2] === 'L'); q[2] = [3, 3, 2, 1, 0][f]; return q; }
-      return kick(m, k[1] === 'pass' && !gk ? 'pass2' : 'strike', f, d, k[2] === 'L');
+      i = k[1] === 'pass' ? PASS : SHOT;
+      return kick(m, k[1] === 'heel' ? [4, 3, 2, 1, 11][f % K.KICKS] : i.f[since(i.t, p.kickT)], d, k[2] === 'L');
     }
-    if ((k = /^(wind|load)([RL])$/.exec(a))) return kick(m, 'strike', k[1] === 'load' ? 'back' : f - 3, d, k[2] === 'L');
+    if ((k = /^(wind|load)([RL])$/.exec(a))) return kick(m, k[1] === 'wind' ? f + 1 : LOAD.f[since(LOAD.t, q.near)], d, k[2] === 'L');
     if ((k = /^(tackle|slide|rise)([RL])$/.exec(a))) {
       if (k[1] === 'tackle') return ['o', 'tackle', p.st === 'tackle' ? 1 + since([0.04, 0.08, 0.15, 0.22, 0.30], t) : 7, d];
       if (k[1] === 'slide') return ['o', 'slide', 1 + since([0.05, 0.10, 0.16, 0.26, 0.38, 0.50, 0.62], t), d];
       i = since(K.GETUP, t);
-      if (!i) return last && /slide|fall|dive|bicycle2/.test(last[1]) ? last : ['o', 'fall', 8, d];
+      if (!i) return last && /slide|fall|dive|overhead/.test(last[1]) ? last : ['o', 'fall', 8, d];
       return gk ? ['k', 'ready', i === 1 ? 2 : 1, d] : ['o', 'tackle', i === 1 ? 2 : 6, d];
     }
     switch (a) {
-      case 'header': i = HEAD[K.HEAD[f]]; return ['o', 'header', i < 1 ? HIT['o.header'][d] + i : i, d];
+      case 'header': i = HEAD[K.HEAD[f]]; return ['o', 'header', i < 1 ? HIT[d] + i : i, d];
       case 'diveR': case 'diveL': {
         var th = d * Math.PI / 4, s = a === 'diveR' ? 1 : -1;
         return ['k', s * (1.5 * Math.cos(th) - 0.5 * Math.sin(th)) > 0 ? 'divedown' : 'diveup', 1 + since([0.04, 0.09, 0.18, 0.28, 0.40, 0.50, 0.62], t), d < 2 || d > 5 ? 0 : 4];

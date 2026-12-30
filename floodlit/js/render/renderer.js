@@ -316,7 +316,7 @@
     c.globalAlpha = 0.15;
     for (i = 0; i < list.length; i++) {
       p = list[i];
-      var x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha), flat = p.st === 'fall' || p.st === 'slide' || (p.st === 'dive' && p.stT > 0.4) || (p.st === 'overhead' && p.stT > 0.13);
+      var x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha), flat = p.st === 'fall' || p.st === 'slide' || (p.st === 'dive' && p.stT > 0.4) || (p.st === 'overhead' && p.stT > 0.2);
       // going up for a header he leans in at the ball; nodding one he stays down
       var lean = this.motion.of(p); x += lerp(lean.lx0, lean.lx, alpha); y += lerp(lean.ly0, lean.ly, alpha);
       p.rx = x; p.ry = y; p.rz = lean.nod ? 0 : lerp(p.pz, p.z, alpha);
@@ -329,7 +329,7 @@
     c.globalAlpha = 0.34;
     for (i = 0; i < list.length; i++) {
       p = list[i];
-      this.stamp(p.st === 'fall' || p.st === 'slide' || p.st === 'dive' || (p.st === 'overhead' && p.stT > 0.13) ? this.blob(19, 6) : this.blob(11, 5), X(p.rx, p.ry), Y(p.rx, p.ry, 0));
+      this.stamp(p.st === 'fall' || p.st === 'slide' || p.st === 'dive' || (p.st === 'overhead' && p.stT > 0.2) ? this.blob(19, 6) : this.blob(11, 5), X(p.rx, p.ry), Y(p.rx, p.ry, 0));
     }
     // the ball's own shadow sits directly beneath it and shrinks with height
     c.globalAlpha = 0.5; this.stamp(bz > 3 ? this.blob(5, 2) : this.blob(7, 3), X(bx, by), Y(bx, by, 0));
@@ -355,7 +355,8 @@
     var held = m.holder;
     var key = function (o) {
       if (o === 'ball') return held ? held.ry - held.rx + (facingAway(held) ? -0.05 : 0.05) : by - bx + 0.02;
-      return o.ry - o.rx;
+      // one going over backwards is up above the men around him, not behind them
+      return o.ry - o.rx + (o.st === 'overhead' && o.stT > FL.Player.OVER[0] && o.stT < 0.6 ? 1.6 : 0);
     };
     items.sort(function (a, d) { return key(a) - key(d); });
     var nearDone = false;
@@ -372,6 +373,7 @@
     // arrow and power bar over the controlled player
     for (t = 0; t < 2; t++) if (m.isHuman(t) && !extra.replay) this.drawPointer(m, t);
     if (extra.slip) this.drawSlip(extra.slip, extra.clock || 0);
+    if (extra.flags) this.drawFlags(m, extra);
     if (extra.aim) this.drawAim(m, extra.aim);
     var told = !extra.replay && m.isHuman(0) && this.drawIntent(m, extra);
     var named = extra.names || [];
@@ -558,12 +560,38 @@
     c.globalAlpha = 1;
   };
 
+  /* A linesman's flag over each of your men who is offside. It floats above
+     where his name would go, on a black pole, and waves. It drops in. */
+  R.flag = function (n) {
+    var key = 'flag' + n, s = this.marks[key], c, x, i, j, up;
+    if (s) return s;
+    c = canvas(20, 26); x = c.getContext('2d');
+    var put = function (px, py, w, h, col) { x.fillStyle = col; x.fillRect(px, py, w, h); };
+    // the outline first, then the pole, then the cloth in two colours
+    for (i = 0; i < 14; i++) { up = Math.round(1.2 * Math.sin((i / 14 + n / 3) * FL.TAU)) * (i > 2 ? 1 : 0); put(4 + i, 2 + up, 2, 13, '#0b1220'); }
+    put(1, 0, 5, 26, '#0b1220'); put(3, 1, 1, 24, '#5b6b8c');
+    for (i = 0; i < 12; i++) {
+      up = Math.round(1.2 * Math.sin((i / 14 + n / 3) * FL.TAU)) * (i > 2 ? 1 : 0);
+      for (j = 0; j < 9; j++) put(5 + i, 4 + j + up, 1, 1, (i < 6) === (j < 5) ? '#ff8a1f' : '#ffd83c');
+    }
+    return (this.marks[key] = { img: c, x: -1.5, y: -13 });
+  };
+  R.drawFlags = function (m, extra) {
+    var now = extra.clock || 0, list = m.flagged(0), was = this.flags || {}, is = {}, self = this, top = this.tall ? 74 : 30;
+    list.forEach(function (p) {
+      var t0 = is[p.index] = was[p.index] === undefined ? now : was[p.index], k = clamp((now - t0) / 0.14, 0, 1), x = self.X(p.rx, p.ry), y = self.Y(p.rx, p.ry, p.rz) - 44;
+      if (x < 2 || x > self.w - 2 || y > self.h) return;
+      self.stamp(self.flag(Math.floor(now * 7 + p.index) % 3), x, Math.max(top, y) - Math.round((1 - k) * 7));
+    });
+    this.flags = is;
+  };
+
   /* The dotted line: where the ball will go, its shadow on the grass, and a
      ring as wide as he is likely to miss by. */
   R.drawAim = function (m, a) {
     var c = this.ctx, X = this.X, Y = this.Y, i, q, x, y, n = 28;
     if (a.none) return;
-    var k = a.plan, shot = k.kind === 'shot', path = a.path, col = shot ? '#ffe14a' : a.sure ? '#8dff9c' : '#ffffff', step = path.length > 70 ? 5 : 4;
+    var k = a.plan, shot = k.kind === 'shot', off = !shot && k.to && m.isOff(k.to), path = a.path, col = shot ? '#ffe14a' : off ? '#ff9d5a' : a.sure ? '#8dff9c' : '#ffffff', step = path.length > 70 ? 5 : 4;
     c.fillStyle = 'rgba(4,18,12,.55)';
     for (i = step; i < path.length; i += step) { q = path[i]; if (q.z > 0.3) c.fillRect(X(q.x, q.y) - 1, Y(q.x, q.y, 0), 3, 1); }
     // the ring stands up in the goalmouth and lies flat on the grass
@@ -579,9 +607,9 @@
       c.fillStyle = '#0b1220'; c.fillRect(x - 1, y - 1, 4, 4); c.fillStyle = col; c.fillRect(x, y, 2, 2);
     }
     if (k.to && !shot) {
-      q = this.ring(a.sure ? '#8dff9c' : '#ffffff', 9);
+      q = this.ring(off ? '#ff9d5a' : a.sure ? '#8dff9c' : '#ffffff', 9);
       this.stamp(q, X(k.to.rx, k.to.ry), Y(k.to.rx, k.to.ry, 0));
-      this.label(k.to, a.sure ? '#8dff9c' : '#c8d2e4');
+      this.label(k.to, off ? '#ff9d5a' : a.sure ? '#8dff9c' : '#c8d2e4');
     }
   };
 

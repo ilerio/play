@@ -46,6 +46,27 @@
   };
   T.role = function (pos, k) { var l = T.ROLES[pos] || T.ROLES.CM; for (var i = 0; i < l.length; i++) if (l[i].k === k) return l[i]; return l[0]; };
 
+  /* What a way of playing looks like on the grass: metres, and how many times
+     as long. Everything you see goes by this one: the wide view between
+     attacks, the attacks you play and the ones they do. All of it is nothing
+     (or once) for a side that is told nothing in particular. */
+  T.look = function (t) {
+    var m = t.mentality || 0, p = t.press || 0, q = t.tempo || 0, w = t.width || 0, c = t.counter ? 1 : 0;
+    return {
+      bold: m, press: p, tempo: q, width: w, counter: c,
+      // the back line, with the ball and without it
+      lineA: 5 * m - 3 * c, lineD: 2.5 * m + 5 * p - 6 * c,
+      // how many metres further up than that the midfield and the full-backs go with the ball
+      join: Math.max(0, 2 * m),
+      // front to back without the ball. Sitting off everybody comes back; waiting to break, the front men do not
+      lenD: p < 0 ? -5 : p > 0 ? -2 : 5 * c,
+      // half the width of the side, with the ball and without it
+      halfA: 6.5 * w, halfD: 2 * w,
+      // the wide view: seconds on the ball, how far it is played, how fast it is carried
+      keep: q < 0 ? 1.9 : q > 0 ? 0.45 : 1, far: 14 - (q < 0 ? 3 : 0) + (q > 0 ? 6 : 0), carry: q < 0 ? 0.5 : q > 0 ? 0.95 : 0.75
+    };
+  };
+
   T.create = function (formation) {
     return { formation: formation || '4-4-2', mentality: 0, press: 0, tempo: 0, width: 0, counter: 0, roles: ['', '', '', '', '', '', '', '', '', '', ''], takers: { corner: -1, freekick: -1, penalty: -1 } };
   };

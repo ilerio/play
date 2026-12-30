@@ -30,14 +30,14 @@
       p.x = p.px = p.cx = p.tx; p.y = p.py = p.cy = p.ty; p.face = p.team ? Math.PI : 0; P.stop(p);
     }
     p = m.restart.taker; p.x = p.px = -0.6 * m.teams[team].dir; p.y = p.py = 0;
-    m.restart = null; this.team = team; this.zone = 0; this.act = null; this.after = 0; this.hurry = 0;
+    m.restart = null; this.team = team; this.zone = 0; this.act = null; this.after = 0; this.hurry = this.away = 0;
     m.gain(p); this.keep = 0.6; m.emit('cut');
   };
 
   /* Take over from another cast, man for man, where they were standing. */
   A.follow = function (old) {
     var m = this.m, o = old.m, i, p, q;
-    ['team', 'zone', 'keep', 'hurry', 'after'].forEach(function (k) { this[k] = old[k]; }, this);
+    ['team', 'zone', 'keep', 'hurry', 'after', 'away'].forEach(function (k) { this[k] = old[k]; }, this);
     for (i = 0; i < 22; i++) {
       p = m.players[i]; q = o.players[i];
       if (p.out) { m.sendOff(p); continue; }
@@ -52,8 +52,13 @@
   };
 
   /* The words have moved on: this side has it, in this part of the pitch
-     (-1 deep in their own half, 0 the middle, 1 near the other goal). */
-  A.flow = function (team, zone) { if (this.act) return; this.team = team; this.zone = zone; };
+     (-1 deep in their own half, 0 the middle, 1 near the other goal). A side
+     that waits to break goes straight up the pitch with a ball it has won. */
+  A.flow = function (team, zone) {
+    if (this.act) return;
+    if (team !== this.team && this.m.teams[team].look.counter) this.away = 4.5;
+    this.team = team; this.zone = zone;
+  };
 
   /* A chance is coming: get the ball up there, or to where it begins. */
   A.build = function (team, zone) { this.team = team; this.zone = zone === undefined ? 1.35 : zone; this.hurry = 4; };
@@ -73,14 +78,21 @@
     FL.Actions.strike(m, c, v, 0, 0, high ? 'lob' : 'pass'); m.passTo = q; m.possTeam = q.team;
   }
 
-  /* Who gets it next: near the right part of the pitch, and not too far off. */
+  /* Who gets it next: near the right part of the pitch, and not too far off.
+     How a side has been told to play is mostly how it does this: patient, it
+     goes a short way and often sideways; quick, a long way and forward; wide,
+     out to the touchlines; and a side that breaks looks for its front men. */
   A.next = function (c) {
-    var m = this.m, T = m.teams[this.team], want = this.zone * 27, best = null, bs = -1e9, i, q, s, wrong = c.team !== this.team;
+    var m = this.m, T = m.teams[this.team], L = T.look, away = this.away > 0 && L.counter, far = away ? 27 : L.far, cu = c.x * T.dir, on = away ? 0.1 : 0.06 * L.tempo, sure = away ? 0.12 : L.tempo ? 0.08 : 0.05;
+    var want = away ? 24 : this.zone * 27 + 4 * L.bold, best = null, bs = -1e9, i, q, s, wrong = c.team !== this.team;
     for (i = 1; i < 11; i++) {
       q = T.players[i];
       if (q === c || q.out) continue;
       var d = dist(q.x, q.y, c.x, c.y), u = q.x * T.dir;
-      s = -Math.abs(u - want) * (this.hurry > 0 ? 0.11 : 0.06) - Math.abs(d - (wrong ? 5 : 14)) * (wrong ? 0.2 : 0.05) + m.rng.range(0, 1.3);
+      s = -Math.abs(u - want) * (this.hurry > 0 ? 0.11 : 0.06) - Math.abs(d - (wrong ? 5 : far)) * (wrong ? 0.2 : sure) + m.rng.range(0, 1.3);
+      if (!wrong) s += on > 0 ? clamp(u - cu, -20, 20) * on : Math.abs(u - cu) * on;
+      if (!wrong && !away) s += L.width * (Math.abs(q.y) - 11) * 0.09;
+      if (m.isOff(q)) s -= 3;
       if (s > bs) { bs = s; best = q; }
     }
     return best;
@@ -94,7 +106,8 @@
     if (m.tick % 3 === 0) AI.readBall(m);
     for (i = 0; i < 2; i++) if ((m.tick + i * 3) % 6 === 0) AI.think(m, i);
     if (a) { a.t += DT; this.play(a); c = m.carrier; }
-    this.hurry -= DT;
+    this.hurry -= DT; this.away -= DT;
+    if (this.away > 0 && b.x * m.teams[this.team].dir > 26) this.away = 0;      // there: now it is an attack like any other
 
     for (i = 0; i < 22; i++) {
       p = m.players[i];
@@ -116,7 +129,7 @@
     if (m.phase === 'goal') { if (Math.abs(b.x) > F.HL - 0.2) m.net(b); return; }
     if (Math.abs(b.x) > F.HL - 1.2) m.frame(b, ox);
     b.x = clamp(b.x, -F.HL - 4.8, F.HL + 4.8); b.y = clamp(b.y, -F.HW - 4, F.HW + 4);
-    if (!c && !a && m.passTo && b.z < 1.3 && dist(m.passTo.x, m.passTo.y, b.x, b.y) < 1.1) { m.gain(m.passTo); this.keep = m.rng.range(0.35, 1.3) * (self.hurry > 0 ? 0.45 : 1); }
+    if (!c && !a && m.passTo && b.z < 1.3 && dist(m.passTo.x, m.passTo.y, b.x, b.y) < 1.1) { m.gain(m.passTo); this.keep = m.rng.range(0.35, 1.3) * (self.away > 0 ? 0.3 : self.hurry > 0 ? 0.45 : m.teams[m.carrier.team].look.keep); }
     // nobody is left chasing a ball that has run away
     if (!c && !m.passTo && !a) { var near = this.next({ x: b.x, y: b.y, team: this.team }); if (near) m.passTo = near; }
     if (!c && m.passTo && !a && (m.kickT > 3.5 || Math.abs(b.x) > F.HL || Math.abs(b.y) > F.HW)) { b.x = clamp(b.x, -50, 50); b.y = clamp(b.y, -32, 32); b.vx *= 0.2; b.vy *= 0.2; if (m.kickT > 5) { p = m.passTo; b.x = p.x; b.y = p.y; b.z = 0; } }
@@ -129,10 +142,10 @@
 
   /* The man with the ball drifts forward, then gives it on. */
   A.carry = function (p) {
-    var m = this.m, dir = m.teams[p.team].dir, gx = dir * F.HL;
+    var m = this.m, T = m.teams[p.team], dir = T.dir, gx = dir * F.HL, off = this.away > 0 && T.look.counter;
     p.ax = dir; p.ay = clamp(-p.y * 0.02, -0.5, 0.5);
     if (this.act && this.act.st === 'go') { P.go(m, p, p.ax, p.ay, true); return; }
-    P.go(m, p, p.ax, p.ay, false, p.x * dir > 40 ? 0.4 : 0.75);
+    P.go(m, p, p.ax, p.ay, off && p.x * dir < 34, p.x * dir > 40 ? 0.4 : off ? 1 : T.look.carry);
     if (this.act) return;
     this.keep -= DT;
     if (this.keep > 0 || dist(m.ball.x, m.ball.y, p.x, p.y) > 1.1) return;
@@ -146,7 +159,7 @@
     if (a.st === 'find') {
       if (c && c.team === a.team && dist(c.x, c.y, gx, 0) < 25 && dist(c.x, c.y, b.x, b.y) < 1.1) { this.shoot(a, c); return; }
       if (a.t > 1.6 || (c && dist(c.x, c.y, b.x, b.y) < 1.2) || m.holder) {
-        for (i = 1; i < 11; i++) { q = T.players[i]; if (q.out || q === c) continue; var s = -dist(q.x, q.y, gx, 0) + q.depth * 8 + r.range(0, 5); if (s > bs) { bs = s; best = q; } }
+        for (i = 1; i < 11; i++) { q = T.players[i]; if (q.out || q === c) continue; var s = -dist(q.x, q.y, gx, 0) + q.depth * 8 + r.range(0, 5) - (m.isOff(q) ? 9 : 0); if (s > bs) { bs = s; best = q; } }
         if (best) {
           // he is played in: move him up if he is not there yet
           var from = m.holder || c || best;

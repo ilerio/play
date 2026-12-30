@@ -40,9 +40,6 @@
      one. It runs on through the quiet minutes in between, and small news (a
      booking, a change made) goes up without stopping it. */
   var T = { line: 3.2, chance: 3.2, theirs: 1.6, news: 2.4, end: 3.0, quiet: 0.08 }, SMALL = { yellow: 1, sub: 1, kickoff: 1, second: 1 };
-  // how far up the pitch each kind of attack of yours begins, for the wide view
-  var FROM = { build: 0.45, wing: 0.9, counter: 0, edge: 1, through: 0.9 };
-
   /* A side from the story as the match engine wants it. */
   M.squad = function (t) {
     var s = this.story.sides[t], d = s.def;
@@ -114,7 +111,7 @@
       return;
     }
     this.tell(it);
-    if (it.chance) { if (mine && !this.watch) { a.build(0, FROM[it.chance]); this.timer = T.chance; } else { a.build(mine ? 0 : 1); this.timer = T.theirs; } }
+    if (it.chance) { if (mine && !this.watch) { a.build(0, FL.Chance.from(it.chance, a.m.teams[0].look) / 27); this.timer = T.chance; } else { a.build(mine ? 0 : 1); this.timer = T.theirs; } }
     else if (it.sub || it.key === 'red' || it.key === 'second2' || it.hurt) { this.cast(); this.timer = SMALL[it.key] ? T.quiet : T.news; if (it.key !== 'sub' && mine) this.rush = false; }
     else { this.timer = it.why ? T.end : SMALL[it.key] ? T.quiet : T.line; if (it.zone !== undefined) a.flow(it.ball === y ? 0 : 1, it.zone); }
   };
@@ -140,7 +137,7 @@
     this.rush = false; this.phase = 'attack'; this.now = it; Hud.lines.length = 0;
     this.attack = new FL.Attack(this.app, {
       seed: ch.seed, teams: mine ? [this.squad(y), this.squad(1 - y)] : [this.squad(1 - y), this.squad(y)], level: this.o.level, type: ch.kind, by: ch.by.slot, human: mine, ground: this.ground,
-      replay: FL.options.replays && !ch.shootout, once: ch.shootout,
+      replay: FL.options.replays && !ch.shootout, once: ch.shootout, offside: FL.options.offside,
       note: function (q, small) { return q.goal ? small + ' ' + it.clock + "'" : small; },
       onOver: function (q) {
         s.settle(q);

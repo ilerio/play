@@ -12,16 +12,21 @@
 
   /* opts: seed, teams [attacking, defending], level, type, by (squad index of
      the man it should fall to, or -1), human (false lets the AI play it), wait
-     (seconds the AI stands over a dead ball), once (a kick in a shoot-out).
+     (seconds the AI stands over a dead ball), once (a kick in a shoot-out),
+     offside (false plays without it).
      Your side is always team 0 and always attacks the far goal, where you can
      see into the goalmouth. */
   C.create = function (opts) {
     var m = new FL.Match({
-      seed: opts.seed, teams: opts.teams, human: [opts.human !== false, false], levels: [opts.human === false && opts.level !== undefined ? opts.level : 3, opts.level === undefined ? 1 : opts.level], halfSeconds: 2700,
+      seed: opts.seed, teams: opts.teams, human: [opts.human !== false, false], offside: opts.offside, levels: [opts.human === false && opts.level !== undefined ? opts.level : 3, opts.level === undefined ? 1 : opts.level], halfSeconds: 2700,
       chance: { type: opts.type || 'build', by: opts.by === undefined ? -1 : opts.by, once: !!opts.once, taken: false, free: 0, t: 0, lost: 0, over: null, overT: 0 }
     });
     (SETUP[m.chance.type] || SETUP.build)(m, m.rng);
+    // taken back past here it has come to nothing
+    m.chance.back = Math.min(-11, m.ball.x - 8);
     if (opts.wait && m.restart) m.restart.wait = opts.wait;
+    // nobody of yours begins too far up
+    if (m.offside && !m.restart) m.teams[0].players.forEach(function (p) { if (p !== m.carrier && m.isOff(p)) p.x = m.offLine(0) - 0.4; });
     m.pathDirty = true; m.readAhead(); AI.readBall(m);
     // tired men have less running left in them
     for (var i = 0; i < m.players.length; i++) { var p = m.players[i]; p.px = p.x; p.py = p.y; p.energy = 0.45 + 0.55 * p.fitness; }
@@ -92,51 +97,87 @@
     m.ball.x = c.x + c.ax * 0.55; m.ball.y = c.y + c.ay * 0.55; m.ball.vx = vx * 1.1; m.ball.vy = vy * 1.1;
   }
 
+  /* What a side pays for throwing men forward, or for coming to get the ball
+     high up the pitch: when it is played past them, some are left the wrong
+     side of it and have to run back. */
+  function caught(m, c) {
+    var L = m.teams[1].look, n = Math.max(0, L.bold) + (L.press > 0 ? 1 : 0), r = m.rng;
+    if (!n) return;
+    m.teams[1].players.filter(function (p) { return !p.gk && !p.out && p.pos !== 'CB' && p.depth <= 0.8 && p.x > c.x; }).sort(function (a, b) { return a.x - b.x; }).slice(0, n).forEach(function (p) { put(p, c.x - r.range(6, 15), p.y, 3, 0); });
+  }
+
+  /* The front n of them are already on their way when it starts. */
+  function going(m, c, n, v) {
+    m.teams[0].players.filter(function (p) { return p !== c && !p.gk && !p.out && p.depth > 0.4; }).sort(function (a, b) { return b.x - a.x; }).slice(0, n).forEach(function (p) { p.vx = v; });
+  }
+
+  /* Where an attack begins, up the pitch: how far, and how much that varies.
+     Told to be patient a side has worked its way up there first; told to be
+     quick it goes from further back; and where it wins the ball back depends
+     on where it goes looking for it. */
+  var FROM = { build: [12, 5], wing: [24, 7], counter: [-0.5, 6.5], edge: [28, 3], through: [25, 3] };
+  C.from = function (type, L) {
+    var f = FROM[type], x = f ? f[0] : 28;
+    if (type === 'build') x += (L.tempo < 0 ? 4 : L.tempo > 0 ? -5 : 0) + 1.5 * L.bold - 6 * L.counter;
+    else if (type === 'wing') x += -3 * L.tempo + L.bold;
+    else if (type === 'counter') x += (L.press > 0 ? 18 : L.press < 0 ? -3 : 0) - 4 * L.counter;
+    return x;
+  };
+  function from(m, r, type) { var x = C.from(type, m.teams[0].look), s = FROM[type][1]; return r.range(x - s, x + s); }
+
   /* Put a man on a spot, already moving. */
   function put(p, x, y, vx, vy) { p.x = clamp(x, -51, 51.5); p.y = clamp(y, -33, 33); p.vx = vx || 0; p.vy = vy || 0; if (vx || vy) p.face = Math.atan2(vy, vx); }
 
   var SETUP = {
     // patient play around the middle of their half
     build: function (m, r) {
-      var y = r.range(-15, 15), x = r.range(7, 17), c = man(m, ['CM', 'WM', 'FB'], y);
-      shape(m, c, x, y); clearOut(m, c, 5.5); giveBall(m, c, 3.2, -y * 0.05);
+      var L = m.teams[0].look, y = r.range(-15, 15), x = from(m, r, 'build');
+      // told to play wide it starts to one side, told to play narrow in the middle
+      y = L.width > 0 ? FL.sign(y) * (10 + Math.abs(y) * 0.75) : L.width < 0 ? y * 0.45 : y;
+      var c = man(m, ['CM', 'WM', 'FB'], y);
+      shape(m, c, x, y); caught(m, c); clearOut(m, c, 5.5); giveBall(m, c, L.tempo > 0 ? 5.6 : L.tempo < 0 ? 2 : 3.2, -y * 0.05);
+      if (L.tempo > 0) going(m, c, 3, 4.5);
     },
     // out wide with the box to aim at
     wing: function (m, r) {
-      var side = r.chance(0.5) ? 1 : -1, y = side * r.range(22, 29), x = r.range(17, 31), c = man(m, ['WM', 'FB', 'CM'], y, side);
-      shape(m, c, x, y); clearOut(m, c, 4.6); giveBall(m, c, 4.4, 0);
+      var side = r.chance(0.5) ? 1 : -1, w = m.teams[0].look.width, y = side * r.range(22 + 2.5 * w, 29 + 2 * w), x = from(m, r, 'wing'), c = man(m, ['WM', 'FB', 'CM'], y, side);
+      shape(m, c, x, y); caught(m, c); clearOut(m, c, 4.6); giveBall(m, c, 4.4 + m.teams[0].look.tempo, 0);
     },
-    // won deep, with half their side caught upfield
+    // won deep, or further up by a side that presses, with half of theirs caught upfield
     counter: function (m, r) {
-      var y = r.range(-16, 16), x = r.range(-7, 6), c = man(m, ['CM', 'WM', 'ST'], y), T = m.teams[0].players, O = m.teams[1].players, i, q;
+      var L = m.teams[0].look, y = r.range(-16, 16), x = from(m, r, 'counter'), c = man(m, ['CM', 'WM', 'ST'], y), T = m.teams[0].players, O = m.teams[1].players, i, q;
+      // how many go with him, and how far in front of him the last men are
+      var with3 = 3 + (L.bold > 0 ? 1 : 0), high = L.press > 0, room = high ? 5 : 0;
       shape(m, c, x, y);
       // stay-at-home defenders in front of him, everybody else behind the ball
-      var men = O.slice(1).filter(function (p) { return !p.out; }).sort(function (a, b) { return a.depth - b.depth; }), keep = r.chance(0.7) ? 3 : 4;
+      var men = O.slice(1).filter(function (p) { return !p.out; }).sort(function (a, b) { return a.depth - b.depth; }), keep = r.chance(high ? 0.3 : 0.7) ? 3 : 4;
+      // the longer they have been drawn on, the fewer have stayed at home
+      if (!high && (L.counter || L.press < 0 || L.bold < 0)) keep--;
       // the ones at home stand across the pitch in the order they play in
       var home = men.slice(0, keep).sort(function (a, b) { return b.flank - a.flank; });
       men.forEach(function (p) {
         var n = home.indexOf(p);
-        if (n >= 0) put(p, x + r.range(15, 21), (n - (keep - 1) / 2) * 11 + y * 0.35 + r.range(-2, 2), 1.5, 0);
+        if (n >= 0) put(p, x + r.range(15, 21) - room, (n - (keep - 1) / 2) * 11 + y * 0.35 + r.range(-2, 2), 1.5, 0);
         else put(p, x - r.range(5, 17), -p.flank * 22 + r.range(-3, 3), 4, 0);
       });
       var runners = T.slice(1).filter(function (p) { return p !== c && !p.out; }).sort(function (a, b) { return b.depth - a.depth; });
-      // the three who break stay in the lanes they play in
-      var front = runners.slice(0, 3).sort(function (a, b) { return a.flank - b.flank; });
+      // those who break stay in the lanes they play in
+      var front = runners.slice(0, with3).sort(function (a, b) { return a.flank - b.flank; });
       for (i = 0; i < runners.length; i++) {
         q = runners[i];
-        if (i < 3) put(q, x + r.range(2, 11), clamp(y * 0.3 + (front.indexOf(q) - 1) * r.range(13, 19), -29, 29), 5.5, 0);
+        if (i < with3) put(q, x + r.range(2, 11), clamp(y * 0.3 + (front.indexOf(q) - (with3 - 1) / 2) * r.range(13, 19) * 2 / Math.max(2, with3 - 1), -29, 29), 5.5, 0);
         else put(q, Math.min(q.x, x - r.range(4, 14)), q.y, 3.5, 0);
       }
       clearOut(m, c, 5); giveBall(m, c, 6, -y * 0.05);
     },
     // a sight of goal from around twenty-five metres, with bodies about
     edge: function (m, r) {
-      var y = r.range(-13, 13), x = r.range(25, 31), c = man(m, ['CM', 'ST', 'WM'], y);
-      shape(m, c, x, y); clearOut(m, c, 3.8); giveBall(m, c, 2.4, -y * 0.06);
+      var y = r.range(-13, 13) * (1 + 0.3 * m.teams[0].look.width), x = from(m, r, 'edge'), c = man(m, ['CM', 'ST', 'WM'], y);
+      shape(m, c, x, y); caught(m, c); clearOut(m, c, 3.8); giveBall(m, c, 2.4, -y * 0.06);
     },
     // slid in behind, one defender at his shoulder
     through: function (m, r) {
-      var y = r.range(-13, 13), x = r.range(22, 28), c = man(m, ['ST', 'WM', 'CM'], y);
+      var y = r.range(-13, 13), x = from(m, r, 'through'), c = man(m, ['ST', 'WM', 'CM'], y);
       shape(m, c, x, y);
       var men = m.teams[1].players.slice(1).filter(function (p) { return !p.out; }).sort(function (a, b) { return dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y); });
       men.forEach(function (p, n) {
@@ -207,7 +248,7 @@
     if (c.type === 'penalty' && (c.once || !m.isHuman(0)) && (o = spent(m, c))) { end(m, o); return; }
     if (R) {
       if (R.team === 0) { c.lost = 0; return; }
-      end(m, R.type === 'goalkick' ? (m.shotAt && m.time - m.shotAt < 4 ? 'wide' : 'out') : R.type === 'throw' ? 'out' : 'lost');
+      end(m, m.caught ? 'offside' : R.type === 'goalkick' ? (m.shotAt && m.time - m.shotAt < 4 ? 'wide' : 'out') : R.type === 'throw' ? 'out' : 'lost');
       return;
     }
     if (m.kind === 'shot' && m.kickT < 0.05 && m.kicker.team === 0) m.shotAt = m.time;
@@ -215,7 +256,7 @@
     o = m.carrier ? m.carrier.team : -1;
     if (o === 1) c.lost += DT; else if (o === 0) c.lost = 0;
     if (c.lost > C.LOST) { end(m, 'lost'); return; }
-    if (b.x < -11 && b.z < 6) { end(m, m.possTeam === 0 && o !== 1 ? 'back' : 'cleared'); return; }
+    if (b.x < c.back && b.z < 6) { end(m, m.possTeam === 0 && o !== 1 ? 'back' : 'cleared'); return; }
     if (c.t > 60) end(m, 'time');
   };
 
@@ -225,7 +266,7 @@
     return {
       goal: mine, why: m.chance.over, scorer: mine && g.p && g.p.team === 0 ? g.p.index : -1, assist: mine && g.assist ? g.assist.index : -1, own: !!(mine && g.own),
       shots: s.shots, onTarget: s.onTarget, saves: m.stats[1].saves, corners: s.corners, passes: s.passes, completed: s.completed,
-      shooter: m.shotBy === undefined ? -1 : m.shotBy, seconds: m.chance.t,
+      shooter: m.chance.over === 'offside' ? m.caught.index : m.shotBy === undefined ? -1 : m.shotBy, seconds: m.chance.t,
       booked: m.players.filter(function (p) { return p.booked && !p.def.booked && !p.out; }).map(function (p) { return { team: p.team, index: p.index }; }),
       sentOff: m.players.filter(function (p) { return p.out && !p.def.out; }).map(function (p) { return { team: p.team, index: p.index }; })
     };
