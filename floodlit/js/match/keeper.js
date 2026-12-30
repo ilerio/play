@@ -12,6 +12,8 @@
   }
   K.inBox = inBox;
 
+  K.SET = 0.4;          // of the time a good keeper needs to see any other shot, for a header
+
   K.update = function (m, p) {
     if (m.holder === p) return hold(m, p);
     if (p.st !== 'move') { P.stop(p); return; }
@@ -37,7 +39,8 @@
     if (th && th.team === p.team && !m.carrier && m.kicker !== p) {
       if (p.seenKick !== m.kickId) {
         p.seenKick = m.kickId;
-        p.react = 0.32 - 0.12 * p.n.keeping + lv.gk + m.rng.range(-0.03, 0.05);
+        // he has watched the cross all the way, so he is set for a header
+        p.react = (0.32 - 0.12 * p.n.keeping) * (m.kicker && m.kicker.st === 'header' ? K.SET : 1) + lv.gk + m.rng.range(-0.03, 0.05);
         // sometimes he leans the wrong way or is unsighted
         if (m.rng.chance(0.07 * (1.3 - p.n.keeping))) p.react += 0.18;
       }

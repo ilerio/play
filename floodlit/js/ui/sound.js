@@ -89,7 +89,7 @@
   S.pick = function (e) {
     var d = e.data || {};
     switch (e.type) {
-      case 'kick': return ['kick', FL.clamp((d.power || 0) / 27, 0.22, 1)];
+      case 'kick': return d.head ? ['head', FL.clamp((d.power || 0) / 20, 0.4, 1)] : ['kick', FL.clamp((d.power || 0) / 27, 0.22, 1)];
       case 'duel': return ['head', 0.7];
       case 'overhead': return ['ooh', 0.3];      // they see it coming
       case 'knock': return ['bounce', 0.6];
@@ -179,9 +179,9 @@
     crowd(REST + 0.08 * n, 0.34 * n * n, n > 0.5 ? 0.35 : 0.8);
   };
   S.events = function (m, list, soft) {
-    // two men going up for it is a header, and the kick that comes with it is the same touch
-    var up = list.some(function (e) { return e.type === 'duel'; });
-    list.forEach(function (e) { var p = up && e.type === 'kick' ? null : S.pick(e); if (p) play(p[0], p[1] * (soft ? QUIET : 1)); });
+    // two men going up for it and the header that comes of it are the same touch: as loud as it was hit
+    var hit = list.some(function (e) { return e.type === 'kick'; });
+    list.forEach(function (e) { var p = hit && e.type === 'duel' ? null : S.pick(e); if (p) play(p[0], p[1] * (soft ? QUIET : 1)); });
   };
   S.over = function (why, yours) { var p = S.stands(why, yours !== false); if (p) play(p[0], p[1]); };
   /* n blasts, the last one long. */

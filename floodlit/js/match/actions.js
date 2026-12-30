@@ -40,7 +40,7 @@
     p.touchCd = 0.38; p.buf = null;
     if (p.st !== 'header' && p.st !== 'overhead') { p.kickT = 0; p.face = Math.atan2(v.vy, v.vx); }
     m.pathDirty = true;
-    m.emit('kick', { p: p, power: len(v.vx, v.vy), kind: kind });
+    m.emit('kick', { p: p, power: len(v.vx, v.vy), kind: kind, head: p.st === 'header' });
     m.played(p);
     if (m.restart) m.restartTaken(p);
   };
@@ -381,9 +381,21 @@
     return true;
   };
 
-  /* A header with somebody climbing over him is hard to steer and hard to
-     get any power behind. Left alone he can do both. */
-  A.crowdedHead = function (m, p) { var q = A.pressure(m, p) * (A.served(m, p) ? A.MEET.room : 1); return { miss: 1 + 2.8 * q, power: (11 + 6 * p.n.heading) * (1 - 0.42 * q) }; };
+  /* How hard a header at goal is hit, in metres a second: soft + good for the
+     best in the air. A man on top of him takes off no more than crowd of it:
+     there nearly always is one. Told how hard, it goes from least to least +
+     more of that. pass is how far he can head one to a team-mate. */
+  A.NOD = { soft: 15, good: 7, crowd: 0.18, least: 0.87, more: 0.32, pass: 10 };
+
+  /* A header with somebody climbing over him is hard to steer, and a little
+     of the power goes. Left alone he can place it. */
+  A.crowdedHead = function (m, p, power) {
+    var N = A.NOD, q = A.pressure(m, p), hard = N.least + N.more * (power === undefined ? A.EVEN : clamp(power, 0, 1));
+    return { miss: 1 + 2.8 * q * (A.served(m, p) ? A.MEET.room : 1), power: (N.soft + N.good * p.n.heading) * (1 - N.crowd * q) * hard };
+  };
+
+  /* Seconds a header down to a team-mate so far away is in the air. */
+  A.nodTime = function (d) { return 0.4 + d * 0.031; };
 
   /* An aimed header, already in contact with the ball. */
   A.headTo = function (m, p, aim) {
@@ -391,14 +403,14 @@
     if (p.st !== 'header') P.set(p, 'header');
     if (aim.goal) {
       x = dir * F.HL; d = Math.max(1, dist(x, aim.goal.y, b.x, b.y));
-      h = A.crowdedHead(m, p); e = d * (0.05 + 0.12 * (1 - skill)) * h.miss;
-      A.strike(m, p, Ball.solve(b, x, aim.goal.y + r.gauss() * e, Math.max(0.12, aim.goal.z + r.gauss() * e * 0.45), Math.max(0.12, d / (h.power * (0.9 + 0.25 * (aim.power === undefined ? A.EVEN : aim.power))))), 0, 0, 'shot');
+      h = A.crowdedHead(m, p, aim.power); e = d * (0.05 + 0.12 * (1 - skill)) * h.miss;
+      A.strike(m, p, Ball.solve(b, x, aim.goal.y + r.gauss() * e, Math.max(0.12, aim.goal.z + r.gauss() * e * 0.45), Math.max(0.12, d / h.power)), 0, 0, 'shot');
       A.noteShot(m, p);
     } else {
-      k = A.plan(m, p, aim); far = 9 + 11 * skill; d = Math.max(1, dist(k.x, k.y, b.x, b.y));
+      k = A.plan(m, p, aim); far = A.NOD.pass + 12 * skill; d = Math.max(1, dist(k.x, k.y, b.x, b.y));
       x = b.x + (k.x - b.x) / d * Math.min(d, far); y = b.y + (k.y - b.y) / d * Math.min(d, far); d = Math.min(d, far);
       e = 0.5 + 2.0 * (1 - skill);
-      A.strike(m, p, Ball.solve(b, x + r.gauss() * e, y + r.gauss() * e, 0.3, 0.45 + d * 0.035), 0, 0, 'pass');
+      A.strike(m, p, Ball.solve(b, x + r.gauss() * e, y + r.gauss() * e, 0.3, A.nodTime(d)), 0, 0, 'pass');
       m.passTo = k.to; m.passFrom = p; m.stats[p.team].passes++;
     }
     p.touchCd = 0.3;
@@ -439,7 +451,7 @@
       var q = A.findTarget(m, p, dx, dy, 9, 2.5, 18), hx, hy;
       if (q) { hx = q.x + q.vx * 0.5; hy = q.y + q.vy * 0.5; } else { hx = b.x + dx * 6; hy = b.y + dy * 6; }
       var e = 0.6 + 2.4 * (1 - skill), hd = dist(hx, hy, b.x, b.y);
-      A.strike(m, p, Ball.solve(b, hx + r.gauss() * e, hy + r.gauss() * e, 0.3, 0.45 + hd * 0.035), 0, 0, 'pass');
+      A.strike(m, p, Ball.solve(b, hx + r.gauss() * e, hy + r.gauss() * e, 0.3, A.nodTime(hd)), 0, 0, 'pass');
       m.passTo = q; m.passFrom = p; m.stats[p.team].passes++;
     }
     p.touchCd = 0.3;
@@ -467,7 +479,7 @@
   A.overhead = function (m, p) {
     var b = m.ball, r = m.rng, aim = p.buf && p.buf.type === 'aim' && p.buf.aim.goal ? p.buf.aim : p.over.aim, skill = A.acrobat(p), gx = m.teams[p.team].dir * F.HL;
     var d = Math.max(1.5, dist(gx, aim.goal.y, b.x, b.y)), q = A.pressure(m, p), shin = r.chance(0.50 - 0.34 * skill + 0.15 * q);
-    var e = d * (0.08 + 0.14 * (1 - skill)) * (1 + 0.8 * q) * (shin ? 2.2 : 1), v = (14 + 8 * skill) * (0.9 + 0.2 * (aim.power === undefined ? A.EVEN : aim.power)) * (shin ? 0.6 : 1);
+    var e = d * (0.08 + 0.14 * (1 - skill)) * (1 + 0.8 * q) * (shin ? 2.2 : 1), v = (17 + 8 * skill) * (0.9 + 0.2 * (aim.power === undefined ? A.EVEN : aim.power)) * (shin ? 0.6 : 1);
     A.strike(m, p, Ball.solve(b, gx, aim.goal.y + r.gauss() * e, Math.max(0.12, aim.goal.z + r.gauss() * e * 0.5), Math.max(0.12, d / v)), 0, 0, 'shot');
     A.noteShot(m, p);
     m.overBy = p; p.touchCd = 0.6;

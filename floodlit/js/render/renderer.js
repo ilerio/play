@@ -100,7 +100,7 @@
       else if (e.type === 'goal') { this.cheer = 5; this.bulge = { side: FL.sign(m.ball.x), t: 0 }; }
       else if (e.type === 'post' || e.type === 'parry') this.cheer = Math.max(this.cheer, 0.9);
       else if (e.type === 'slide' || e.type === 'trip') this.puff(p.x, p.y, 5);
-      else if (e.type === 'kick' && e.data.power > 19) this.puff(p.x, p.y, 3);
+      else if (e.type === 'kick' && e.data.power > 19 && !e.data.head) this.puff(p.x, p.y, 3);
       else if (e.type === 'dive') this.puff(p.x, p.y, 3);
       else if (e.type === 'slip' && e.data.past) this.puff(e.data.on.x, e.data.on.y, 5);
       else if (e.type === 'knees') this.puff(p.x, p.y, 9);
@@ -152,6 +152,8 @@
         // on its way to him, and he has to be in the picture to meet it
         me = m.isHuman(0) && !m.restart && m.ctrl[0];
         if (me && m.carrier !== me && FL.Human.onBall(m, 0)) { k = this.w * 0.36; u = ISO.x(me.x, me.y); v = ISO.y(me.x, me.y, 0); tx = clamp(tx, u - k, u + k); ty = clamp(ty, v - this.h * 0.2, v + this.h * 0.32); }
+        // he can be a step or two behind one that has bounced off him: aiming must not lose him
+        else if (me && a) { u = ISO.x(me.x, me.y); tx = clamp(tx, u - this.w * 0.44, u + this.w * 0.44); }
       }
     }
     // On its side it is height that a phone is short of, so there up and down
