@@ -53,12 +53,19 @@
 
   /* ---------- Transfers ---------- */
 
-  var TABS = [{ v: 'find', t: 'Find players' }, { v: 'short', t: 'Shortlist' }, { v: 'deals', t: 'Deals' }, { v: 'scouts', t: 'Scouts' }];
+  /* What there is in Transfers. The academy is a page of its own that is found
+     here. On a phone these stand at the top (office.js), else under the heading. */
+  O.trade = function () {
+    var TABS = [{ v: 'find', t: UI.both('Find players', 'Find') }, { v: 'short', t: 'Shortlist' }, { v: 'deals', t: 'Deals' }, { v: 'scouts', t: 'Scouts' }, { v: 'academy', t: 'Academy' }];
+    var w = O.w, on = w.deals.filter(function (d) { return LIVE[d.st]; }).length, count = { deals: on, short: w.you.stars.length, academy: O.newBoys(w) };
+    var bar = UI.tabs(TABS.map(function (t) { return { v: t.v, t: t.t, n: count[t.v] || '' }; }), O.at === 'academy' ? 'academy' : (O.see.market || {}).tab || 'find', function (v) { if (v === 'academy') O.go('academy'); else O.go('market', { tab: v }); }, 'Transfers');
+    bar.classList.add('trade'); return bar;
+  };
   O.page('market', 'Transfers', function (w, see) {
-    var tab = see.tab || 'find', open = C.window(w), left = C.shuts(w), on = w.deals.filter(function (d) { return LIVE[d.st]; }), spare = you() >= 0 ? W.mine(w).bill - Y.wages(w, you()) : 0;
+    var tab = see.tab || 'find', open = C.window(w), left = C.shuts(w), spare = you() >= 0 ? W.mine(w).bill - Y.wages(w, you()) : 0;
     return el('div', el('div.head', el('h1', 'Transfers'), el('p' + (open ? '.lampy' : '.dim'), open ? left ? 'The window is open for ' + UI.count(left, 'more day') + '.' : 'Deadline day. The window shuts tonight.' : UI.both('The window opens in ' + UI.count(C.opens(w), 'day') + '. You can still sign men without a club.', 'Window opens in ' + UI.count(C.opens(w), 'day')))),
-      you() >= 0 ? el('p.tospend', el('b' + (W.mine(w).fees < 0 ? '.bad' : ''), UI.money(W.mine(w).fees)), ' for fees, ', el('b' + (spare < 0 ? '.bad' : ''), UI.money(spare)), ' a week for wages') : null,
-      UI.tabs(TABS.map(function (t) { return { v: t.v, t: t.t, n: t.v === 'deals' ? on.length || '' : t.v === 'short' ? w.you.stars.length || '' : '' }; }), tab, function (v) { O.set('tab', v); }), { find: find, short: short, deals: deals, scouts: scouts }[tab](w, see));
+      you() >= 0 ? el('div.tospend', el('p', el('b' + (W.mine(w).fees < 0 ? '.bad' : ''), UI.money(W.mine(w).fees)), UI.both(' for fees, ', ' fees, '), el('b' + (spare < 0 ? '.bad' : ''), UI.money(spare)), UI.both(' a week for wages', ' a week wages')), el('button.small', { onclick: O.moveMoney, 'data-key': 'movemoney' }, UI.both('Move money', 'Move'))) : null,
+      UI.narrow() ? null : O.trade(), { find: find, short: short, deals: deals, scouts: scouts }[tab](w, see));
   });
 
   function list(w, key, rows, none) {

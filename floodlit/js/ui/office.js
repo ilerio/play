@@ -153,19 +153,20 @@
 
   /* A phone's menu: five places along the bottom, where a thumb reaches. A
      place with more than one page has them as tabs at the top. */
-  var PLACES = [{ t: 'Home', p: ['home'] }, { t: 'Team', p: ['squad', 'tactics', 'academy'] }, { t: 'Matches', p: ['matches'] }, { t: 'Transfers', p: ['market'] }, { t: 'Club', p: ['club', 'training', 'history'] }];
+  var PLACES = [{ t: 'Home', p: ['home'] }, { t: 'Team', p: ['squad', 'tactics'] }, { t: 'Matches', p: ['matches'] }, { t: 'Transfers', p: ['market', 'academy'] }, { t: 'Club', p: ['club', 'training', 'history'] }];
   function shut(n) { return O.pages[n].job && O.w.you.club < 0; }
   function places(un) {
     return el('nav.rail', { 'aria-label': 'Office' }, PLACES.map(function (q) {
       var on = q.p.indexOf(O.at) >= 0, open = q.p.filter(function (n) { return !shut(n); });
       if (on) q.last = O.at;
-      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un > 99 ? '99+' : un) : q.t === 'Team' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
+      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un > 99 ? '99+' : un) : q.t === 'Transfers' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
     }));
   }
   function within() {
     var q = PLACES.filter(function (x) { return x.p.indexOf(O.at) >= 0; })[0], l;
     if (!q || q.p.length < 2) return null;
-    l = q.p.filter(function (n) { return !shut(n); }).map(function (n) { return { v: n, t: O.pages[n].t, n: n === 'academy' ? O.newBoys(O.w) || '' : '' }; }); if (q.t === 'Club') l.push({ v: '', t: 'Menu' });
+    if (q.t === 'Transfers') return el('div.within', O.trade());
+    l = q.p.filter(function (n) { return !shut(n); }).map(function (n) { return { v: n, t: O.pages[n].t }; }); if (q.t === 'Club') l.push({ v: '', t: 'Menu' });
     return el('div.within', UI.tabs(l, O.at, function (n) { if (n) O.go(n); else O.menu(); }, q.t));
   }
 
@@ -280,14 +281,22 @@
 
   /* ---------- Starting out ---------- */
 
+  /* What you called yourself last time. It is kept with the options, and where
+     those do not last the newest career still knows. */
+  function called() {
+    var p = FL.options, last = S.latest(), n = last && last.name ? last.name.split(' ') : [];
+    return p.first && p.last ? [p.first, p.last] : n.length > 1 ? [n[0].slice(0, 14), n.slice(1).join(' ').slice(0, 14)] : ['Alex', 'Marsh'];
+  }
   O.create = function (slot) {
-    var o = { f: 'Alex', l: 'Marsh', look: { skin: 1, hair: 0, style: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, face = el('div.pickface'), list, info = el('div.clubinfo');
+    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, face = el('div.pickface'), list, info = el('div.clubinfo');
     slot = slot || S.vacant();
     if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.', options: [{ t: 'Show my careers', v: 1, primary: true }, { t: 'Back', v: 0, back: true }] }, function (v) { if (v) O.slots(); }); return; }
     function paintFace() { UI.clear(face).append(FL.face(o.look, FL.CLUBS[o.club].kit, 96)); }
     function nums(n, names) { var l = []; for (var i = 0; i < n; i++) l.push({ v: i, t: names[i] }); return l; }
     function part(label, k, names) { return UI.choice({ label: label, list: nums(names.length, names), get: function () { return o.look[k]; }, set: function (v) { o.look[k] = v; paintFace(); } }); }
-    function field(label, k) { return el('label.field', label, el('input', { value: o[k], maxlength: '14', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { o[k] = e.target.value; } })); }
+    function field(label, k) { return el('label.field', label, boxes[k] = el('input', { value: o[k], maxlength: '14', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { o[k] = e.target.value; } })); }
+    // out of the same made-up names as the players, from any country
+    function anyName() { var r = new FL.Rng(Math.random() + ' ' + Date.now()), n = FL.makeName(r, r.pick(FL.NATIONS)); boxes.f.value = o.f = n.first; boxes.l.value = o.l = n.last; }
     function paintClub() {
       var c = FL.CLUBS[o.club], n = FL.CLUBS.filter(function (q) { return q.division === c.division && q.level > c.level; }).length + 1;
       UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([['Division', c.division ? 'Second' : 'First'], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n)], ['Rivals', FL.CLUBS[W.rival(c.id)].name]]),
@@ -301,10 +310,11 @@
       if (S.raw(slot)) slot = S.vacant();
       if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.' }); return; }
       var w = K.create({ seed: o.seed, first: o.f, last: o.l, look: o.look, club: o.club, level: o.level });
+      FL.options.first = o.f; FL.options.last = o.l; FL.keepOptions();
       O.enter(w, slot); O.keep(true);
       var m = w.news[0]; if (m) O.read(m.i);
     }
-    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', face, field('First name', 'f'), field('Last name', 'l'), el('div.options', part('Skin', 'skin', ['Fair', 'Light', 'Tan', 'Brown', 'Dark']), part('Hair colour', 'hair', ['Black', 'Brown', 'Sandy', 'Blond', 'Red']), part('Hair', 'style', ['Short', 'Long', 'Curly', 'Shaved']), UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), list, info),
+    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', face, field('First name', 'f'), field('Last name', 'l'), el('button.small.anyname', { onclick: anyName, 'data-key': 'anyname' }, 'Random name'), el('div.options', part('Skin', 'skin', ['Fair', 'Light', 'Tan', 'Brown', 'Dark']), part('Hair colour', 'hair', ['Black', 'Brown', 'Sandy', 'Blond', 'Red']), part('Hair', 'style', ['Short', 'Long', 'Curly', 'Shaved']), UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), list, info),
       el('div.actions', el('button.primary', { onclick: go, 'data-first': true }, 'Start'), el('button', { onclick: function () { UI.close(); }, 'data-back': true }, 'Back')))), true);
     paintClub();
   };

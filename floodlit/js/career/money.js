@@ -143,6 +143,9 @@
   };
   /* Move money between the two budgets: a year's wages costs a year's wages. */
   Y.shift = function (w, v) { var q = W.mine(w); if (v > 0 ? q.fees < v : q.bill + v / 52 < Y.wages(w, q.id)) return false; q.fees = Math.round(q.fees - v); q.bill = Math.round(q.bill + v / 52); return true; };
+  /* How far that can go, counted by the week. down: the part of the wage budget
+     that nobody is earning, which could go to fees. up: what the fees would add. */
+  Y.spare = function (w) { var q = W.mine(w); return { down: Math.max(0, Math.floor(q.bill - Y.wages(w, q.id))), up: Math.max(0, Math.floor(q.fees / 52)) }; };
 
   /* Three sponsors to choose from: safe, by results, or a long deal. */
   Y.sponsors = function (w, r) {

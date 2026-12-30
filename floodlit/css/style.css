@@ -16,7 +16,8 @@
   --step: 4px;
   color-scheme: dark;
 }
-* { box-sizing: border-box; }
+/* manipulation: two quick taps are two taps, and never zoom a phone's page */
+* { box-sizing: border-box; touch-action: manipulation; }
 html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; }
 /* a finger held down is part of the game, not somebody choosing words to copy */
 html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

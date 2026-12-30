@@ -7,7 +7,7 @@
 
   /* ---------- What the player has chosen, kept between visits ---------- */
 
-  var DEF = { club: 8, opp: 10, level: 0, replays: true, tips: true, pace: 1, assistant: false, sound: 60, drill: 'any', aim: 'pull', zoom: 0 };
+  var DEF = { club: 8, opp: 10, level: 0, replays: true, tips: true, pace: 1, assistant: false, sound: 60, drill: 'any', aim: 'pull', zoom: 0, first: '', last: '' };
   FL.options = Object.assign({}, DEF);
   try { var kept = JSON.parse(localStorage.getItem('floodlit.options') || '{}'), k; for (k in DEF) if (typeof kept[k] === typeof DEF[k]) FL.options[k] = kept[k]; } catch (e) { /* storage may be blocked */ }
   FL.keepOptions = function () { try { localStorage.setItem('floodlit.options', JSON.stringify(FL.options)); } catch (e) { /* not essential */ } FL.Hud.hints = FL.options.tips; if (FL.Sound) FL.Sound.volume(FL.options.sound / 100); };

@@ -79,4 +79,16 @@
     row.step = step; row.paint = paint; paint();
     return row;
   };
+  /* Dragged from one end to the other, in whole steps from 0 to max:
+     { label, max, value, say(i): the place in words, move(i): while it is
+     dragged, done(i): when it is let go }. */
+  UI.slider = function (o) {
+    var n = el('input.slider', { type: 'range', min: '0', max: String(o.max), value: String(o.value), disabled: !o.max, 'aria-label': o.label, 'data-key': 'slide-' + o.label });
+    function moved() { n.setAttribute('aria-valuetext', o.say(+n.value)); if (o.move) o.move(+n.value); }
+    n.oninput = moved; n.onchange = function () { moved(); o.done(+n.value); };
+    // on a card that a pull puts away, this finger is not pulling
+    n.addEventListener('touchstart', function (e) { e.stopPropagation(); }, { passive: true });
+    moved();
+    return n;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

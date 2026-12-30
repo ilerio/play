@@ -92,6 +92,10 @@
       },
       note: function () { return auto ? 'Your assistant picks the side before every match. Swap anybody and it is yours.' : ''; },
       profile: function (m) { O.player(m.id); },
+      hold: function () {
+        var l = now(), xi = l.xi.slice(), bench = l.bench.slice(), own = auto, kept = [q.xi.slice(), q.bench.slice()];
+        return function () { list = { xi: xi, bench: bench }; auto = own; q.xi = kept[0]; q.bench = kept[1]; O.keep(); };
+      },
       captain: function () { return q.cap; }, setCaptain: function (id) { q.cap = id; O.keep(); },
       auto: function () { var l = FL.Lineup.pick(P.fit(w, c).map(function (p) { return { def: W.def(p), cond: p.cond, p: p }; }), q.tac.formation); list = { xi: l.xi.map(function (m) { return m ? m.p.id : 0; }), bench: l.bench.map(function (m) { return m.p.id; }) }; keep(); },
       extra: function () {

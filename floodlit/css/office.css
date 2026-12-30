@@ -56,6 +56,15 @@ button.more { display: block; margin: 12px auto 0; }
 .panel button.small { margin-bottom: 4px; }
 button:disabled { cursor: default; }
 button.small:disabled, .bigopt:disabled { opacity: .45; }
+/* a slider with a handle big enough for a thumb */
+.slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 46px; margin: 0; padding: 0; background: none; cursor: pointer; }
+.slider::-webkit-slider-runnable-track { height: 12px; background: repeating-linear-gradient(90deg, var(--press) 0 4px, var(--line) 4px 6px); }
+.slider::-moz-range-track { height: 12px; background: repeating-linear-gradient(90deg, var(--press) 0 4px, var(--line) 4px 6px); }
+.slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 38px; margin-top: -13px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 10px, #7a5b12 10px 12px, transparent 12px 18px, #7a5b12 18px 20px, transparent 20px), var(--lamp); }
+.slider::-moz-range-thumb { width: 30px; height: 38px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 10px, #7a5b12 10px 12px, transparent 12px 18px, #7a5b12 18px 20px, transparent 20px), var(--lamp); }
+.slider:disabled { opacity: .4; cursor: default; }
+.budgets { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 12px 0 10px; } .budgets > div { display: grid; } .budgets > div:nth-child(2) { text-align: right; } .budgets > .slider, .budgets > p { grid-column: 1 / -1; margin: 0; }
+.budgets span { color: var(--dim); font-size: 14px; } .budgets b { font-size: 19px; font-variant-numeric: tabular-nums; } .budgets small.good { color: var(--good); } .budgets small.bad { color: var(--bad); }
 .none { padding: 14px 4px; }
 .lampy { color: var(--lamp); }
 .low { color: #8494b2; }
@@ -236,7 +245,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 /* ---------- A new career ---------- */
 
 .start { display: grid; grid-template-columns: 300px minmax(0, 1fr) 270px; gap: 28px; align-items: start; }
-.pickface { display: flex; justify-content: center; padding: 6px 0 14px; }
+.pickface { display: flex; justify-content: center; padding: 6px 0 14px; } .anyname { width: 100%; margin-bottom: 8px; }
 .start .option { padding-left: 0; } .start .option .value > span { min-width: 76px; font-size: 15px; } .start .option .label { font-size: 15px; }
 .clubpick { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; grid-auto-flow: dense; max-height: 560px; overflow: auto; scrollbar-color: var(--press) transparent; }
 .clubpick h3 { grid-column: 1 / -1; }
@@ -287,7 +296,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 
 /* Lists on a phone: the column a list is for has to be in sight, so the ones
    that matter less go. What still does not fit slides, and the name stays. */
-.tospend { margin: 0 0 14px; } .tospend b { color: var(--lamp); } .tospend b.bad { color: var(--bad); }
+.tospend { display: flex; align-items: center; gap: 4px 14px; margin: 0 0 14px; } .tospend p { margin: 0; } .tospend button { flex: none; } .tospend b { color: var(--lamp); } .tospend b.bad { color: var(--bad); }
 @media (max-width: 640px) {
   .grid th, .grid td { padding-left: 5px; padding-right: 5px; }
   .grid td.name, .grid th.k-name { position: sticky; left: 0; z-index: 1; background: var(--ink); } .sheet .grid td.name, .sheet .grid th.k-name, .panel .grid td.name, .panel .grid th.k-name { background: var(--sheet); }
@@ -321,5 +330,8 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .phone .filters { flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-bottom: 8px; } .phone .filters > select, .phone .filters > input { flex: 1 1 0; min-width: 0; width: 0; min-height: 42px; } .phone .filters > .tick { align-self: center; flex: 1.2 1 0; font-size: 14px; line-height: 1.2; }
 .filters .more { flex: none; margin: 0; min-height: 42px; padding: 4px 12px; border: 0; background: var(--press); font-weight: 550; } .filters .more.on { box-shadow: inset 0 -3px 0 var(--lamp); }
 .phone .page > div > .pick { width: 100%; min-height: 42px; margin-bottom: 10px; }
-.phone .tospend { margin-bottom: 8px; } .phone .page > div > .tabs { margin-bottom: 10px; }
+.phone .tospend { justify-content: space-between; margin-bottom: 8px; }
+/* five of them on one line of a phone, with their numbers */
+.phone .trade { justify-content: space-between; gap: 0; } .phone .trade button { flex: none; padding: 4px 6px; font-size: 15px; white-space: nowrap; } .phone .trade b { margin-left: 4px; }
+ .phone .page > div > .tabs { margin-bottom: 10px; }
 @media (max-width: 640px) and (max-height: 640px) { .phone .rail button { min-height: 44px; } .phone .go { min-height: 42px; } .phone .page { padding-top: 8px; } }

@@ -11,6 +11,7 @@
      tac(), set(change)   the tactics and a way to change them
      note()               a line under the bench
      profile(man)         optional: open his page
+     hold()               optional, goes with profile: remember the side as it is, and return a way back to it
      captain(), setCaptain(id)   optional
      auto()               optional: pick the side for me */
 (function (root) {
@@ -34,11 +35,28 @@
       paint(at);
     }
 
+    /* Two quick presses on a man open his page. The first has picked him by
+       then, or swapped him with the one picked before, so that is taken back.
+       It goes by where the finger was, not by what it hit: picking a man can
+       move the lists under it. The keys have no place, so they do not count. */
+    var TWICE = 400, NEAR = 24, last = null;
+    function tap(at, e) {
+      var man = model.profile && e.detail ? list(at.z)[at.i] : null;
+      last = man ? { man: man, t: e.timeStamp, x: e.clientX, y: e.clientY, back: model.hold() } : null;
+      press(at);
+    }
+    node.addEventListener('click', function (e) {
+      var q = last; last = null;
+      if (!q || !e.detail || e.timeStamp - q.t > TWICE || Math.abs(e.clientX - q.x) > NEAR || Math.abs(e.clientY - q.y) > NEAR) return;
+      e.stopPropagation(); e.preventDefault();
+      q.back(); pick = null; paint(); model.profile(q.man);
+    }, true);
+
     function tone(v, man) { var own = model.fit(man, -1); return v >= own - 3 ? 'good' : v >= own - 9 ? 'mid' : 'bad'; }
 
     function shirt(man, i, slot) {
       var at = { z: 'xi', i: i }, chosen = pick && list(pick.z)[pick.i], trial = chosen && !same(pick, at) ? Math.round(model.fit(chosen, i)) : 0;
-      var b = el('button.man' + (same(pick, at) ? '.on' : '') + (man ? '' : '.gap') + (man && man.off ? '.off' : ''), { style: 'left:' + (50 + slot[2] * 43) + '%;top:' + (i ? 79 - slot[1] * 67 : 93) + '%', onclick: function () { press(at); }, 'data-at': 'xi' + i, 'aria-label': man ? slot[4] + ', ' + man.name + ', ' + Math.round(model.fit(man, i)) : slot[4] + ', empty' },
+      var b = el('button.man' + (same(pick, at) ? '.on' : '') + (man ? '' : '.gap') + (man && man.off ? '.off' : ''), { style: 'left:' + (50 + slot[2] * 43) + '%;top:' + (i ? 79 - slot[1] * 67 : 93) + '%', onclick: function (e) { tap(at, e); }, 'data-at': 'xi' + i, 'aria-label': man ? slot[4] + ', ' + man.name + ', ' + Math.round(model.fit(man, i)) : slot[4] + ', empty' },
         el('span.shirt', FL.shirt(i ? model.kit : model.keeper), el('b', man ? man.num : '')),
         el('span.who', man ? man.name : 'Empty'),
         el('span.val', el('i', slot[4]), man ? el('b.' + tone(model.fit(man, i), man), Math.round(model.fit(man, i))) : null, trial ? el('em.' + tone(trial, chosen), '\u2192' + trial) : null));
@@ -49,7 +67,7 @@
 
     function row(man, z, i) {
       var at = { z: z, i: i }, slot = pick && pick.z === 'xi' ? pick.i : -1, v = slot >= 0 ? Math.round(model.fit(man, slot)) : Math.round(man.val);
-      return el('button.sparerow' + (same(pick, at) ? '.on' : '') + (man.off ? '.off' : ''), { onclick: function () { press(at); }, 'data-at': z + i },
+      return el('button.sparerow' + (same(pick, at) ? '.on' : '') + (man.off ? '.off' : ''), { onclick: function (e) { tap(at, e); }, 'data-at': z + i },
         el('span.pos', man.pos), el('span.name', man.name, man.off || (man.tags && man.tags.length) ? el('small', man.off || man.tags[0]) : null), UI.bar(man.cond, UI.tone(man.cond, 75, 55)), el('b.' + (slot >= 0 ? tone(v, man) : 'mid'), v));
     }
 
@@ -70,7 +88,7 @@
     function paintInfo() {
       var man = pick && list(pick.z)[pick.i], slot = pick && pick.z === 'xi' ? model.slots()[pick.i] : null, r;
       UI.clear(info);
-      if (!man) { info.append(el('p.dim', 'Pick a man, then pick who or where to swap him with.')); if (model.auto) info.append(el('div.actions', el('button', { onclick: function () { model.auto(); pick = null; paint(); } }, 'Pick the best side'))); return; }
+      if (!man) { info.append(el('p.dim', 'Pick a man, then pick who or where to swap him with.' + (model.profile ? ' Tap a man twice for his page.' : ''))); if (model.auto) info.append(el('div.actions', el('button', { onclick: function () { model.auto(); pick = null; paint(); } }, 'Pick the best side'))); return; }
       info.append(el('div.infoline', el('strong', man.name), el('span.dim', FL.POS_NAME[man.pos] + (man.alt ? ', also ' + FL.POS_NAME[man.alt].toLowerCase() : '')), el('span.dim', 'Condition ' + Math.round(man.cond) + '%')));
       if (slot) {
         r = FL.Tactics.ROLES[slot[0]];

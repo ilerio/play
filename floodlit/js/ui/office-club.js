@@ -46,13 +46,38 @@
     return O.panel('Tickets', [UI.choice({ label: 'Price', list: Y.PRICES.map(function (p) { var o = q.price, t; q.price = p.v; t = Y.ticket(q); q.price = o; return { v: p.v, t: p.t + ', \u00a3' + t.toFixed(2), say: p.say }; }), get: function () { return q.price; }, set: function (v) { q.price = v; O.fresh(); } }), f ? el('p.dim', 'About ' + thousands(Math.round(Y.crowd(w, f, 0) / 100) * 100) + ' expected for ' + W.name(w, f.a) + ' on ' + W.when(f.d) + ', in a ground that holds ' + thousands(q.fac.seats) + '.') : null, q.spon ? O.facts([['Shirt sponsor', q.spon.n + ', ' + UI.money(q.spon.v) + ' a year' + (q.spon.win ? ' and ' + UI.money(q.spon.win) + ' a win' : '')]]) : null]);
   }
 
+  /* One slider between the two budgets: the nearer it is to a side, the more
+     that side has. Nothing is moved until it is let go. A year of a wage costs
+     a year of it in fees, so it counts in pounds a week and both stay whole. */
+  O.budgets = function (w) {
+    var q = W.mine(w), spare = Y.spare(w), all = spare.down + spare.up, paid = Y.wages(w, q.id), step = tidy(all / 100), max = Math.ceil(all / step);
+    var fees = el('b'), feesBy = el('small'), bill = el('b'), billBy = el('small'), left = el('p');
+    function more(i) { return Math.min(all, i * step) - spare.down; }      // a week, on top of what wages have now
+    function by(v) { return v ? (v > 0 ? '+' : '') + UI.money(v) : '\u00a0'; }
+    function show(i) {
+      var n = i === start ? 0 : more(i), free = q.bill + n - paid;
+      fees.textContent = UI.money(q.fees - n * 52); feesBy.textContent = by(-n * 52); feesBy.className = n < 0 ? 'good' : 'bad';
+      bill.textContent = UI.money(q.bill + n) + ' a week'; billBy.textContent = by(n); billBy.className = n > 0 ? 'good' : 'bad';
+      left.className = free < 0 ? 'bad' : 'dim';
+      left.textContent = !all ? 'There is nothing to move. The fees are spent, and every wage is being earned.' : free < 0 ? 'Your men earn ' + UI.money(-free) + ' a week more than this.' : free < 1 ? 'Your men earn all of it. Nothing is left for new wages.' : UI.money(free) + ' a week is left for new wages.';
+    }
+    // where it stands now: at an end only if there is nothing more that way
+    var start = !spare.up ? max : !spare.down ? 0 : FL.clamp(Math.round(spare.down / step), 1, max - 1);
+    return el('div.budgets', el('div', el('span', 'For transfer fees'), fees, feesBy), el('div', el('span', 'For wages'), bill, billBy),
+      UI.slider({ label: 'Fees or wages', max: max, value: start, move: show, say: function (i) { var n = i === start ? 0 : more(i); return UI.money(q.fees - n * 52) + ' for fees, ' + UI.money(q.bill + n) + ' a week for wages'; },
+        done: function (i) { if (i !== start) Y.shift(w, more(i) * 52); O.fresh(); } }), left);
+  };
+  /* A round number at least as big: 1, 2 or 5 and noughts. */
+  function tidy(v) { var k = 1; while (k * 10 < v) k *= 10; return v <= k ? k : v <= k * 2 ? k * 2 : v <= k * 5 ? k * 5 : k * 10; }
+  /* The same on a card, for the screens where the money is spent. */
+  O.moveMoney = function () { O.sheet('Fees or wages?', function () { return O.budgets(O.w); }, [O.back('Done')]); };
+
   function money(w, q) {
-    var a = 0, b = 0, sum = function (book, up) { return Y.LINES.reduce(function (s, l) { var v = (book || {})[l[0]] || 0; return s + (up ? Math.max(0, v) : Math.min(0, v)); }, 0); }, owe = w.owed.filter(function (o) { return o.f === q.id; }), due = w.owed.filter(function (o) { return o.t === q.id; }), bill = Y.wages(w, q.id), chunk = W.round(Math.max(26000, q.bill * 52 * 0.04)), line = function (o, to) { return el('li', el('span', W.when(o.d, true)), el('span', UI.money(o.v) + (to ? ' to ' + W.name(w, o.t) : ' from ' + W.name(w, o.f)) + ' for ' + o.n)); };
-    function shift(v) { if (!Y.shift(w, v)) UI.toast(v > 0 ? 'There is not that much left for fees.' : 'You are already spending that on wages.'); O.fresh(); }
+    var a = 0, b = 0, sum = function (book, up) { return Y.LINES.reduce(function (s, l) { var v = (book || {})[l[0]] || 0; return s + (up ? Math.max(0, v) : Math.min(0, v)); }, 0); }, owe = w.owed.filter(function (o) { return o.f === q.id; }), due = w.owed.filter(function (o) { return o.t === q.id; }), bill = Y.wages(w, q.id), line = function (o, to) { return el('li', el('span', W.when(o.d, true)), el('span', UI.money(o.v) + (to ? ' to ' + W.name(w, o.t) : ' from ' + W.name(w, o.f)) + ' for ' + o.n)); };
     a = sum(q.book, true); b = sum(q.book, false);
     return el('div.split.even', O.panel('The books', el('table.grid.ledger', el('thead', el('tr', el('th', ''), el('th.num', 'This season'), el('th.num', 'Last season'))), el('tbody', Y.LINES.map(function (l) { var v = q.book[l[0]] || 0, z = q.last ? q.last[l[0]] || 0 : null; return v || z ? el('tr', el('td', l[1]), el('td.num' + (v < 0 ? '.out' : ''), v ? UI.money(v) : '\u2013'), el('td.num.dim', z ? UI.money(z) : '\u2013')) : null; }), el('tr.sum', el('td', a + b < 0 ? 'Loss so far' : 'Profit so far'), el('td.num.' + (a + b < 0 ? 'bad' : 'good'), UI.money(a + b)), el('td.num.dim', q.last ? UI.money(sum(q.last, true) + sum(q.last, false)) : '\u2013'))))),
-      el('div.sidecol', O.panel('What you can spend', [O.facts([['In the bank', el('span' + (q.cash < -Y.credit(w, q.id) ? '.bad' : ''), UI.money(q.cash))], ['The bank allows', UI.money(Y.credit(w, q.id)) + ' of debt'], ['For transfer fees', UI.money(q.fees)], ['For wages', UI.money(q.bill) + ' a week'], ['Being paid now', el('span' + (bill > q.bill ? '.bad' : ''), UI.money(bill) + ' a week')]]), el('p.dim', 'You can move money between fees and wages. The board set both every July.'),
-        el('div.actions', el('button.small', { onclick: function () { shift(chunk); }, 'data-key': 'towages' }, 'Move ' + UI.money(chunk) + ' to wages', el('small', '+' + UI.money(Math.round(chunk / 52)) + ' a week')), el('button.small', { onclick: function () { shift(-chunk); }, 'data-key': 'tofees' }, 'Move ' + UI.money(chunk) + ' to fees', el('small', '\u2212' + UI.money(Math.round(chunk / 52)) + ' a week')))]),
+      el('div.sidecol', O.panel('What you can spend', [O.facts([['In the bank', el('span' + (q.cash < -Y.credit(w, q.id) ? '.bad' : ''), UI.money(q.cash))], ['The bank allows', UI.money(Y.credit(w, q.id)) + ' of debt'], ['Being paid now', el('span' + (bill > q.bill ? '.bad' : ''), UI.money(bill) + ' a week')]]),
+        O.budgets(w), el('p.dim', 'Slide it towards the one you want more for. The board set both every July.')]),
         owe.length || due.length ? O.panel('Still to pay and be paid', el('ul.notes', owe.map(function (o) { return line(o, true); }), due.map(function (o) { return line(o, false); }))) : null, gate(w, q)));
   }
 
