@@ -3,13 +3,15 @@
   'use strict';
   var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, K = FL.Career, O = FL.Office;
 
-  /* rows as the calendar makes them; div for the lines at either end */
+  /* rows as the calendar makes them; div for the lines at either end; plain
+     for a season gone by. The oldest had two divisions, with three up and
+     three down. */
   O.standings = function (rows, div, plain) {
-    var c = O.w.you.club, n = rows.length;
+    var c = O.w.you.club, n = rows.length, s = plain && n > 12 && !plain.split ? { cup: div ? 0 : 4, up: div ? 3 : 0, down: div ? 0 : 3 } : C.stakes(O.w, div, plain ? !!plain.split : undefined);
     return el('div.scroller', el('table.grid.standings', el('thead', el('tr', el('th.num', ''), el('th', 'Club'), [['Played', 'P'], ['Won', 'W'], ['Drawn', 'D'], ['Lost', 'L'], ['For'], ['Against'], ['+/\u2212'], ['Points', 'Pts']].map(function (t, i) { return el('th.num' + (i === 4 || i === 5 ? '.wideonly' : ''), { title: t[0] }, UI.both(t[0], t[1] || t[0])); }), plain ? null : el('th.wideonly', 'Last five'))), el('tbody', rows.map(function (r, i) {
-      var z = div === 0 ? (i < 4 ? 'top4' : i >= n - 3 ? 'drop' : '') : div === 1 ? (i < 3 ? 'top4' : '') : i < 2 ? 'top4' : '';
+      var z = i < Math.max(s.cup, s.up) ? 'top4' : i >= n - s.down ? 'drop' : '';
       return el('tr' + (r.c === c ? '.me' : '') + (z ? '.' + z : ''), el('td.num.dim', i + 1), el('td', O.team(r.c)), [r.p, r.w, r.d, r.l, r.f, r.a, O.plus(r.f - r.a)].map(function (v, i) { return el('td.num' + (i === 4 || i === 5 ? '.wideonly' : ''), v); }), el('td.num', el('b', r.pts)), plain ? null : el('td.wideonly', O.chips(r.run)));
-    }))), el('p.dim.key', div === 0 ? 'The top four play in next season\u2019s Meridian Cup. The bottom three go down.' : div === 1 ? 'The top three go up.' : 'The top two go through.'));
+    }))), plain ? null : el('p.dim.key', C.fate(O.w, div)));
   };
 
   function result(f, who) { return !f.s || who === undefined ? '' : (f.w !== undefined && f.s[0] === f.s[1] ? f.w === who : f.h === who ? f.s[0] > f.s[1] : f.s[1] > f.s[0]) ? 'w' : f.s[0] === f.s[1] && f.w === undefined ? 'd' : 'l'; }
@@ -40,16 +42,17 @@
     }), g = [0, 1, 2, 3].map(function (n) { return el('div', el('h3', 'Group ' + 'ABCD'[n]), el('table.grid.mini', el('tbody', C.table(w, 'MER', n).map(function (r, i) { return el('tr' + (r.c === w.you.club ? '.me' : '') + (i < 2 ? '.top4' : ''), el('td', O.team(r.c)), el('td.num', r.p), el('td.num', O.plus(r.f - r.a)), el('td.num', el('b', r.pts))); })))); });
     return el('div', w.mer.won >= 0 ? el('p.lampy', W.name(w, w.mer.won) + ' won the Meridian Cup.') : el('p.dim', 'Four clubs from home and twelve from abroad. The top two in each group go through.'), ko, el('div.cols.groups', g));
   }
+  function leagues(w) { return C.divs(w).map(function (d) { return { v: 'L' + d, t: C.SHORT['L' + d] }; }); }
   function scorers(w, see) {
     var d = see.d || 'L0', key = see.key || 'go', N = { go: 'Goals', as: 'Assists', rt: 'Average mark', cs: 'Clean sheets' }, l = K.top(w, d, 25, key);
-    return el('div', el('div.filters', UI.pick([{ v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }], d, function (v) { O.set('d', v); }, 'Division'), UI.pick(Object.keys(N).map(function (k) { return { v: k, t: N[k] }; }), key, function (v) { O.set('key', v); }, 'Best at')),
+    return el('div', el('div.filters', UI.pick(leagues(w), d, function (v) { O.set('d', v); }, 'Division'), UI.pick(Object.keys(N).map(function (k) { return { v: k, t: N[k] }; }), key, function (v) { O.set('key', v); }, 'Best at')),
       UI.table({ key: 'top' + key, cols: [O.COL.name, O.COL.pos, O.COL.club, O.COL.ap, key === 'rt' ? O.COL.avg : O.COL[key]].map(function (c) { return Object.assign({}, c, { off: true }); }), rows: l.filter(function (p) { return key === 'rt' ? W.mean(p) && p.st.ap > 2 : p.st[key]; }), open: function (p) { O.player(p.id); }, none: 'The season has not started yet.' }));
   }
 
   O.page('matches', 'Matches', function (w, see) {
-    var c = w.you.club, tab = see.tab || (c >= 0 ? 'mine' : 'L0'), T = [{ v: 'mine', t: 'Your matches' }, { v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, { v: 'CUP', t: 'Copper Cup' }, { v: 'MER', t: 'Meridian Cup' }, { v: 'top', t: 'Scorers' }];
+    var c = w.you.club, tab = see.tab || (c >= 0 ? 'mine' : 'L0'), T = [{ v: 'mine', t: 'Your matches' }].concat(leagues(w), [{ v: 'CUP', t: 'Copper Cup' }, { v: 'MER', t: 'Meridian Cup' }, { v: 'top', t: 'Scorers' }]);
     if (c < 0) T.shift();
-    return el('div', el('div.head', el('h1', 'Matches')), UI.pick(T, tab, function (v) { O.set('tab', v); }, 'Competition'), tab === 'mine' ? fixtures(w, c) : tab === 'CUP' ? cup(w) : tab === 'MER' ? mer(w) : tab === 'top' ? scorers(w, see) : O.standings(C.table(w, tab), tab === 'L0' ? 0 : 1));
+    return el('div', el('div.head', el('h1', 'Matches')), UI.pick(T, tab, function (v) { O.set('tab', v); }, 'Competition'), tab === 'mine' ? fixtures(w, c) : tab === 'CUP' ? cup(w) : tab === 'MER' ? mer(w) : tab === 'top' ? scorers(w, see) : O.standings(C.table(w, tab), +tab.charAt(1)));
   }, false);
 
   /* ---------- Any club ---------- */

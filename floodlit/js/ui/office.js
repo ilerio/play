@@ -111,7 +111,10 @@
     O.w = w; O.slot = slot || O.slot; O.at = 'home'; O.see = {}; O.busy = false;
     // from here on the copy in this browser is the one being played, whatever turns up elsewhere
     if (FL.Cloud) FL.Cloud.open = O.slot;
-    O.show();
+    // something about this career that has to be said before anything else
+    var m = w.news.filter(function (q) { return q.show && !q.read; }).pop();
+    if (m) { O.see.home = { m: m.i }; m.read = 1; }
+    O.show(); if (m) O.sight();
   };
   O.show = function () {
     FL.app.scene = O.IDLE; FL.app.input.enabled = false; FL.app.input.release(); FL.Hud.board = null;
@@ -176,7 +179,7 @@
     UI.redraw(O.node, draw, function () { return moved ? O.node.querySelector('.rail .on') : null; });
   };
   function draw() {
-    var w = O.w, old = O.node.querySelector('.page'), y = old && O.shown === O.at ? old.scrollTop : 0, page, n, un = N.unread(w);
+    var w = O.w, old = O.node.querySelector('.page'), y = old && O.shown === O.at ? old.scrollTop : 0, page, n, un = w.news.filter(function (m) { return O.waiting(w, m); }).length;
     if (O.pages[O.at].job && w.you.club < 0) O.at = 'home';
     var slim = UI.narrow();
     UI.clear(O.node); O.node.classList.toggle('phone', slim);
@@ -200,7 +203,7 @@
     if (O.busy) { O.busy = false; return; }
     if (m) { O.read(m.i); return; }
     if (K.mine(w)) { O.matchday(); return; }
-    O.busy = true; O.mark = w.nn; O.paint(); setTimeout(tick, 30);
+    O.busy = true; O.mark = w.nn; if (O.see.home) O.see.home.m = 0; O.paint(); setTimeout(tick, 30);
   };
   function tick() {
     var w = O.w, e, t0 = Date.now(), c;
@@ -218,7 +221,7 @@
     for (i = w.news.length - 1; i >= 0 && w.news[i].i >= (O.mark || 0); i--) if (w.news[i].stop && !w.news[i].done && !w.news[i].read) m = w.news[i];
     if (e && e.k === 'must') m = e.m;
     if (e) { O.at = 'home'; if (m) { O.see.home = O.see.home || {}; O.see.home.m = m.i; m.read = 1; } }
-    O.paint(); O.keep(); UI.focus(O.node.querySelector('.go'));
+    O.paint(); O.keep(); UI.focus(O.node.querySelector('.go')); if (e && m) O.sight();
     if (e && e.k === 'match') O.matchday();
   };
 
@@ -299,11 +302,11 @@
     function anyName() { var r = new FL.Rng(Math.random() + ' ' + Date.now()), n = FL.makeName(r, r.pick(FL.NATIONS)); boxes.f.value = o.f = n.first; boxes.l.value = o.l = n.last; }
     function paintClub() {
       var c = FL.CLUBS[o.club], n = FL.CLUBS.filter(function (q) { return q.division === c.division && q.level > c.level; }).length + 1;
-      UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([['Division', c.division ? 'Second' : 'First'], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n)], ['Rivals', FL.CLUBS[W.rival(c.id)].name]]),
-        el('p', c.level < 60 ? 'A small club with little money. Hard work, and nobody expects much.' : c.level < 66 ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
+      UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([['Division', ['First', 'Second', 'Third'][c.division]], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n)], ['Rivals', FL.CLUBS[W.rival(c.id)].name]]),
+        el('p', c.division > 1 ? 'A small club with little money. Hard work, and nobody expects much.' : c.division ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
       list.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === o.club); }); paintFace();
     }
-    list = el('div.clubpick', [1, 0].map(function (d) { return [el('h3', d ? 'Second Division' : 'First Division'), FL.CLUBS.filter(function (c) { return c.division === d; }).map(function (c) { return el('button', { 'data-c': c.id, onclick: function () { o.club = c.id; paintClub(); } }, FL.crest(c, 26), el('span', c.name)); })]; }));
+    list = el('div.clubpick', [2, 1, 0].map(function (d) { return [el('h3', C.SHORT['L' + d]), FL.CLUBS.filter(function (c) { return c.division === d; }).map(function (c) { return el('button', { 'data-c': c.id, onclick: function () { o.club = c.id; paintClub(); } }, FL.crest(c, 26), el('span', c.name)); })]; }));
     function go() {
       o.f = o.f.trim() || 'Alex'; o.l = o.l.trim() || 'Marsh';
       // a career kept elsewhere may have arrived in the slot while this was being filled in

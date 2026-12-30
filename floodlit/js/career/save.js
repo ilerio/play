@@ -11,7 +11,20 @@
 
   /* Older saves are brought forward one version at a time:
      STEPS[1] turns a version 1 world into a version 2 world, and so on. */
-  var STEPS = {};
+  var STEPS = {
+    // two divisions become three on the next 1 July, and a sponsor pays by the match, and more
+    1: function (w) {
+      var Y = FL.Money, C = FL.Calendar, you = w.you.club, q = w.clubs[you], was = q && q.spon, put = function (h, t) { FL.News.put(w, { k: 'league', h: h, t: t, show: 1 }); };
+      w.clubs.forEach(function (c) { c.spon = null; });
+      if (!q) return;
+      w.news.forEach(function (m) { if (m.act && m.act.k === 'spon' && !m.done) m.act.o = Y.offers(w, m.act.o.map(function (o) { return o.n; })); });
+      if (was) {
+        q.spon = Y.offers(w, [was.n, was.n, was.n])[was.win ? 1 : was.yrs > 1 ? 2 : 0]; q.spon.yrs = was.yrs; delete q.spon.now;
+        put('Your sponsor pays more now', was.n + ' pay after every match from today: ' + FL.Market.cash(q.spon.per) + (q.spon.win ? ', and ' + FL.Market.cash(q.spon.win) + ' for every win. Finish ' + Y.nth(q.spon.at) + ' or better for another ' + FL.Market.cash(q.spon.end) : '') + '. That is more than before' + (q.spon.win ? ', and what wins and the finish bring is yours to spend on players.' : '.'));
+      }
+      put('Three divisions from next season', 'The league splits when this season is over: twelve clubs in the First Division, ten in the Second and ten in a new Third. You are in the ' + C.SHORT['L' + q.div] + '. ' + (q.div ? 'The top two go up, places three to six stay, and seventh or lower starts next season in the Third Division.' : 'The top ten stay, and the bottom six start next season in the Second Division.') + ' From then on two go up and two come down between neighbours.');
+    }
+  };
   S.fresh = function (w) { while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };
 
   /* ---------- Squeezing ---------- */

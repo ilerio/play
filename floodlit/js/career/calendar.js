@@ -1,15 +1,15 @@
 /* Fixtures, tables and cups.
 
    A fixture is { i, d: day, c: competition, rd: round, h, a, and once played
-   s: [home, away], w: who went through }. Leagues are L0 and L1, the national
+   s: [home, away], w: who went through }. Leagues are L0, L1 and L2, the national
    cup CUP, the continental cup MER, and friendlies FR. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
   var C = FL.Calendar = {}, W = FL.World;
 
-  C.COMPS = { L0: 'Beacon League First Division', L1: 'Beacon League Second Division', CUP: 'Copper Cup', MER: 'Meridian Cup', FR: 'Friendly' };
-  C.SHORT = { L0: 'First Division', L1: 'Second Division', CUP: 'Copper Cup', MER: 'Meridian Cup', FR: 'Friendly' };
+  C.COMPS = { L0: 'Beacon League First Division', L1: 'Beacon League Second Division', L2: 'Beacon League Third Division', CUP: 'Copper Cup', MER: 'Meridian Cup', FR: 'Friendly' };
+  C.SHORT = { L0: 'First Division', L1: 'Second Division', L2: 'Third Division', CUP: 'Copper Cup', MER: 'Meridian Cup', FR: 'Friendly' };
 
   /* ---------- The shape of a season, in days from 1 July ---------- */
 
@@ -47,14 +47,44 @@
     return f;
   }
 
+  /* ---------- The divisions ---------- */
+
+  /* Clubs in a division, and the divisions there are. A career begun when
+     there were two of sixteen plays its season out like that, and has three
+     from the next 1 July. */
+  C.size = function (w, div) { var n = 0; w.clubs.forEach(function (c) { if (c.div === div) n++; }); return n; };
+  C.divs = function (w) { return C.size(w, 2) ? [0, 1, 2] : [0, 1]; };
+  /* What the places are worth: the Meridian Cup, a way up, a way down. old:
+     the season in which two divisions become three. */
+  C.stakes = function (w, div, old) {
+    if (old === undefined) old = C.divs(w).length < 3;
+    return { cup: div ? 0 : 4, up: div ? 2 : 0, down: old ? [6, 10][div] : div < 2 ? 2 : 0, old: old };
+  };
+  /* The same in words, for under a table. */
+  C.fate = function (w, div) {
+    var z = C.stakes(w, div), n = z.old ? ['six', 'ten'][div] : 'two';
+    return (z.cup ? 'The top four play in next season\u2019s Meridian Cup. ' : '') + (z.up ? 'The top two go up. ' : '') + (z.down ? 'The bottom ' + n + ' go down' + (z.old && div ? ' into the new Third Division' : '') + '.' : '');
+  };
+  /* Who goes where on 1 July: [{ c, from, to }]. */
+  C.moves = function (w) {
+    var out = [];
+    C.divs(w).forEach(function (d) {
+      var t = C.table(w, 'L' + d), z = C.stakes(w, d);
+      t.slice(0, z.up).forEach(function (r) { out.push({ c: r.c, from: d, to: d - 1 }); });
+      t.slice(t.length - z.down).forEach(function (r) { out.push({ c: r.c, from: d, to: d + 1 }); });
+    });
+    return out;
+  };
+
   /* Everything that is known on 1 July. */
   C.begin = function (w) {
-    var r = W.rng(w), y = W.season(w) * W.YEAR, div, you = w.you.club;
+    var r = W.rng(w), y = W.season(w) * W.YEAR, you = w.you.club;
     w.fx = [];
-    for (div = 0; div < 2; div++) {
-      var ids = w.clubs.filter(function (c) { return c.div === div; }).map(function (c) { return c.id; });
-      robin(ids, r).forEach(function (rd, n) { rd.forEach(function (p) { add(w, y + C.LEAGUE[n], 'L' + div, n + 1, p[0], p[1]); }); });
-    }
+    C.divs(w).forEach(function (div) {
+      var ids = w.clubs.filter(function (c) { return c.div === div; }).map(function (c) { return c.id; }), all = robin(ids, r);
+      // spread over the whole season, from the first weekend to the last
+      all.forEach(function (rd, n) { var d = C.LEAGUE[Math.round(n * (C.LEAGUE.length - 1) / (all.length - 1))]; rd.forEach(function (p) { add(w, y + d, 'L' + div, n + 1, p[0], p[1]); }); });
+    });
     w.cup = { rd: 0, left: w.clubs.filter(function (c) { return c.div >= 0; }).map(function (c) { return c.id; }), won: -1 };
     C.drawCup(w, r);
     C.drawGroups(w, r);
@@ -124,7 +154,7 @@
   C.find = function (w, id) { for (var i = 0; i < w.fx.length; i++) if (w.fx[i].i === id) return w.fx[i]; return null; };
   C.knock = function (f) { return f.c === 'CUP' || (f.c === 'MER' && f.leg !== 1 && f.g === undefined); };
   C.roundName = function (f) {
-    if (f.c === 'L0' || f.c === 'L1') return 'Round ' + f.rd;
+    if (f.c === 'L0' || f.c === 'L1' || f.c === 'L2') return 'Round ' + f.rd;
     if (f.c === 'CUP') return C.CUP[f.rd].n;
     if (f.c === 'MER') return f.g !== undefined ? 'Group ' + 'ABCD'[f.g] + ', match ' + (f.rd + 1) : C.ROUND[f.rd] + (f.leg ? (f.leg === 1 ? ', first leg' : ', second leg') : '');
     return '';

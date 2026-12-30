@@ -28,10 +28,10 @@
   K.boardroom = function (w) {
     var q = W.mine(w), r = W.rng(w);
     N.put(w, { k: 'board', h: 'The board want your target', t: 'They need to know what to expect this season. Aim higher and they will back you with more money, and expect more for it.', act: { k: 'goal' }, stop: 1, must: 1 });
-    if (!q.spon || q.spon.yrs < 1) { var s = Y.sponsors(w, r); N.put(w, { k: 'money', h: 'Pick a shirt sponsor', t: 'Three companies want their name on the front.', act: { k: 'spon', o: s }, stop: 1, must: 1 }); }
+    if (!q.spon || q.spon.yrs < 1) { var s = Y.sponsors(w, r); N.put(w, { k: 'money', h: 'Pick a shirt sponsor', t: (q.spon && q.spon.ok ? q.spon.n + ' want to stay, and two others want their place. ' : 'Three companies want their name on the front. ') + 'They pay after every match except friendlies. Anything on top of that goes straight into what you can spend on fees.', act: { k: 'spon', o: s }, stop: 1, must: 1 }); }
   };
   K.pickGoal = function (w, m, g) { Y.setGoal(w, g); m.done = 1; m.said = g.t; };
-  K.pickSponsor = function (w, m, i) { W.mine(w).spon = Object.assign({}, m.act.o[i]); m.done = 1; m.said = m.act.o[i].n; };
+  K.pickSponsor = function (w, m, i) { Y.sign(w, m.act.o[i]); m.done = 1; m.said = m.act.o[i].n; };
 
   /* ---------- Teams ---------- */
 
@@ -108,12 +108,12 @@
     if (f.c !== 'FR') {
       [st, sp].forEach(function (z) { if (!z) return; z.p++; if (rep.score[k] > rep.score[1 - k]) z.w++; else if (rep.score[k] === rep.score[1 - k]) z.d++; else z.l++; });
       if (sp) { sp.gf += rep.score[k]; sp.ga += rep.score[1 - k]; }
-      q = W.mine(w); if (q.spon && q.spon.win && rep.score[k] > rep.score[1 - k]) Y.book(w, you, 'spon', q.spon.win);
+      q = Y.paid(w, rep.score[k] > rep.score[1 - k]);
     }
     f.mine = { at: f.at, top: best(rep, k), you: k, st: rep.stats.map(function (s) { return [s.poss, s.chances, s.shots, s.onTarget, s.corners, s.yellows + s.reds]; }), men: rep.men[k].map(function (m) { return [m.id, m.last, m.pos, m.mins, m.rating, m.goals, m.assists, m.came, m.went, m.red ? 2 : m.yellow ? 1 : 0]; }) };
     var said = N.settle(w, f, res), opp = W.name(w, k ? f.h : f.a), line = function (s) { return Math.max(s[0], s[1]) + '\u2013' + Math.min(s[0], s[1]); };
     // the winner's goals come first, wherever it was played
-    N.put(w, { k: 'match', h: (res > 0 ? 'Won ' : res < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : line(rep.score)) + (k ? ' at ' : ' against ') + opp, t: C.SHORT[f.c] + (C.roundName(f) ? ', ' + C.roundName(f).toLowerCase() : '') + '. ' + (f.p ? 'It finished ' + line(rep.score) + ', then ' + line(f.p) + ' on penalties. ' : '') + f.at.toLocaleString('en-GB') + ' watched. ' + (f.mine.top ? f.mine.top[1] + ' was your best man with ' + f.mine.top[2].toFixed(1) + '. ' : '') + said, act: { k: 'result', id: f.i }, read: 1 });
+    N.put(w, { k: 'match', h: (res > 0 ? 'Won ' : res < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : line(rep.score)) + (k ? ' at ' : ' against ') + opp, t: C.SHORT[f.c] + (C.roundName(f) ? ', ' + C.roundName(f).toLowerCase() : '') + '. ' + (f.p ? 'It finished ' + line(rep.score) + ', then ' + line(f.p) + ' on penalties. ' : '') + f.at.toLocaleString('en-GB') + ' watched. ' + (f.mine.top ? f.mine.top[1] + ' was your best man with ' + f.mine.top[2].toFixed(1) + '. ' : '') + (q ? W.mine(w).spon.n + ' paid ' + M.cash(q[0]) + (q[1] ? ', and ' + M.cash(q[1]) + ' for the win' : '') + '. ' : '') + said, act: { k: 'result', id: f.i }, read: 1 });
     tell(w, news);
   };
   function best(rep, k) { var b = null; rep.men[k].forEach(function (m) { if (!b || m.rating > b.rating) b = m; }); return b ? [b.id, b.last, b.rating] : null; }
@@ -175,9 +175,14 @@
     w.noon = 1;
   };
   function champions(w) {
-    var t = C.table(w, 'L0'), u = C.table(w, 'L1'), n = function (r) { return W.name(w, r.c); }, you = w.you.club;
-    [[t[0], 'First Division'], [u[0], 'Second Division']].forEach(function (q) { if (q[0].c === you) { w.you.cups.push([W.season(w), q[1], you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; } });
-    return { k: 'award', h: n(t[0]) + ' are champions', t: n(t[0]) + ' finish top of the First Division, ' + (t[0].pts - t[1].pts) + ' points ahead of ' + n(t[1]) + '. ' + t.slice(13).map(n).join(', ') + ' go down. ' + u.slice(0, 3).map(n).join(', ') + ' come up.', c: t[0].c, stop: you >= 0 ? 1 : 0 };
+    var t = C.table(w, 'L0'), n = function (r) { return W.name(w, r.c); }, you = w.you.club, moves = C.moves(w), says = [], all = function (from, to) { return moves.filter(function (m) { return m.from === from && m.to === to; }).map(n).join(', '); };
+    C.divs(w).forEach(function (d) {
+      if (!d) { says.push(all(0, 1) + ' go down. ' + all(1, 0) + ' come up.'); return; }
+      if (d === 2) says.push('From the Second Division, ' + all(1, 2) + ' go down and ' + all(2, 1) + ' come up.');
+      else if (C.stakes(w, d).old) says.push('The Third Division starts next season with ' + all(1, 2) + '.');
+    });
+    C.divs(w).map(function (d) { return [C.table(w, 'L' + d)[0], C.SHORT['L' + d]]; }).forEach(function (q) { if (q[0].c === you) { w.you.cups.push([W.season(w), q[1], you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; } });
+    return { k: 'award', h: n(t[0]) + ' are champions', t: n(t[0]) + ' finish top of the First Division, ' + (t[0].pts - t[1].pts) + ' points ahead of ' + n(t[1]) + '. ' + says.join(' '), c: t[0].c, stop: you >= 0 ? 1 : 0 };
   }
 
   /* Too few men to see a season through: the assistant signs whoever he can. */
@@ -231,7 +236,7 @@
     if (s === C.REVIEW) K.review(w);
 
     if (you >= 0 && s === 305) { var ends = W.squad(w, you).filter(function (p) { return !p.loan && p.until === W.season(w); }); if (ends.length) N.put(w, { k: 'move', h: FL.count(ends.length, 'contract') + (ends.length === 1 ? ' runs' : ' run') + ' out on 30 June', t: 'They will leave for nothing unless you agree new terms: ' + ends.map(function (p) { return p.l; }).join(', ') + '.', stop: 1, act: { k: 'go', to: 'squad' } }); }
-    if (you >= 0 && s >= C.LEAGUE[0] - 1 && W.squad(w, you).length < M.MIN || you >= 0 && s === C.LEAGUE[0] - 1) K.short(w);
+    if (you >= 0 && s >= C.LEAGUE[0] - 1 && (W.squad(w, you).length < M.MIN || !M.line(w, you, 'GK').length) || you >= 0 && s === C.LEAGUE[0] - 1) K.short(w);
 
     // word from whoever is watching one man
     if (you >= 0) M.looks(w).forEach(function (q) {
@@ -302,40 +307,43 @@
   K.top = function (w, comp, n, key) {
     var l = [], id, p;
     for (id in w.players) { p = w.players[id]; if (p.club >= 0 && 'L' + w.clubs[p.club].div === comp && p.st.ap) l.push(p); }
-    var f = { go: function (q) { return q.st.go + q.st.as * 0.01; }, as: function (q) { return q.st.as + q.st.go * 0.01; }, rt: function (q) { return q.st.ap < 10 ? 0 : W.mean(q); }, cs: function (q) { return q.pos === 'GK' ? q.st.cs : 0; } }[key || 'go'];
+    var f = { go: function (q) { return q.st.go + q.st.as * 0.01; }, as: function (q) { return q.st.as + q.st.go * 0.01; }, rt: function (q) { return q.st.ap < 8 ? 0 : W.mean(q); }, cs: function (q) { return q.pos === 'GK' ? q.st.cs : 0; } }[key || 'go'];
     return l.sort(function (a, b) { return f(b) - f(a) || a.id - b.id; }).slice(0, n || 10);
   };
 
   K.review = function (w) {
-    var you = w.you, v = Y.verdict(w), t = [C.table(w, 'L0'), C.table(w, 'L1')], pick = function (l, g) { return l.filter(g)[0]; }, name = function (p) { return p ? [W.full(p), p.club, p.id] : null; };
+    var you = w.you, v = Y.verdict(w), t = C.divs(w).map(function (d) { return C.table(w, 'L' + d); }), pick = function (l, g) { return l.filter(g)[0]; }, name = function (p) { return p ? [W.full(p), p.club, p.id] : null; };
     Y.prizes(w);
-    var best = K.top(w, 'L0', 40, 'rt'), gun = K.top(w, 'L0', 1)[0], gun2 = K.top(w, 'L1', 1)[0], y = {
+    var best = K.top(w, 'L0', 40, 'rt'), gun = K.top(w, 'L0', 1)[0], gun2 = K.top(w, 'L1', 1)[0], gun3 = K.top(w, 'L2', 1)[0], y = {
       s: W.season(w), t: t.map(function (q) { return q.map(function (r) { return [r.c, r.w, r.d, r.l, r.f, r.a, r.pts]; }); }), cup: [w.cup.won, w.cup.lost], mer: [w.mer.won, w.mer.lost],
-      best: name(best[0]), kid: name(pick(best, function (p) { return W.age(w, p) <= 21; })), keep: name(pick(K.top(w, 'L0', 30, 'cs'), Boolean)), gun: gun && name(gun).concat(gun.st.go), gun2: gun2 && name(gun2).concat(gun2.st.go),
+      best: name(best[0]), kid: name(pick(best, function (p) { return W.age(w, p) <= 21; })), keep: name(pick(K.top(w, 'L0', 30, 'cs'), Boolean)), gun: gun && name(gun).concat(gun.st.go), gun2: gun2 && name(gun2).concat(gun2.st.go), gun3: gun3 && name(gun3).concat(gun3.st.go),
       you: you.club < 0 ? null : { c: you.club, place: C.place(w, you.club), cup: C.cupRun(w, you.club).t, mer: (C.merRun(w, you.club) || {}).t || '', goal: you.goal ? you.goal.t : '', ok: v ? v.ok : false, conf: Math.round(you.conf), best: name(K.star(w, you.club)) }
     };
+    if (t.length < 3) y.split = 1;
     w.hist.push(y);
     if (gun && gun.st.go > ((w.rec.gun || {}).v || 0)) w.rec.gun = { v: gun.st.go, t: W.full(gun) + ', ' + W.name(w, gun.club), s: y.s };
     if (v) N.put(w, { k: 'board', h: v.ok ? 'The board are happy with the season' : 'The board had hoped for more', t: v.t, act: { k: 'season', s: y.s }, stop: 1 });
     else N.put(w, { k: 'award', h: 'The season is over', t: 'Awards and final tables are in.', act: { k: 'season', s: y.s }, stop: you.club >= 0 ? 1 : 0 });
     if (you.club >= 0) {
+      var paid = Y.bonus(w, C.place(w, you.club), v && v.ok);
+      if (paid) N.put(w, { k: 'money', h: W.mine(w).spon.n + ' pay ' + M.cash(paid) + ' for the season', t: 'You finished ' + Y.nth(C.place(w, you.club)) + ', and they had promised that for ' + Y.nth(W.mine(w).spon.at) + ' or better. It is yours to spend on players.' });
       if (you.conf < 14) { K.sack(w); return; }
       // a good season gets you noticed
       var c = W.mine(w), l = Y.suitors(w, 1, false).filter(function (q) { return w.clubs[q].rep > c.rep + 2 && w.clubs[q].rep < you.rep + 9; });
       if (v && v.ok && l.length && W.rng(w).chance(0.5)) N.put(w, { k: 'job', h: W.name(w, l[0]) + ' want you as their manager', t: 'They have watched your season. The offer stands for ten days.', c: l[0], act: { k: 'job', id: l[0], till: w.day + 10 }, stop: 1 });
     }
   };
-  K.star = function (w, c) { return W.squad(w, c).filter(function (p) { return p.st.ap >= 8; }).sort(function (a, b) { return W.mean(b) - W.mean(a); })[0] || null; };
+  K.star = function (w, c) { return W.squad(w, c).filter(function (p) { return p.st.ap >= 6; }).sort(function (a, b) { return W.mean(b) - W.mean(a); })[0] || null; };
 
   /* 1 July: everything turns over. */
   K.rollover = function (w) {
-    var you = w.you.club, t0 = C.table(w, 'L0'), t1 = C.table(w, 'L1'), back, gone, y, r = W.rng(w), lines = [];
+    var you = w.you.club, moves = C.moves(w), old = C.divs(w).length < 3, back, gone, y, r = W.rng(w), lines = [];
     w.lift = Math.round(clamp(W.tide(w), -4, 8) * 50) / 100;
-    w.top = t0.slice(0, 4).map(function (q) { return q.c; });
+    w.top = C.table(w, 'L0').slice(0, 4).map(function (q) { return q.c; });
     Y.renown(w);
-    t0.slice(13).forEach(function (q) { w.clubs[q.c].div = 1; }); t1.slice(0, 3).forEach(function (q) { w.clubs[q.c].div = 0; });
+    moves.forEach(function (m) { w.clubs[m.c].div = m.to; });
     // contracts say what happens to pay when a club goes up or down
-    [[t0.slice(13), 0.75], [t1.slice(0, 3), 1.18]].forEach(function (q) { q[0].forEach(function (x) { W.squad(w, x.c).concat(W.away(w, x.c)).forEach(function (p) { if (W.owner(p) === x.c) p.wage = W.round(p.wage * q[1]); }); }); });
+    moves.forEach(function (m) { var k = m.to < m.from ? 1.15 : m.to === 2 && old ? 1 : 0.8; W.squad(w, m.c).concat(W.away(w, m.c)).forEach(function (p) { if (W.owner(p) === m.c) p.wage = W.round(p.wage * k); }); });
     back = M.homecoming(w);
     y = P.yearly(w); gone = M.expire(w);
     w.clubs.forEach(function (q) { q.run = []; q.mood = clamp(q.mood * 0.7 + 60 * 0.3, 5, 99); q.boss.hot *= 0.4; if (q.spon) q.spon.yrs--; });
@@ -343,6 +351,7 @@
     w.clubs.forEach(function (q) { if (q.id !== you) { M.sort(w, q.id); M.fill(w, r, q.id, true); } });
     C.begin(w);
     if (you < 0) return;
+    if (old) lines.push('There are three divisions now: twelve clubs in the First and ten in each of the others.');
     if (gone.length) lines.push('Left at the end of their contracts: ' + gone.map(function (p) { return p.l; }).join(', ') + '.');
     if (y.retired.length) lines.push('Retired: ' + y.retired.map(function (p) { return p.l; }).join(', ') + '.');
     if (y.kids.length) lines.push('Too old for the academy: ' + y.kids.map(function (p) { return p.l; }).join(', ') + '.');

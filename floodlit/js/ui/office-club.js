@@ -43,7 +43,7 @@
   }
   function gate(w, q) {
     var f = w.fx.filter(function (x) { return !x.s && x.h === q.id && !x.n && x.c !== 'FR'; })[0];
-    return O.panel('Tickets', [UI.choice({ label: 'Price', list: Y.PRICES.map(function (p) { var o = q.price, t; q.price = p.v; t = Y.ticket(q); q.price = o; return { v: p.v, t: p.t + ', \u00a3' + t.toFixed(2), say: p.say }; }), get: function () { return q.price; }, set: function (v) { q.price = v; O.fresh(); } }), f ? el('p.dim', 'About ' + thousands(Math.round(Y.crowd(w, f, 0) / 100) * 100) + ' expected for ' + W.name(w, f.a) + ' on ' + W.when(f.d) + ', in a ground that holds ' + thousands(q.fac.seats) + '.') : null, q.spon ? O.facts([['Shirt sponsor', q.spon.n + ', ' + UI.money(q.spon.v) + ' a year' + (q.spon.win ? ' and ' + UI.money(q.spon.win) + ' a win' : '')]]) : null]);
+    return O.panel('Tickets', [UI.choice({ label: 'Price', list: Y.PRICES.map(function (p) { var o = q.price, t; q.price = p.v; t = Y.ticket(w, q); q.price = o; return { v: p.v, t: p.t + ', \u00a3' + t.toFixed(2), say: p.say }; }), get: function () { return q.price; }, set: function (v) { q.price = v; O.fresh(); } }), f ? el('p.dim', 'About ' + thousands(Math.round(Y.crowd(w, f, 0) / 100) * 100) + ' expected for ' + W.name(w, f.a) + ' on ' + W.when(f.d) + ', in a ground that holds ' + thousands(q.fac.seats) + '.') : null]);
   }
 
   /* One slider between the two budgets: the nearer it is to a side, the more
@@ -72,13 +72,18 @@
   /* The same on a card, for the screens where the money is spent. */
   O.moveMoney = function () { O.sheet('Fees or wages?', function () { return O.budgets(O.w); }, [O.back('Done')]); };
 
+  /* Who is on the shirts and what they pay. */
+  function shirts(q) {
+    var s = q.spon; if (!s) return O.panel('Shirt sponsor', el('p.dim', 'Nobody yet. Their offers are among your messages.'));
+    return O.panel('Shirt sponsor', O.facts([['On the shirts', s.n], ['Every match', UI.money(s.per)], s.win ? ['Every win', '+' + UI.money(s.win) + ' to spend'] : null, s.end ? ['Finish ' + UI.nth(s.at) + (s.at > 1 ? ' or better' : ''), '+' + UI.money(s.end) + ' to spend'] : null, ['Until', s.yrs > 1 ? UI.count(s.yrs, 'season') + ' from now' : 'the end of this season']]));
+  }
   function money(w, q) {
     var a = 0, b = 0, sum = function (book, up) { return Y.LINES.reduce(function (s, l) { var v = (book || {})[l[0]] || 0; return s + (up ? Math.max(0, v) : Math.min(0, v)); }, 0); }, owe = w.owed.filter(function (o) { return o.f === q.id; }), due = w.owed.filter(function (o) { return o.t === q.id; }), bill = Y.wages(w, q.id), line = function (o, to) { return el('li', el('span', W.when(o.d, true)), el('span', UI.money(o.v) + (to ? ' to ' + W.name(w, o.t) : ' from ' + W.name(w, o.f)) + ' for ' + o.n)); };
     a = sum(q.book, true); b = sum(q.book, false);
     return el('div.split.even', O.panel('The books', el('table.grid.ledger', el('thead', el('tr', el('th', ''), el('th.num', 'This season'), el('th.num', 'Last season'))), el('tbody', Y.LINES.map(function (l) { var v = q.book[l[0]] || 0, z = q.last ? q.last[l[0]] || 0 : null; return v || z ? el('tr', el('td', l[1]), el('td.num' + (v < 0 ? '.out' : ''), v ? UI.money(v) : '\u2013'), el('td.num.dim', z ? UI.money(z) : '\u2013')) : null; }), el('tr.sum', el('td', a + b < 0 ? 'Loss so far' : 'Profit so far'), el('td.num.' + (a + b < 0 ? 'bad' : 'good'), UI.money(a + b)), el('td.num.dim', q.last ? UI.money(sum(q.last, true) + sum(q.last, false)) : '\u2013'))))),
       el('div.sidecol', O.panel('What you can spend', [O.facts([['In the bank', el('span' + (q.cash < -Y.credit(w, q.id) ? '.bad' : ''), UI.money(q.cash))], ['The bank allows', UI.money(Y.credit(w, q.id)) + ' of debt'], ['Being paid now', el('span' + (bill > q.bill ? '.bad' : ''), UI.money(bill) + ' a week')]]),
         O.budgets(w), el('p.dim', 'Slide it towards the one you want more for. The board set both every July.')]),
-        owe.length || due.length ? O.panel('Still to pay and be paid', el('ul.notes', owe.map(function (o) { return line(o, true); }), due.map(function (o) { return line(o, false); }))) : null, gate(w, q)));
+        owe.length || due.length ? O.panel('Still to pay and be paid', el('ul.notes', owe.map(function (o) { return line(o, true); }), due.map(function (o) { return line(o, false); }))) : null, shirts(q), gate(w, q)));
   }
 
   var STYLES = [{ v: 'plain', t: 'Plain' }, { v: 'stripes', t: 'Stripes' }, { v: 'hoops', t: 'Hoops' }, { v: 'halves', t: 'Halves' }, { v: 'sash', t: 'Sash' }];
@@ -101,7 +106,7 @@
   O.page('club', 'Club', function (w, see) {
     var q = W.mine(w), c = W.club(w, q.id), tab = see.tab || 'ground';
     return el('div', el('div.head', el('h1', c.name), el('p.dim', c.nick + ', ' + c.ground)), UI.pick([{ v: 'ground', t: 'Ground and board' }, { v: 'money', t: 'Money' }, { v: 'name', t: 'Name and colours' }], tab, function (v) { O.set('tab', v); }),
-      tab === 'money' ? money(w, q) : tab === 'name' ? identity(w, q) : el('div.split.even', el('div', el('div.view.big', FL.grounds(c, q, 3)), el('h2.gap', 'Build'), works(w, q)), el('div.sidecol', board(w, q), gate(w, q))));
+      tab === 'money' ? money(w, q) : tab === 'name' ? identity(w, q) : el('div.split.even', el('div', el('div.view.big', FL.grounds(c, q, 3)), el('h2.gap', 'Build'), works(w, q)), el('div.sidecol', board(w, q), gate(w, q), shirts(q))));
   });
 
   /* ---------- History ---------- */
@@ -114,7 +119,7 @@
   }
   function seasons(w) {
     var l = w.hist.slice().reverse(), t = function (c) { return c >= 0 ? O.team(c) : '\u2013'; };
-    return UI.table({ key: 'hist', cols: [{ k: 's', t: 'Season', off: true, v: function (y) { return y.s; }, c: function (y) { return el('button.link', { onclick: function () { O.season(y.s); } }, W.label(y.s)); } }, { k: 'a', t: 'Champions', off: true, v: Number, c: function (y) { return t(y.t[0][0][0]); } }, { k: 'b', t: 'Second Division', off: true, v: Number, c: function (y) { return t(y.t[1][0][0]); } }, { k: 'c', t: 'Copper Cup', off: true, v: Number, c: function (y) { return t(y.cup[0]); } }, { k: 'd', t: 'Meridian Cup', off: true, v: Number, c: function (y) { return t(y.mer[0]); } }, { k: 'e', t: 'Top scorer', off: true, v: Number, c: function (y) { return y.gun ? y.gun[0] + ', ' + y.gun[3] : '\u2013'; } }, { k: 'f', t: 'You', off: true, v: Number, c: function (y) { return y.you ? W.club(w, y.you.c).short + ', ' + UI.nth(y.you.place) : '\u2013'; } }], rows: l, open: function (y) { O.season(y.s); }, none: 'The first season is still being written.' });
+    return UI.table({ key: 'hist', cols: [{ k: 's', t: 'Season', off: true, v: function (y) { return y.s; }, c: function (y) { return el('button.link', { onclick: function () { O.season(y.s); } }, W.label(y.s)); } }, { k: 'a', t: 'Champions', off: true, v: Number, c: function (y) { return t(y.t[0][0][0]); } }, { k: 'b', t: 'Second Division', off: true, v: Number, c: function (y) { return t(y.t[1][0][0]); } }, { k: 'b3', t: 'Third Division', off: true, v: Number, c: function (y) { return y.t[2] ? t(y.t[2][0][0]) : '\u2013'; } }, { k: 'c', t: 'Copper Cup', off: true, v: Number, c: function (y) { return t(y.cup[0]); } }, { k: 'd', t: 'Meridian Cup', off: true, v: Number, c: function (y) { return t(y.mer[0]); } }, { k: 'e', t: 'Top scorer', off: true, v: Number, c: function (y) { return y.gun ? y.gun[0] + ', ' + y.gun[3] : '\u2013'; } }, { k: 'f', t: 'You', off: true, v: Number, c: function (y) { return y.you ? W.club(w, y.you.c).short + ', ' + UI.nth(y.you.place) : '\u2013'; } }], rows: l, open: function (y) { O.season(y.s); }, none: 'The first season is still being written.' });
   }
   function records(w) {
     var r = w.rec, row = function (t, q, v) { return q ? [t, [v ? el('b', v(q.v)) : null, v ? '. ' : '', q.t + ' ', el('span.dim', W.label(q.s))]] : null; }, l = [row('Biggest win', r.win), row('Most goals in a match', r.goals), row('Biggest crowd', r.crowd, thousands), row('Most goals in a season', r.gun, function (v) { return v; }), row('Highest fee', r.fee, UI.money)].filter(Boolean);

@@ -159,7 +159,7 @@ select { padding-right: 6px; }
 .bigopt { padding: 11px 15px; border: 0; background: var(--raise); text-align: left; }
 .bigopt:hover:not(:disabled) { background: var(--press); }
 .bigopt strong { display: block; font-weight: 600; }
-.bigopt span { color: var(--dim); font-size: 15px; }
+.bigopt span { color: var(--dim); font-size: 15px; } .bigopt .offer span { display: block; } .bigopt .offer b { color: var(--good); font-weight: 600; }
 .versus .side .run { margin-top: 4px; }
 .versus .side { border: 0; background: none; color: inherit; padding: 0; }
 .sidecol .versus.big .side strong { font-size: 16px; }
@@ -313,7 +313,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 @media (max-width: 400px) { .v-now th, .v-now td { padding-left: 3px; padding-right: 3px; } }
 @media (max-width: 380px) { .grid th, .grid td { padding-left: 3px; padding-right: 3px; } .t-club .k-pos { display: none; } }
 @media (max-width: 380px) { .v-now th, .v-now td { padding-left: 2px; padding-right: 2px; } }
-@media (max-width: 900px) { .t-find .k-hope, .t-short .k-hope, .t-find .k-until, .t-short .k-until, .t-hist .k-d { display: none; } }
+@media (max-width: 900px) { .t-find .k-hope, .t-short .k-hope, .t-find .k-until, .t-short .k-until, .t-hist .k-b3, .t-hist .k-d { display: none; } }
 
 /* A phone held upright (UI.narrow): the club and the date on top, on with the
    calendar and five places at the bottom. The gap between those two is there
@@ -326,7 +326,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .phone .rail { overflow: visible; padding: 0 0 env(safe-area-inset-bottom); } .phone .rail button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 2px; justify-content: center; gap: 5px; font-size: 15px; } .phone .rail button.on { box-shadow: inset 0 4px 0 var(--lamp); } .phone .rail button b { min-width: 20px; padding: 0 4px; font-size: 12px; line-height: 18px; }
 .phone .page { padding: 10px 14px 24px; } .phone .within > .tabs { margin-bottom: 12px; }
 .phone .page.squad h1, .phone .page.tactics h1, .phone .page.matches h1, .phone .page.market h1, .phone .page.training h1, .phone .page.academy h1, .phone .page.history h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.phone .t-hist .k-b, .phone .t-hist .k-c, .phone .t-hist .k-d, .phone .t-hist .k-e { display: none; }
+.phone .t-hist .k-b, .phone .t-hist .k-b3, .phone .t-hist .k-c, .phone .t-hist .k-d, .phone .t-hist .k-e { display: none; }
 .phone .filters { flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-bottom: 8px; } .phone .filters > select, .phone .filters > input { flex: 1 1 0; min-width: 0; width: 0; min-height: 42px; } .phone .filters > .tick { align-self: center; flex: 1.2 1 0; font-size: 14px; line-height: 1.2; }
 .filters .more { flex: none; margin: 0; min-height: 42px; padding: 4px 12px; border: 0; background: var(--press); font-weight: 550; } .filters .more.on { box-shadow: inset 0 -3px 0 var(--lamp); }
 .phone .page > div > .pick { width: 100%; min-height: 42px; margin-bottom: 10px; }

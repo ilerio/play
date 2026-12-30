@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 1;
+  W.VERSION = 2;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 

@@ -178,7 +178,7 @@
   A.lob = function (m, p, target, dx, dy, opts) {
     opts = opts || {};
     if (!canKick(m, p)) return false;
-    var b = m.ball, tx, ty, tz = opts.z === undefined ? 0.9 : opts.z, T, d;
+    var dead = !!m.restart, b = m.ball, tx, ty, tz = opts.z === undefined ? 0.9 : opts.z, T, d;
     if (opts.x !== undefined) { tx = opts.x; ty = opts.y; d = dist(tx, ty, b.x, b.y); T = 0.72 + d * 0.030; }
     else if (target) {
       T = 1;
@@ -186,13 +186,15 @@
         tx = target.x + target.vx * T * 0.8; ty = target.y + target.vy * T * 0.8;
         d = dist(tx, ty, b.x, b.y); T = 0.69 + d * 0.030;
       }
+      if (opts.cross && A.cross(m, p, tx, ty, b)) { var at = A.meet(m, target, tx, ty, b); tx = at.x; ty = at.y; T = 0.69 + dist(tx, ty, b.x, b.y) * 0.030; } else opts.cross = false;
     } else { d = opts.range || 30; tx = b.x + dx * d; ty = b.y + dy * d; T = 0.8 + d * 0.034; }
     if (!opts.free) { tx = clamp(tx, -F.HL + 1, F.HL - 1); ty = clamp(ty, -F.HW + 1, F.HW - 1); }
     d = Math.max(3, dist(tx, ty, b.x, b.y));
-    var err = d * (0.022 + 0.085 * (1 - p.n.passing)) * awkward(m, p, tx - b.x, ty - b.y) * (opts.err || 1);
+    var err = d * (0.022 + 0.085 * (1 - p.n.passing)) * awkward(m, p, tx - b.x, ty - b.y) * (opts.err || 1) * (opts.cross ? A.MEET.err : 1);
     tx += m.rng.gauss() * err; ty += m.rng.gauss() * err;
     if (m.holder === p) b.z = Math.max(b.z, 0.5);
     A.strike(m, p, Ball.solve(b, tx, ty, tz, T), 0, -0.02, 'lob');
+    if (opts.cross && !dead) m.cross = m.kickId;
     m.passTo = target; m.passFrom = p;
     m.stats[p.team].passes++;
     return true;
@@ -252,6 +254,32 @@
   /* Is a high ball to that spot one to be headed in? */
   A.cross = function (m, p, x, y, b) { return dist(x, y, m.teams[p.team].dir * F.HL, 0) < 17 && dist(x, y, b.x, b.y) > 10; };
 
+  /* Where a cross for q should come down. Not where he would be if he ran on
+     for ever, which is under the keeper: somewhere in front of goal that he
+     can get to in time, sooner than whoever is marking him, and that the
+     keeper has to come a long way for. (x, y) is where it was meant to go.
+     Every spot on a grid is marked and the good ones are blended, so that the
+     line drawn while aiming glides instead of jumping. */
+  A.MEET = { near: 5.5, far: 14.5, wide: 9, late: 2.2, free: 0.9, keeper: 0.14, goal: 0.09, stray: 0.05, sharp: 9, err: 0.6, room: 0.6, rise: 0.25 };
+  A.meet = function (m, q, x, y, b) {
+    var K = A.MEET, dir = m.teams[q.team].dir, opp = m.teams[1 - q.team].players, g = opp[0], v = P.topSpeed(m, q, true) * 0.94, w = 0, sx = 0, sy = 0, i, j, k;
+    for (i = K.near; i <= K.far; i += 1.5) for (j = -K.wide; j <= K.wide; j += 1.5) {
+      var px = dir * (F.HL - i), T = 0.66 + dist(px, j, b.x, b.y) * 0.028, his = 0.12 + dist(q.x + q.vx * 0.25, q.y + q.vy * 0.25, px, j) / v, theirs = 9;
+      for (k = 1; k < 11; k++) { var o = opp[k]; if (!o.out) theirs = Math.min(theirs, 0.3 + Math.max(0, dist(o.x + o.vx * 0.25, o.y + o.vy * 0.25, px, j) - 0.6) / 7.4); }
+      var s = Math.min(0.15, T - his) * K.late + clamp(Math.max(theirs, T * 0.6) - Math.max(his, T * 0.6), -0.6, 0.6) * K.free - Math.max(0, 7.5 - dist(px, j, g.x, g.y)) * K.keeper - dist(px, j, dir * F.HL, 0) * K.goal - dist(px, j, x, y) * K.stray;
+      s = Math.exp(s * K.sharp); w += s; sx += px * s; sy += j * s;
+    }
+    return { x: sx / w, y: sy / w };
+  };
+
+  /* On the end of a cross that was put there for him: he attacks it, and gets
+     his head to it better than one who has to stretch for whatever comes. Not
+     from a corner, where everybody has been standing waiting for it. */
+  A.served = function (m, p) { return m.cross === m.kickId && m.passTo === p; };
+
+  /* Out wide and near enough to put it in the middle? */
+  A.wing = function (m, p, x, y) { return Math.abs(y) > 11 && F.HL - x * m.teams[p.team].dir < 34; };
+
   A.EVEN = 0.4;         // the power of a shot nobody has said the power of
 
   /* Work out an aimed kick. aim holds where it should go:
@@ -292,12 +320,15 @@
       if (!q && !(aim.x + aim.y < 1e9)) aim = { x: b.x + Math.cos(p.face) * 12, y: b.y + Math.sin(p.face) * 12, high: aim.high };
       if (aim.high) {
         k.kind = 'lob';
+        // nobody crosses to an empty space: it is for whoever can get there
+        if (!q && A.cross(m, p, aim.x, aim.y, b)) q = A.soonest(m, p, aim.x, aim.y, 1.3);
         if (q) {
           k.T = 1;
           for (i = 0; i < 3; i++) { k.x = q.x + q.vx * k.T * 0.85; k.y = q.y + q.vy * k.T * 0.85; d = dist(k.x, k.y, b.x, b.y); k.T = 0.66 + d * 0.028; }
           // in front of goal it is meant for his head
-          k.z = A.cross(m, p, k.x, k.y, b) ? 1.8 : 0.6;
-        } else { k.x = aim.x; k.y = aim.y; k.T = 0.69 + dist(k.x, k.y, b.x, b.y) * 0.028; k.z = A.cross(m, p, k.x, k.y, b) ? 1.8 : 0.05; }
+          k.z = 0.6;
+          if (A.cross(m, p, k.x, k.y, b)) { var at = A.meet(m, q, k.x, k.y, b); k.x = at.x; k.y = at.y; k.T = 0.66 + dist(k.x, k.y, b.x, b.y) * 0.028; k.z = 1.8; k.met = true; }
+        } else { k.x = aim.x; k.y = aim.y; k.T = 0.69 + dist(k.x, k.y, b.x, b.y) * 0.028; k.z = 0.05; }
       } else {
         k.kind = 'pass'; k.T = 0.5; k.z = 0;
         k.x = q ? q.x : aim.x; k.y = q ? q.y : aim.y;
@@ -324,7 +355,7 @@
         else k.v = { vx: ux * k.v0, vy: uy * k.v0, vz: lift };
       }
       k.to = q || A.soonest(m, p, k.x, k.y, k.T);
-      k.err = d * (aim.high ? 0.016 + 0.062 * (1 - n.passing) : 0.009 + 0.042 * (1 - n.passing));
+      k.err = d * (aim.high ? 0.016 + 0.062 * (1 - n.passing) : 0.009 + 0.042 * (1 - n.passing)) * (k.met ? A.MEET.err : 1);
     }
     k.d = d;
     k.err *= shaky * (still ? 0.8 : awkward(m, p, k.x - b.x, k.y - b.y));
@@ -333,7 +364,7 @@
 
   A.kick = function (m, p, aim) {
     if (!canKick(m, p)) return false;
-    var b = m.ball, r = m.rng, k, e, v;
+    var b = m.ball, r = m.rng, dead = !!m.restart, k, e, v;
     if (m.holder === p) b.z = aim.high ? Math.max(b.z, 0.5) : 0.1;
     k = A.plan(m, p, aim); e = k.err;
     if (k.kind === 'shot') {
@@ -346,13 +377,13 @@
     }
     A.strike(m, p, v, k.side, 0, k.kind);
     if (k.kind === 'shot') A.noteShot(m, p);
-    else { m.passTo = k.to; m.passFrom = p; m.stats[p.team].passes++; }
+    else { m.passTo = k.to; m.passFrom = p; m.stats[p.team].passes++; if (k.met && !dead) m.cross = m.kickId; }
     return true;
   };
 
   /* A header with somebody climbing over him is hard to steer and hard to
      get any power behind. Left alone he can do both. */
-  A.crowdedHead = function (m, p) { var q = A.pressure(m, p); return { miss: 1 + 2.8 * q, power: (11 + 6 * p.n.heading) * (1 - 0.42 * q) }; };
+  A.crowdedHead = function (m, p) { var q = A.pressure(m, p) * (A.served(m, p) ? A.MEET.room : 1); return { miss: 1 + 2.8 * q, power: (11 + 6 * p.n.heading) * (1 - 0.42 * q) }; };
 
   /* An aimed header, already in contact with the ball. */
   A.headTo = function (m, p, aim) {
@@ -383,7 +414,7 @@
      to do with the ball wants it more. Weaker sides misjudge the flight. */
   A.leap = function (m, p) {
     var b = m.ball, dx = b.x - p.x, dy = b.y - p.y, d = len(dx, dy) || 1, h = m.teams[p.team].human, asked = m.isHuman(p.team) && (p.buf || (m.ctrl[p.team] === p && (h.aim || h.flick === m.kickId)));
-    return p.n.heading + 0.4 * p.n.strength + 0.02 * clamp((p.vx * dx + p.vy * dy) / d, 0, 8) - 0.35 * Math.max(0, d - 0.4) + (asked ? 0.2 : 0) + (m.kicker && m.kicker.team !== p.team ? 0.12 : 0) - 0.1 * FL.AI.LEVEL[m.teams[p.team].level].react;
+    return p.n.heading + 0.4 * p.n.strength + 0.02 * clamp((p.vx * dx + p.vy * dy) / d, 0, 8) - 0.35 * Math.max(0, d - 0.4) + (asked ? 0.2 : 0) + (A.served(m, p) ? A.MEET.rise : 0) + (m.kicker && m.kicker.team !== p.team ? 0.12 : 0) - 0.1 * FL.AI.LEVEL[m.teams[p.team].level].react;
   };
 
   A.jump = function (p) { if (p.st === 'move') { P.set(p, 'header'); p.touchCd = Math.min(p.touchCd, 0); } };

@@ -37,6 +37,8 @@
   var RUN = 4.8;        // metres a second: faster than this a man is on a run, not jogging about
   var DOUBLE = 0.4;     // seconds between two taps that make a double tap
   var NEAR = 5;         // metres: a cross aimed this near a man is meant for him
+  var BOX = 12;         // metres: from the wing, a mark in front of goal means the nearest man there, as far off as this
+  var NIP = 13;         // metres: from the wing, further than this and with somebody in the way, it goes over him
   var SHORT = 1.5;      // metres: a pull that stops this near the goal has reached it
   var ASTRAY = 0.1;     // radians: past the goal, a pull may be this far wide of a post and still be a shot
   var FINE = ISO.A / 8; // the marks and pulls below were set when a metre was 8 across
@@ -248,10 +250,13 @@
       if (d < bs) { bs = d; best = q; }
     }
     if (shot && !best) return shot.aim;
+    var box = !thrown && FL.Actions.wing(m, p, fx, fy) ? this.inBox(m, p, fx, fy, ex, ey, best) : null;
+    if (box) best = box;
     var x = clamp(ex, -F.HL + 1, F.HL - 1), gy = clamp(ey, -F.HW + 1, F.HW - 1);
     // short ones roll and long ones fly; the other button turns that round
     var far = best ? FL.dist(fx, fy, best.x, best.y) : FL.dist(fx, fy, x, gy);
-    on.lofted = far > LOFT + (on.lofted ? -1 : 1);
+    // and from the wing, over anybody in the way
+    on.lofted = far > LOFT + (on.lofted ? -1 : 1) || !!box && far > NIP && FL.Actions.lane(m, p, box.x, box.y, 16) < (on.lofted ? 0.8 : 0.6);
     var high = on.lofted !== !!on.flip;
     // a cross finds the nearest man: with a finger on a small screen, a few
     // metres off is as close as anybody gets
@@ -265,6 +270,26 @@
     }
     if (best) return { to: best.index, high: high };
     return { x: x, y: gy, high: high };
+  };
+
+  /* From out wide, with the mark in front of goal: who is it for? A small
+     screen makes a few metres of a finger's width, and a pull from the wing
+     runs across everybody, so too long a one stops at the far post, and
+     whoever is nearest the mark is meant, unless it is plainly a pass to
+     somebody (there) outside the box. */
+  A.inBox = function (m, p, fx, fy, ex, ey, there) {
+    var s = FL.sign(fy), far = -s * 8, x = ex, y = ey, best = null, bs = BOX, i, q, d, inside = function (q) { return q.x > F.HL - 21 && Math.abs(q.y) < 14; };
+    if (there && !inside(there)) return null;
+    if (y * s < far * s) { x = fx + (ex - fx) * (fy - far) / (fy - ey); y = far; }
+    x = Math.min(x, F.HL - 5);
+    if (x < F.HL - 21 || Math.abs(y) > 14) return null;
+    for (i = 1; i < 11; i++) {
+      q = m.teams[0].players[i];
+      if (q === p || q.out || !inside(q)) continue;
+      d = FL.dist(x, y, q.x + q.vx * 0.3, q.y + q.vy * 0.3) + (m.isOff(q) ? 4 : 0);
+      if (d < bs) { bs = d; best = q; }
+    }
+    return best;
   };
 
   /* Is it pulled at the goal, and far enough to get there? The direction says

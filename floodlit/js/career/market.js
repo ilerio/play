@@ -426,10 +426,12 @@
 
   /* ---------- Scouting ---------- */
 
-  M.REGIONS = [{ v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, { v: 'free', t: 'Free agents' }].concat(['Castravia', 'Tavaro', 'Lirien', 'Ostrel', 'Drennow', 'Haldmark'].map(function (n) { return { v: n, t: n }; }));
+  M.REGIONS = [{ v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, { v: 'L2', t: 'Third Division' }, { v: 'free', t: 'Free agents' }].concat(['Castravia', 'Tavaro', 'Lirien', 'Ostrel', 'Drennow', 'Haldmark'].map(function (n) { return { v: n, t: n }; }));
+  /* The same without a division this world does not have yet. */
+  M.regions = function (w) { return M.REGIONS.filter(function (x) { return x.v !== 'L2' || C.divs(w).length > 2; }); };
   M.AGES = [{ v: 0, t: 'Any age' }, { v: 21, t: '21 or under' }, { v: 25, t: '25 or under' }];
 
-  M.inRegion = function (w, p, at) { if (p.kid) return false; if (at === 'free') return p.club < 0; if (p.club < 0) return false; var d = w.clubs[p.club].div; return at === 'L0' ? d === 0 : at === 'L1' ? d === 1 : d < 0 && FL.CLUBS[p.club].nation === at; };
+  M.inRegion = function (w, p, at) { if (p.kid) return false; if (at === 'free') return p.club < 0; if (p.club < 0) return false; var d = w.clubs[p.club].div; return /^L\d$/.test(at) ? 'L' + d === at : d < 0 && FL.CLUBS[p.club].nation === at; };
 
   /* How well you know a man, 0 to 100. Your own you know. */
   M.know = function (w, p) {

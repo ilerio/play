@@ -97,7 +97,7 @@
     var q = line.split('|'), kit = kitOf(q[6], q[7], q[8], q[9], q[10]), more = FL.spares(kit, i);
     return {
       id: i, name: q[0], short: q[1], nick: q[2], ground: q[3], level: +q[4], formation: q[5], kit: kit, change: more.change, keeper: more.keeper,
-      badge: q[11], rival: abroad ? '' : q[12], nation: abroad ? q[12] : 'Merrow', style: q[13], division: abroad ? -1 : i < 16 ? 0 : 1
+      badge: q[11], rival: abroad ? '' : q[12], nation: abroad ? q[12] : 'Merrow', style: q[13], division: abroad ? -1 : i < 12 ? 0 : i < 22 ? 1 : 2
     };
   }
   FL.CLUBS = HOME.map(function (l, i) { return build(l, i, false); }).concat(AWAY.map(function (l, i) { return build(l, i + 32, true); }));

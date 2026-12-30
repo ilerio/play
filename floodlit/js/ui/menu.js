@@ -130,11 +130,11 @@
 
   /* Every club with how good it is, the strongest first. Pressing one takes
      it; the one the other side has cannot be taken. */
-  var PLACE = { '0': 'First Division', '1': 'Second Division', '-1': 'Abroad' };
+  var PLACE = { '0': 'First Division', '1': 'Second Division', '2': 'Third Division', '-1': 'Abroad' };
   function stars(c) { return UI.stars((FL.strength(c).all - 50) / 5.8); }
   function row(c, more, note) { return el('button.clubrow', more, FL.crest(c, 30), el('span.name', c.name, note ? el('small.dim', note) : null), stars(c), el('b', String(FL.strength(c).all))); }
   Menus.pick = function (title, key, other, done) {
-    var o = FL.options, list = el('div.clublist', [0, 1, -1].map(function (d) {
+    var o = FL.options, list = el('div.clublist', [0, 1, 2, -1].map(function (d) {
       return [el('h3', PLACE[d]), FL.CLUBS.filter(function (c) { return c.division === d; }).sort(function (a, b) { return FL.strength(b).all - FL.strength(a).all || a.id - b.id; }).map(function (c) {
         var on = c.id === o[key], no = !!other && c.id === o[other];
         return row(c, { disabled: no, 'data-first': on, 'aria-pressed': String(on), onclick: function () { o[key] = c.id; FL.keepOptions(); UI.close(); done(); } }, no ? (other === 'opp' ? 'Your opponent' : 'Your club') : '');

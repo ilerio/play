@@ -806,7 +806,7 @@
     return function () { m.teams[p.team].lastFrom = p; return A.lob(m, p, q, 0, 0, {}); };
   }
   function crossTo(m, p, q) {
-    return function () { return A.lob(m, p, q, 0, 0, { z: 1.75 }); };
+    return function () { return A.lob(m, p, q, 0, 0, { z: 1.75, cross: true }); };
   }
   AI.crossTo = crossTo;
 
@@ -835,7 +835,7 @@
         var s = q.n.heading + clamp(A.nearestOpp(m, q) / 4, 0, 1) * 0.6 + r.range(0, 0.7);
         if (s > bs) { bs = s; best = q; }
       }
-      A.lob(m, p, best, -FL.sign(R.x) * 0.2, -FL.sign(R.y), { z: 1.85, range: 30 });
+      A.lob(m, p, best, -FL.sign(R.x) * 0.2, -FL.sign(R.y), { z: 1.85, range: 30, cross: true });
       return;
     }
     for (i = 0; i < 11; i++) {
