@@ -422,10 +422,11 @@
   /* at: 'free' for men without a club, 'L0' for the top division and so on down. */
   M.playsIn = function (w, p, at) { return !p.kid && (at === 'free' ? p.club < 0 : p.club >= 0 && 'L' + w.clubs[p.club].div === at); };
 
-  /* How well you know a man, 0 to 100. Your own you know. */
+  /* How well you know a man, 0 to 100. Your own you know, and one who is here on
+     loan as well: he trains with you every day. */
   M.know = function (w, p) {
     var you = w.you.club;
-    if (you >= 0 && W.owner(p) === you) return 100;
+    if (you >= 0 && (W.owner(p) === you || p.club === you)) return 100;
     var c = p.club >= 0 ? w.clubs[p.club] : null, k = !c ? 24 : c.div < 0 ? 10 : you >= 0 && c.div === w.clubs[you].div ? 40 : 28;
     return Math.min(100, k + (p.r > 74 ? 14 : 0) + (w.you.know[p.id] || 0));
   };
@@ -435,6 +436,10 @@
     var q = M.know(w, p), wide = (100 - q) * 0.27, u = W.fixed(w, p.id, k); v = v === undefined ? p.a[k] : v;
     return q >= 100 ? [Math.round(v), Math.round(v)] : [Math.max(1, Math.round(v - wide * u)), Math.min(99, Math.round(v + wide * (1 - u)))];
   };
+  /* What he is known for: a list of traits, or null if you have seen too little
+     of him to say. Word of that gets round before the numbers do. */
+  M.KNOWN = 35;
+  M.traits = function (w, p) { return M.know(w, p) >= M.KNOWN ? p.tr || [] : null; };
   /* His rating as far as you know it. level: on the scale of a club's level. */
   M.rated = function (w, p, level) { return M.range(w, p, 'all', level ? p.r : FL.shown(p.r, p.pos)); };
   /* What he could become: rougher still, and only once you have watched him. */

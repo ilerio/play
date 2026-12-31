@@ -46,7 +46,7 @@
   function scorers(w, see) {
     var d = see.d || 'L0', key = see.key || 'go', N = { go: 'Goals', as: 'Assists', rt: 'Average mark', cs: 'Clean sheets' }, l = K.top(w, d, 25, key);
     return el('div', el('div.filters', UI.pick(leagues(w), d, function (v) { O.set('d', v); }, 'Division'), UI.pick(Object.keys(N).map(function (k) { return { v: k, t: N[k] }; }), key, function (v) { O.set('key', v); }, 'Best at')),
-      UI.table({ key: 'top' + key, cols: [O.COL.name, O.COL.pos, O.COL.club, O.COL.ap, key === 'rt' ? O.COL.avg : O.COL[key]].map(function (c) { return Object.assign({}, c, { off: true }); }), rows: l.filter(function (p) { return key === 'rt' ? W.mean(p) && p.st.ap > 2 : p.st[key]; }), open: function (p) { O.player(p.id); }, none: 'The season has not started yet.' }));
+      UI.table({ key: 'top' + key, cols: [O.COL.who, O.COL.pos, O.COL.club, O.COL.ap, key === 'rt' ? O.COL.avg : O.COL[key]].map(function (c) { return Object.assign({}, c, { off: true }); }), rows: l.filter(function (p) { return key === 'rt' ? W.mean(p) && p.st.ap > 2 : p.st[key]; }), open: function (p) { O.player(p.id); }, none: 'The season has not started yet.' }));
   }
 
   O.page('matches', 'Matches', function (w, see) {

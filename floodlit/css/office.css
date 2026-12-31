@@ -204,7 +204,10 @@ select { padding-right: 6px; }
 @media (max-height: 480px) and (min-width: 700px) { .sheet.buy { width: min(800px, 100%); } .twain { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; } }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; } .pair > div { padding: 9px 12px; background: rgba(13, 21, 38, .5); }
 .pair small { display: block; color: var(--dim); font-size: 14px; } .pair strong { display: block; font-size: 25px; line-height: 1.25; font-weight: 650; }
-.whois { display: inline-flex; align-items: center; }
+.whois { display: inline-flex; flex-wrap: wrap; align-items: center; }
+/* what a man is known for: under his name in a list, with what it does on his page */
+small.trait { color: var(--lamp); font-weight: 600; } .whois small.trait { flex-basis: 100%; font-size: 13px; line-height: 1.25; } td > small.trait, .whois small.trait { display: block; width: 0; min-width: max(100%, 72px); white-space: normal; font-size: 13px; }
+ul.known { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; } ul.known li { display: grid; } .known b { color: var(--lamp); } .buy p.known { margin: 8px 0 0; }
 
 /* ---------- Cards, deals, slots ---------- */
 
@@ -341,9 +344,10 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
   .fix .date { white-space: nowrap; } .fix .at { display: inline-block; width: 20px; } .fix .foe small { display: block; margin-left: 20px; } .fix .score { width: 60px; text-align: right; }
 }
 /* room for his age among the rest */
-@media (max-width: 400px) { .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 3px; padding-right: 3px; } }
+@media (max-width: 440px) { .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 3px; padding-right: 3px; } }
+@media (max-width: 400px) { .grid.v-now { font-size: 14px; } }
 @media (max-width: 380px) { .grid th, .grid td { padding-left: 3px; padding-right: 3px; } .t-club .k-pos { display: none; } }
-@media (max-width: 380px) { .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 2px; padding-right: 2px; } }
+@media (max-width: 380px) { .grid.v-now { font-size: 13.5px; } .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 2px; padding-right: 2px; } }
 @media (max-width: 400px) { .v-now .k-name, .v-now .name { padding-left: 0; } .v-now .k-mor { padding-right: 0; } }
 @media (max-width: 900px) { .v-season .k-mm, .t-find .k-hope, .t-short .k-hope, .t-find .k-until, .t-short .k-until, .t-hist .k-b3, .t-hist .k-d { display: none; } }
 

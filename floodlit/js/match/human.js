@@ -210,7 +210,7 @@
   H.sway = function (m) {
     var R = m.restart;
     if (!R || !R.ready || R.kick || (R.type !== 'penalty' && R.type !== 'freekick')) return { y: 0, z: 0 };
-    var a = (R.type === 'penalty' ? 1.0 : 0.65) * (1.3 - R.taker.n.shooting), t = R.readyT, q = R.taker.index;
+    var a = (R.type === 'penalty' ? 1.0 : 0.65) * (1.3 - R.taker.n.shooting) * (R.taker.is[R.type === 'penalty' ? 'ice' : 'dead'] ? A.TRAIT.nerve : 1), t = R.readyT, q = R.taker.index;
     return { y: a * (0.75 * Math.sin(t * 2.3 + q) + 0.35 * Math.sin(t * 4.1 + q * 2)), z: a * 0.55 * Math.sin(t * 3.1 + q * 1.7) };
   };
 

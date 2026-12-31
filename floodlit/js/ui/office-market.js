@@ -12,7 +12,7 @@
   O.buy = function (p, loan) {
     var w = O.w, mine = O.own(p), who = mine ? 'A new contract for ' + p.l : (loan ? 'Borrow ' : 'Sign ') + W.full(p);
     function deal() { var x = loan ? M.loan(w, p) : M.price(w, p); if (!loan) x.no = M.wont(w, p); x.have = Y.pot(w); x.dear = x.all > 0 && x.all > x.have; return x; }
-    function half(t, big, small) { return el('div', el('small', t), el('strong', big), el('small', small || '\u00a0')); }
+    function half(t, big, small) { return el('div', el('small', t), el('strong', big), small ? el('small', small) : null); }
     function hope(q) { return M.promise(w, q) && W.age(w, q) < 28 ? ['Could reach ', O.span(M.promise(w, q))] : ''; }
     function done(no, say) { if (no) { UI.toast(no); return; } UI.close(); UI.toast(say); O.fresh(); }
     O.sheet(who, function () {
@@ -20,7 +20,7 @@
       var why = mine ? 'A year of what he gets on top.' : loan ? 'You pay ' + x.share * 100 + '% of his wages until then.' : x.fee ? 'His fee and a year of his wages.' : 'A year of his wages.';
       return el('div.twain', el('div', el('div.playerhead.small', O.face(p, shirt(w, p), 64), el('div', el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p)), el('p.dim', mine ? 'With you until ' + W.expiry(p.until) : p.club < 0 ? 'No club' : a), eye ? el('p.dim', 'Your scouts are watching him, until about ' + W.when(M.report(w, p)) + '.') : null)),
         mine ? el('div.pair', half('He earns', UI.money(p.wage), 'a week'), half('He asks for', UI.money(x.wage), 'a week'))
-          : el('div.pair', half('Him', O.rating(p), hope(p)), best ? half('Your best, ' + best.l, O.rating(best), hope(best)) : half('Your best', '\u2013', 'Nobody there'))),
+          : el('div.pair', half('Him', O.rating(p), hope(p)), best ? half('Your best, ' + best.l, O.rating(best), hope(best)) : half('Your best', '\u2013', 'Nobody there')), !M.traits(w, p) ? el('p.dim.known', 'Known for anything? Watch him to find out.') : M.traits(w, p).map(function (k) { var t = FL.Traits.ALL[k]; return el('p.known', el('b', t.n), ' ' + t.t); })),
         el('div', O.facts([!mine && !loan && x.fee ? ['To ' + a, UI.money(x.fee)] : null, loan ? ['To him', UI.money(p.wage * x.share) + ' a week'] : mine ? null : ['To him', UI.money(x.wage) + ' a week'], ['Until', loan ? 'the end of June' : 'the end of ' + end], [mine ? 'Costs you' : 'He costs', x.all > 0 ? el('b.lampy', UI.money(x.all)) : 'Nothing more']]),
         x.no ? el('p.warn', x.no) : el('p.room.' + (x.dear ? 'bad' : 'dim'), x.dear ? 'You have ' + UI.money(x.have) + '. That is ' + UI.money(x.all - x.have) + ' too little.' : (x.all > 0 ? why + ' ' : '') + 'You have ' + UI.money(x.have) + (x.all > 0 ? ', and would have ' + UI.money(x.have - x.all) + ' left.' : '.'))));
     }, function () {
@@ -75,7 +75,7 @@
     return n <= M.FIRST[p.pos] ? ['Your ' + UI.nth(n) + ' best there', 'mid'] : ['Not better than ' + best.l, 'dim'];
   }
   function man(w, p, say) {
-    return el('button.brought', { onclick: function () { O.buy(p); }, 'data-key': 'man' + p.id }, O.face(p, shirt(w, p), 64), el('span', el('strong', W.full(p)), el('small.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + (p.club < 0 ? ', no club' : '')), el('small.' + say[1], say[0])), el('span.much', O.rating(p), el('small', UI.money(M.price(w, p).all))));
+    return el('button.brought', { onclick: function () { O.buy(p); }, 'data-key': 'man' + p.id }, O.face(p, shirt(w, p), 64), el('span', el('strong', W.full(p)), el('small.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + (p.club < 0 ? ', no club' : '')), O.traits(p), el('small.' + say[1], say[0])), el('span.much', O.rating(p), el('small', UI.money(M.price(w, p).all))));
   }
   function front(w) {
     var q = w.you.seek, men = M.found(w), lv = M.eyes(w), eyes = w.you.eyes.map(function (e) { return w.players[e.p]; }).filter(Boolean), on = w.deals.filter(function (d) { return d.st === 'in' && w.players[d.p]; }).length, ask = function (pos, age) { M.seek(w, pos, age); O.fresh(); }, over = Object.keys(q.not).length;
@@ -94,7 +94,7 @@
     var cols = ['name', 'pos', 'age', 'r', 'hope', 'club', 'until'].map(function (k) { return O.COL[k]; }), cost = {}, pot = Y.pot(w), open = function (p) { if (O.own(p) || W.owner(p) === you()) O.player(p.id); else O.buy(p); };
     rows.forEach(function (p) { cost[p.id] = O.own(p) || W.owner(p) === you() ? null : M.price(w, p).all; });
     // his name is the row: both open the card with his price. On a phone there is no room for these as columns, so they go under it
-    cols[0] = Object.assign({}, O.COL.name, { c: function (p) { return [el('span.whois', el('button.link', { onclick: O.open(function () { open(p); }), 'data-key': 'p' + p.id }, UI.both(W.full(p), (p.f ? p.f[0] + '. ' : '') + p.l)), O.flag(p)), el('small.brief.under', O.COL.pos.c(p) + ', ' + W.age(w, p))]; } });
+    cols[0] = Object.assign({}, O.COL.name, { c: function (p) { return [el('span.whois', el('button.link', { onclick: O.open(function () { open(p); }), 'data-key': 'p' + p.id }, UI.both(W.full(p), (p.f ? p.f[0] + '. ' : '') + p.l)), O.flag(p)), el('small.brief.under', O.COL.pos.c(p) + ', ' + W.age(w, p)), O.traits(p)]; } });
     cols.push({ k: 'cost', t: 'He costs', say: 'His fee and a year of his wages', num: true, v: function (p) { return cost[p.id]; }, c: function (p) { var v = cost[p.id]; return v === null ? el('span.dim', 'Yours') : !M.interest(w, p, you()).ok ? el('span.low', 'Would not come') : el('span' + (v > pot ? '.low' : ''), UI.money(v)); } });
     return UI.table({ key: key, cols: cols, rows: rows, sort: 'r', open: open, limit: 50, none: none });
   }

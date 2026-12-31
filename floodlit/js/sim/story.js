@@ -68,6 +68,7 @@
     else return [0, 0, 0];
     return role ? [Math.max(0, w[0] + (role.att || 0)), Math.max(0, w[1] + (role.mid || 0)), Math.max(0, w[2] + (role.def || 0))] : w;
   }
+  var TOLD = FL.Traits.TOLD;
   var STD = [4.35, 3.75, 4.55];      // the same added up for a plain 4-4-2
 
   function Man(def, slot) {
@@ -103,6 +104,7 @@
 
   /* ---------- How good is each side right now? ---------- */
 
+  function has(man, k) { return !!man && FL.Traits.has(man.def, k); }
   function worth(man, slot) { return FL.Lineup.worth(man.def, man.cond, slot); }
 
   S.rate = function (t) {
@@ -113,6 +115,7 @@
       if (!man) continue;
       push += (duty.go || 0) / 10;
       for (var k = 0; k < 3; k++) { sum[k] += v * w[k]; tot[k] += w[k]; }
+      if (has(man, 'thief')) sum[1] += TOLD.thief.men * STD[1];
       if (slot[0] === 'WM' || slot[0] === 'FB') { wide += v; wn++; } else if (slot[0] === 'CM') { mid += v; mn++; }
     }
     var out = { gk: gk, push: push, wide: wn ? wide / wn : 50, middle: mn ? mid / mn : 50 };
@@ -210,7 +213,7 @@
     for (t = 0; t < 2; t++) {
       s = this.sides[t]; s.stats.poss += this.ball === t ? 1 : 0;
       var hard = 0.27 * (1 + 0.26 * s.tac.press + 0.09 * s.tac.tempo + 0.03 * Math.abs(s.tac.mentality));
-      for (i = 0; i < 11; i++) if ((m = s.men[i])) { m.mins++; m.cond = Math.max(20, m.cond - hard * (i ? 1.42 - 0.0085 * m.def.attrs.stamina : 0.35)); }
+      for (i = 0; i < 11; i++) if ((m = s.men[i])) { m.mins++; m.cond = Math.max(20, m.cond - hard * (i ? 1.42 - 0.0085 * m.def.attrs.stamina : 0.35) * (has(m, 'engine') ? TOLD.engine : 1)); }
       if (this.min % 6 === 0) this.rate(t);
       if (!this.o.manual || !this.o.manual[t]) this.manage(t);
     }
@@ -278,9 +281,9 @@
     var r = this.rng, want = STARTS[kind], tk = this.sides[t].tac.takers || {}, named = this.sides[t].men[tk[kind]], by, had = shoot ? this.kicks[t].slice(this.kicks[t].length - this.kicks[t].length % 11) : [];
     // in a shoot-out nobody goes twice until everybody has been
     if (named && had.indexOf(named.slot) < 0) by = named;
-    else if (kind === 'penalty') by = this.best(t, function (d) { return d.attrs.shooting; }, had);
-    else if (kind === 'corner') by = this.best(t, function (d) { return d.attrs.passing; });
-    else if (kind === 'freekick') by = this.best(t, function (d) { return d.attrs.shooting + d.attrs.passing; });
+    else if (kind === 'penalty') by = this.best(t, function (d) { return d.attrs.shooting + (FL.Traits.has(d, 'ice') ? TOLD.dead.pick : 0); }, had);
+    else if (kind === 'corner') by = this.best(t, function (d) { return d.attrs.passing + (FL.Traits.has(d, 'dead') ? TOLD.dead.pick : 0); });
+    else if (kind === 'freekick') by = this.best(t, function (d) { return d.attrs.shooting + d.attrs.passing + (FL.Traits.has(d, 'dead') ? 2 * TOLD.dead.pick : 0); });
     else by = this.pick(t, function (m, slot) { var i = want.indexOf(slot[0]); return i < 0 ? 0 : 1 / (1 + i); });
     var ch = { team: t, kind: kind, p: p, by: by, seed: r.int(1, 1e9), shootout: !!shoot };
     if (!shoot) { this.sides[t].stats.chances++; if (kind === 'corner') this.sides[t].stats.corners++; }
@@ -317,15 +320,33 @@
     var r = this.rng, t = ch.team, kind = ch.kind, air = kind === 'corner', shooter = ch.by, maker = null;
     if (kind !== 'penalty' && kind !== 'freekick') {
       shooter = this.pick(t, function (m, slot) {
-        var a = m.def.attrs, f = slot[0] === 'GK' ? 0 : air ? { CB: 0.9, ST: 0.85, CM: 0.4, WM: 0.25, FB: 0.25 }[slot[0]] * Math.pow(a.heading / 70, 3) : (0.06 + { ST: 0.80, WM: 0.54, CM: slot[1] > 0.6 ? 0.62 : 0.32, FB: 0.06, CB: 0.02 }[slot[0]]) * Math.pow(a.shooting / 70, 1.8);
+        var a = m.def.attrs, f = slot[0] === 'GK' ? 0 : air ? { CB: 0.9, ST: 0.85, CM: 0.4, WM: 0.25, FB: 0.25 }[slot[0]] * Math.pow(a.heading / 70, 3) * (has(m, 'head') ? TOLD.head.up : 1) : (0.06 + { ST: 0.80, WM: 0.54, CM: slot[1] > 0.6 ? 0.62 : 0.32, FB: 0.06, CB: 0.02 }[slot[0]]) * Math.pow(a.shooting / 70, 1.8);
         return m === ch.by && kind === 'edge' ? f * 2 : f;
       });
       if (r.chance(0.74)) maker = ch.by !== shooter && r.chance(0.65) ? ch.by : this.pick(t, function (m, slot) { return m === shooter || slot[0] === 'GK' ? 0 : (0.2 + slot[1]) * Math.pow(m.def.attrs.passing / 70, 2); });
     }
     // a better finisher than his team-mates is worth having on the end of it
     var edge = kind === 'penalty' ? (shooter.def.attrs.shooting - 65) * 0.004 : air ? 0 : (shooter.def.attrs.shooting - this.sides[t].unit.att) * 0.0016;
-    var goal = r.chance(clamp(ch.p + edge, 0.02, 0.93)), x = r.next(), why = goal ? 'goal' : kind === 'penalty' ? (x < 0.75 ? 'saved' : 'wide') : x < 0.34 ? 'saved' : x < 0.62 ? 'wide' : x < 0.74 ? 'block' : x < 0.77 ? 'post' : 'lost';
+    var goal = r.chance(clamp((ch.p + edge) * this.known(ch, shooter, maker), 0.02, 0.93)), x = r.next(), why = goal ? 'goal' : kind === 'penalty' ? (x < 0.75 ? 'saved' : 'wide') : x < 0.34 ? 'saved' : x < 0.62 ? 'wide' : x < 0.74 ? 'block' : x < 0.77 ? 'post' : 'lost';
     return { goal: goal, why: why, scorer: goal ? shooter.slot : -1, assist: goal && maker ? maker.slot : -1, shooter: shooter.slot, shots: why === 'lost' ? 0 : 1, onTarget: goal || why === 'saved' ? 1 : 0, saves: why === 'saved' ? 1 : 0, rolled: true };
+  };
+
+  /* What those in it are known for makes of it: how many times as likely. */
+  S.known = function (ch, shooter, maker) {
+    var kind = ch.kind, v = 1, o = this.sides[1 - ch.team].men, by = ch.by, i;
+    if (kind === 'penalty') return has(shooter, 'ice') ? 1 + TOLD.ice.pen : 1;
+    if (has(o[0], 'hands')) v *= TOLD.hands;
+    if (has(o[0], 'cat')) v *= TOLD.cat;
+    for (i = 1; i < 11; i++) { if (has(o[i], 'wall')) v *= TOLD.wall; if (kind === 'corner' && has(o[i], 'head')) v *= TOLD.head.against; }
+    if (kind === 'corner' || kind === 'freekick') { if (has(by, 'dead')) v *= TOLD.dead[kind]; if (kind === 'corner' && has(shooter, 'head')) v *= TOLD.head.for; return v; }
+    if (kind === 'wing' && (has(by, 'whip') || has(maker, 'whip'))) v *= TOLD.whip;
+    if ((kind === 'through' || kind === 'build') && (has(by, 'thread') || has(maker, 'thread'))) v *= TOLD.thread;
+    if (kind === 'edge' && has(shooter, 'long')) v *= TOLD.long;
+    if ((kind === 'wing' || kind === 'build') && has(by, 'feet')) v *= TOLD.feet;
+    if (kind === 'counter' && has(by, 'burn')) v *= TOLD.burn;
+    if (kind === 'through' && has(shooter, 'ice')) v *= TOLD.ice.through;
+    if (maker && has(shooter, 'first')) v *= TOLD.first;
+    return v;
   };
 
   /* The chance on the table came to this. */
@@ -399,7 +420,7 @@
   };
 
   S.trouble = function (t) {
-    var r = this.rng, m = this.pick(t, function (q, slot) { return slot[0] === 'GK' ? 0.05 : (1.3 - slot[1] * 0.6) * (1.6 - q.def.attrs.tackling / 100); }), hot = m.def.temper || 10;
+    var r = this.rng, m = this.pick(t, function (q, slot) { return slot[0] === 'GK' ? 0.05 : (1.3 - slot[1] * 0.6) * (1.6 - q.def.attrs.tackling / 100) * (has(q, 'thief') ? TOLD.thief.foul : 1); }), hot = m.def.temper || 10;
     this.sides[t].stats.fouls++;
     if (m.yellow && !r.chance(0.35)) return;       // on a card he is careful
     if (r.chance(0.012 + 0.002 * (hot - 10))) this.card(t, m.slot, 2); else this.card(t, m.slot, 1);

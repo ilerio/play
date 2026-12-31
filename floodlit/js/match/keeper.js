@@ -12,6 +12,9 @@
   }
   K.inBox = inBox;
 
+  K.CAT = 0.65;         // of the time anybody else needs to see a shot, for a Cat
+  K.COLD = 0.1;         // seconds longer to read somebody Ice Cold who is through, or a Dead Ball man's free kick
+  K.HANDS = 0.4;        // added to the chance that Safe Hands holds one he has got to
   K.SET = 0.4;          // of the time a good keeper needs to see any other shot, for a header
 
   K.update = function (m, p) {
@@ -43,6 +46,8 @@
         p.react = (0.32 - 0.12 * p.n.keeping) * (m.kicker && m.kicker.st === 'header' ? K.SET : 1) + lv.gk + m.rng.range(-0.03, 0.05);
         // sometimes he leans the wrong way or is unsighted
         if (m.rng.chance(0.07 * (1.3 - p.n.keeping))) p.react += 0.18;
+        if (p.is.cat) p.react *= K.CAT;
+        if (m.cool) p.react += K.COLD;
       }
       if (m.kickT < p.react) { P.stop(p); return; }
       return meetShot(m, p, th);
@@ -196,7 +201,7 @@
       return true;
     }
     credit(m, p);
-    var hold = 1.18 - sp / 27 - 0.38 * stretch + 0.35 * (k - 0.5);
+    var hold = 1.18 - sp / 27 - 0.38 * stretch + 0.35 * (k - 0.5) + (p.is.hands ? K.HANDS : 0);
     if (sp < 10) hold = 0.985;
     if (r.chance(clamp(hold, 0.04, 0.99))) { take(m, p); return true; }
     // parry: push it wide of the goal rather than back into play when he can

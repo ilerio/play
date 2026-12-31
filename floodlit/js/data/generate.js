@@ -98,7 +98,9 @@
   FL.makePlayer = function (rng, pos, level, nation) {
     var a = FL.makeAttrs(rng, pos, level + rng.gauss() * 4), n = FL.makeName(rng, nation);
     for (var k in a) a[k] = Math.round(a[k]);
-    return { first: n.first, last: n.last, pos: pos, attrs: a, look: FL.makeLook(rng) };
+    // what he is known for goes by his name, and takes nothing from the dice everything else is made with
+    var known = FL.Traits.deal(pos, a, FL.rate(a, pos), function (k) { return new FL.Rng('trait:' + n.first + n.last + pos + k).next(); });
+    return { first: n.first, last: n.last, pos: pos, attrs: a, look: FL.makeLook(rng), traits: known };
   };
 
   /* A match-ready side for a one-off game: eleven to start and seven spare. */

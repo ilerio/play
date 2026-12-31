@@ -148,14 +148,17 @@
      with everything they can do. What he did it with is lit up. */
   var CAN = [['PAC', 'pace'], ['DRI', 'dribbling'], ['PAS', 'passing'], ['SHO', 'shooting'], ['STR', 'strength'], ['STA', 'stamina'], ['HEA', 'heading'], ['TAC', 'tackling']];
   function made(c, W, bottom) {
-    var n = Hud.men.length, w = Math.min(122, Math.floor((W - 12 - (n - 1) * 4) / Math.max(1, n))), cols = w < 112 ? 3 : 4, step = Math.floor((w - 6) / cols), h = 26 + Math.ceil(CAN.length / cols) * 10;
+    var n = Hud.men.length, w = Math.min(122, Math.floor((W - 12 - (n - 1) * 4) / Math.max(1, n))), cols = w < 112 ? 3 : 4, step = Math.floor((w - 6) / cols), known = Hud.men.some(function (o) { return (o.p.def.traits || []).length; }) ? 9 : 0, h = 26 + known + Math.ceil(CAN.length / cols) * 10;
     Hud.men.forEach(function (o, k) {
       var x = (Hud.tall ? 6 : 8) + k * (w + 4), y = bottom - h, a = o.p.def.attrs, name = o.p.def.last, small = FL.textWidth(name) > w - 24;
       box(c, x, y, w, h); c.fillStyle = LIGHT; c.fillRect(x, y + 1, 2, h - 2);
       FL.text(c, o.did, x + 6, y + 4, LIGHT, 'small');
       FL.text(c, o.p.def.num, x + 6, y + 13, LIGHT); FL.text(c, name, x + 20, y + (small ? 14 : 13), PALE, small ? 'small' : 'big');
+      // what he is known for, as many of them as there is room for
+      var fame = FL.Traits.names(o.p.def.traits); while (fame.length > 1 && FL.textWidth(fame.join(', '), 'small') > w - 10) fame.pop();
+      if (fame.length) FL.text(c, fame.join(', '), x + 6, y + 25, LIGHT, 'small');
       CAN.forEach(function (q, i) {
-        var v = Math.round(a[q[1]]), X = x + 6 + (i % cols) * step, Y = y + 26 + Math.floor(i / cols) * 10, lit = q[1] === o.by;
+        var v = Math.round(a[q[1]]), X = x + 6 + (i % cols) * step, Y = y + 26 + known + Math.floor(i / cols) * 10, lit = q[1] === o.by;
         if (lit) { c.fillStyle = LIGHT; c.fillRect(X - 1, Y - 2, 22, 9); }
         FL.text(c, q[0], X, Y, lit ? INK : DIM, 'small'); FL.text(c, v, X + 13, Y, lit ? INK : v >= 75 ? '#8dff9c' : v >= 60 ? PALE : '#ffb07a', 'small');
       });
@@ -165,20 +168,23 @@
   /* Your man: what he is good at, and how much running he has left. */
   function card(c, m, W, H) {
     // when they have a penalty the man who matters is your keeper
-    var own = m.isHuman(0), p = own ? m.ctrl[0] : m.teams[1].players[0], a = p.def.attrs, name = p.def.last, small = Hud.tall && FL.textWidth(name) > 86, x, y = H - base() - 34;
+    var own = m.isHuman(0), p = own ? m.ctrl[0] : m.teams[1].players[0], a = p.def.attrs, name = p.def.last, small = Hud.tall && FL.textWidth(name) > 86, x, known = FL.Traits.names(p.def.traits), h = Hud.cardH = known.length ? 44 : 34, y = H - base() - h;
     // upright, the button beside it starts where it ends, so it stays one width
     var w = Hud.cardW = Hud.tall ? 112 : Math.max(112, FL.textWidth(name) + 28);
     // the button has the left corner: on an upright screen he goes to the right one, otherwise beside it
     x = Hud.cardX = Hud.tall ? W - w - 8 : Hud.thumb ? Math.ceil((Hud.thumb.offsetWidth + 24) * Hud.px) : 8;
     var four = own ? [['PAC', a.pace], ['DRI', a.dribbling], ['PAS', a.passing], ['SHO', a.shooting]] : [['GOA', a.keeping], ['POS', a.positioning], ['PAC', a.pace], ['STR', a.strength]];
-    box(c, x, y, w, 34);
-    c.fillStyle = LIGHT; c.fillRect(x, y + 1, 2, 32);
+    // two of them on one line only if they fit
+    if (known.length > 1 && FL.textWidth(known.join(', '), 'small') > w - 10) { h = Hud.cardH = 53; y = H - base() - h; } else known = known.length ? [known.join(', ')] : known;
+    box(c, x, y, w, h);
+    c.fillStyle = LIGHT; c.fillRect(x, y + 1, 2, h - 2);
     FL.text(c, p.def.num, x + 6, y + 4, LIGHT); FL.text(c, name, x + 20, y + (small ? 5 : 4), PALE, small ? 'small' : 'big');
     for (var i = 0; i < 4; i++) {
       var v = Math.round(four[i][1]), q = x + 6 + i * 26;
       FL.text(c, four[i][0], q, y + 15, DIM, 'small'); FL.text(c, v, q + 13, y + 15, v >= 75 ? '#8dff9c' : v >= 60 ? PALE : '#ffb07a', 'small');
     }
-    meter(c, x + 6, y + 25, w - 12, p.energy, 0.45 + 0.55 * p.fitness);
+    known.forEach(function (t, i) { FL.text(c, t, x + 6, y + 25 + i * 9, LIGHT, 'small'); });
+    meter(c, x + 6, y + h - 9, w - 12, p.energy, 0.45 + 0.55 * p.fitness);
   }
 
   /* What to press, between the player's card and whatever buttons the page
@@ -193,11 +199,11 @@
     }
     list = broken.list;
     for (i = 0; i < list.length; i++) wide = Math.max(wide, FL.textWidth(list[i], 'small'));
-    if (Hud.tall) { y = H - base() - 38 - list.length * 9; l = 8; r = W - 8; }
+    if (Hud.tall) { y = H - base() - Hud.cardH - 4 - list.length * 9; l = 8; r = W - 8; }
     else {
       r = W - (Hud.side ? (Hud.side.offsetWidth + 20) * Hud.px : 0) - 8; y = H - base() - 1 - list.length * 9;
       // over the card, and over the thumb's button too, which stands taller
-      if (wide > r - l) { y -= Math.max(40, Hud.side ? Math.ceil((Hud.side.offsetHeight + 14) * Hud.px) - 4 : 0); l = 8; r = W - 8; }
+      if (wide > r - l) { y -= Math.max(Hud.cardH + 6, Hud.side ? Math.ceil((Hud.side.offsetHeight + 14) * Hud.px) - 4 : 0); l = 8; r = W - 8; }
     }
     mid = Math.min(Math.max(W / 2, l + wide / 2), r - wide / 2);
     c.fillStyle = Hud.tall ? 'rgba(11,18,32,.66)' : 'rgba(11,18,32,.5)'; c.fillRect(Math.round(mid - wide / 2) - 5, y - 4, wide + 10, list.length * 9 + 5);

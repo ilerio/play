@@ -27,6 +27,9 @@
   O.mood = function (p) { return el('span.' + UI.tone(p.mor, 64, 38), P.word(p.mor)); };
   O.legs = function (p) { return el('span.legs', UI.bar(p.cond, UI.tone(p.cond, 80, 60)), Math.round(p.cond)); };
   O.last5 = function (p) { var l = p.st.l5, v = l.reduce(function (a, b) { return a + b; }, 0) / (l.length || 1); return l.length ? el('span.' + UI.tone(v, 7, 5.9), v.toFixed(1)) : el('span.dim', '\u2013'); };
+  /* What he is known for, as far as you know: the names, or with what each does. */
+  O.traits = function (p) { var l = M.traits(O.w, p); return l && l.length ? el('small.trait', FL.Traits.names(l).join(', ')) : null; };
+  O.known = function (p) { var l = M.traits(O.w, p); return !l ? el('p.dim.known', 'Known for anything? Watch him to find out.') : l.length ? el('ul.known', l.map(function (k) { var t = FL.Traits.ALL[k]; return el('li', el('b', t.n), el('span', t.t)); })) : null; };
   O.flag = function (p) { var o = P.out(O.w, p); return o ? el('i.flag.bad', p.inj ? P.back(O.w, p) : 'Banned') : p.want ? el('i.flag.bad', 'Wants out') : p.list === 1 ? el('i.flag', 'For sale') : p.list === 2 ? el('i.flag', 'Loan list') : p.loan ? el('i.flag', 'On loan') : p.cond < 62 ? el('i.flag', 'Tired') : null; };
   O.chips = function (run) { return el('span.run', { role: 'img', 'aria-label': 'Last matches: ' + run.join(' ') }, run.slice(-5).map(function (r) { return el('i.' + { W: 'w', D: 'd', L: 'l' }[r], r); })); };
   /* His division and, once a ball has been kicked, his place in it. */

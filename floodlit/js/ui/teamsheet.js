@@ -96,6 +96,7 @@
       info.append(el('div.infoline', el('strong', man.name), el('span.dim', FL.POS_NAME[man.pos] + (man.alt ? ', also ' + FL.POS_NAME[man.alt].toLowerCase() : '')), el('span.dim', 'Condition ' + Math.round(man.cond) + '%')));
       away = slot && slot[0] !== man.pos; now = model.today(man, slot ? pick.i : -1);
       if (away || now) info.append(el('p.dim', 'Rated ' + model.fit(man, -1) + (away ? ', ' + model.fit(man, pick.i) + ' in this position' : '') + (now ? ', but plays like a ' + now.v + ' today: ' + now.why.join(', ') : '') + '.'));
+      (man.traits || []).forEach(function (k) { var t = FL.Traits.ALL[k]; info.append(el('p.known', el('b', t.n), ' ' + t.t)); });
       if (model.profile) info.append(el('div.actions', el('button', { onclick: function () { model.profile(man); } }, 'Open his page')));
     }
 
@@ -131,9 +132,9 @@
         var men = model.men(), slots = model.slots(), l = [];
         if (model.saved) l.push(model.saved(paint));
         l.push(el('h3', 'Set pieces'));
-        [['corner', 'Corners', function (a) { return a.passing; }], ['freekick', 'Free kicks', function (a) { return (a.shooting + a.passing) / 2; }], ['penalty', 'Penalties', function (a) { return a.shooting; }]].forEach(function (q) {
+        [['corner', 'Corners', function (a) { return a.passing; }, 'dead'], ['freekick', 'Free kicks', function (a) { return (a.shooting + a.passing) / 2; }, 'dead'], ['penalty', 'Penalties', function (a) { return a.shooting; }, 'ice']].forEach(function (q) {
           var who = [{ v: -1, t: 'Best available' }];
-          men.forEach(function (m, i) { if (m && i) who.push({ v: i, t: m.name + ' ' + Math.round(q[2](m.attrs)) }); });
+          men.forEach(function (m, i) { if (m && i) who.push({ v: i, t: m.name + ' ' + Math.round(q[2](m.attrs)) + (FL.Traits.has(m, q[3]) ? ', ' + FL.Traits.ALL[q[3]].n : '') }); });
           l.push(UI.choice({ label: q[1], list: who, get: function () { return model.tac().takers[q[0]]; }, set: function (v) { var k = Object.assign({}, model.tac().takers); k[q[0]] = v; model.set({ takers: k }); } }));
         });
         if (model.captain) l.push(UI.choice({ label: 'Captain', list: men.filter(Boolean).map(function (m) { return { v: m.id, t: m.name }; }), get: model.captain, set: model.setCaptain }));
@@ -185,7 +186,7 @@
   /* A model for a side in the middle of a match. */
   FL.TeamSheet.live = function (story, t, kit, keeper) {
     var s = story.sides[t];
-    function man(m) { return m && { id: m.def.id, name: m.def.last, num: m.def.num, pos: m.def.pos, alt: m.def.alt, attrs: m.def.attrs, cond: m.cond, src: m, tags: m.yellow ? ['Booked'] : m.goals ? [UI.count(m.goals, 'goal')] : [] }; }
+    function man(m) { return m && { id: m.def.id, name: m.def.last, num: m.def.num, pos: m.def.pos, alt: m.def.alt, attrs: m.def.attrs, traits: m.def.traits, cond: m.cond, src: m, tags: m.yellow ? ['Booked'] : m.goals ? [UI.count(m.goals, 'goal')] : [] }; }
     function there(m, i) { return i < 0 ? [m.pos] : s.slots[i]; }
     return {
       kit: kit, keeper: keeper, when: 'Right now', live: true,

@@ -515,6 +515,8 @@
     return dist(w.x, w.y, b.x, b.y) < 1.05 ? w : null;
   };
 
+  M.WALL = 0.3;         // metres further to either side that a Brick Wall gets in the way of a shot
+
   M.contacts = function () {
     var b = this.ball, c = this.carrier, best = null, bs = 9, i, p, d;
     if (this.holder) return;
@@ -533,11 +535,12 @@
       else if (high) { var won = this.above === p && this.duel === this.kickId; if (b.z > A.headTop(p) + (won ? 0.3 : 0)) continue; reach = won ? 1.05 : p.st === 'header' ? 0.80 : 0.55; }
       else if (b.z > 0.95) reach = 0.60;
       else reach = 0.82 + (this.passTo === p ? 0.15 : 0);
-      if (this.kind === 'shot' && p.team !== this.kicker.team) reach = Math.min(reach, 0.52);
+      var wall = this.kind === 'shot' && p.is.wall ? M.WALL : 0;
+      if (this.kind === 'shot' && p.team !== this.kicker.team) reach = wall && !high ? 0.52 + wall : Math.min(reach, 0.52);
       // standing beside the kicker is not enough to block him, only in front
       if (this.kickT < 0.16 && !c && this.kicker && this.kicker.team !== p.team && this.kind !== 'loose') {
         if ((p.x - b.x) * b.vx + (p.y - b.y) * b.vy < 0) continue;
-        reach = Math.min(reach, 0.40);
+        reach = Math.min(reach, 0.40 + wall);
       }
       if (d > reach) continue;
       // a team-mate lets a shot run

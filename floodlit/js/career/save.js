@@ -70,6 +70,15 @@
       }
       if (you < 0) return;
       FL.News.put(w, { k: 'board', h: 'Less to look after', t: 'The menu has four places now. Your matches, the table and the news are a line each on Home, and everything about the club is on one page. Your coaches see to the training, so the training ground is what makes players improve faster. Tickets cost what people expect to pay.' + (learnt.length ? ' Finished learning a new position: ' + learnt.join(', ') + '.' : ''), act: { k: 'go', to: 'club' }, show: 1 });
+    },
+    // everybody is known for something, or not: it goes by who he is, so it is the same whenever this is done
+    6: function (w) {
+      var you = w.you.club, id, mine;
+      for (id in w.players) FL.World.known(w, w.players[id]);
+      (w.you.finds || []).forEach(function (f) { FL.World.known(w, f.p); });
+      if (you < 0) return;
+      mine = FL.World.squad(w, you).filter(function (p) { return p.tr; }).sort(function (a, b) { return b.r - a.r; });
+      FL.News.put(w, { k: 'board', h: 'What players are known for', t: 'About one player in three has a trait now: one thing he does better than his ratings say. It is on his page, in the lists and on his card in a match.' + (mine.length ? ' Yours: ' + mine.map(function (p) { return p.l + ' (' + FL.Traits.names(p.tr).join(', ') + ')'; }).join(', ') + '.' : ' Nobody in your squad has one yet.'), show: 1 });
     }
   };
   /* The steps above use the rules of today, and those cannot do without a level

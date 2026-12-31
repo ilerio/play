@@ -12,7 +12,9 @@
 
   var COL = O.COL = {
     num: { k: 'num', t: 'No.', num: true, up: true, v: function (p) { return p.num; }, cls: 'dim' },
-    name: { k: 'name', t: 'Name', v: function (p) { return p.l; }, c: function (p) { return el('span.whois', O.man(p, UI.both(W.full(p), (p.f ? p.f[0] + '. ' : '') + p.l)), O.flag(p)); }, cls: 'name' },
+    name: { k: 'name', t: 'Name', v: function (p) { return p.l; }, c: function (p) { return el('span.whois', O.man(p, UI.both(W.full(p), (p.f ? p.f[0] + '. ' : '') + p.l)), O.flag(p), O.traits(p)); }, cls: 'name' },
+    // the same without what he is known for
+    who: { k: 'name', t: 'Name', v: function (p) { return p.l; }, c: function (p) { return el('span.whois', O.man(p, UI.both(W.full(p), (p.f ? p.f[0] + '. ' : '') + p.l)), O.flag(p)); }, cls: 'name' },
     pos: { k: 'pos', t: 'Pos', say: 'Position', up: true, v: function (p) { return O.rank(p); }, c: function (p) { return p.pos + (p.alt ? '/' + p.alt : ''); } },
     age: { k: 'age', t: 'Age', num: true, up: true, v: function (p) { return W.age(O.w, p); } },
     r: { k: 'r', t: 'Rating', num: true, v: function (p) { return mid(M.rated(O.w, p)); }, c: O.rating },
@@ -58,7 +60,7 @@
   function model(w) {
     var c = you(), q = W.mine(w), auto = q.xi.length !== 11, list = null;
     function pl(id) { var p = w.players[id]; return p && p.club === c && !p.kid ? p : null; }
-    function man(p) { return p && { id: p.id, name: p.l, num: p.num, pos: p.pos, alt: p.alt, attrs: p.a, cond: p.cond, off: P.out(w, p) ? P.out(w, p) + (p.inj ? ', ' + P.back(w, p) : '') : '', tags: p.mor < 38 ? ['Unhappy'] : p.form > 1.2 ? ['In form'] : p.form < -1.2 ? ['Out of form'] : [] }; }
+    function man(p) { return p && { id: p.id, name: p.l, num: p.num, pos: p.pos, alt: p.alt, attrs: p.a, traits: p.tr, cond: p.cond, off: P.out(w, p) ? P.out(w, p) + (p.inj ? ', ' + P.back(w, p) : '') : '', tags: p.mor < 38 ? ['Unhappy'] : p.form > 1.2 ? ['In form'] : p.form < -1.2 ? ['Out of form'] : [] }; }
     function there(m, i) { return i < 0 ? [m.pos] : FL.FORMATIONS[q.tac.formation][i]; }
     function now() {
       if (list) return list;
@@ -142,7 +144,7 @@
       var mine = O.own(p), c = p.club, know = M.know(w, p), why = mine && !p.kid ? P.reasons(w, p).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); }) : [], kit = c >= 0 ? W.club(w, c)[p.pos === 'GK' ? 'keeper' : 'kit'] : { shirt: '#5b6780' }, st = p.st, better = you() >= 0 && !mine ? M.line(w, you(), p.pos).filter(function (q) { return FL.shown(q.r, q.pos) > mid(M.rated(w, p)); }).length + 1 : 0;
       return [el('div.playerhead', O.face(p, kit, 88), el('div', el('h2', W.full(p), O.flag(p)), el('p', FL.POS_NAME[p.pos] + (p.alt ? ', can play ' + FL.POS_NAME[p.alt].toLowerCase() : '') + '. ', c >= 0 ? O.team(c) : 'No club', p.loan ? [' on loan from ', O.team(p.loan.from)] : null), el('p.dim', W.age(w, p) + ' years old, from ' + p.nat + (p.num && c >= 0 && !p.kid ? '. Number ' + p.num : '') + '. ' + (know > 40 ? W.character(p) + '.' : '') + (p.home !== undefined && p.home === you() && !p.kid ? ' Came through your academy.' : ''))),
         el('div.bigrate', el('span', 'Rating'), O.rating(p)), el('div.bigrate', el('span', 'Could reach'), el('b', O.hope(p)))),
-        el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? 'Your scouts are watching him. Full report about ' + W.when(M.report(w, p)) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have seen him. Press \u201cWatch him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cWatch him\u201d to narrow the ranges.')),
+        el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), O.known(p), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? 'Your scouts are watching him. Full report about ' + W.when(M.report(w, p)) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have seen him. Press \u201cWatch him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cWatch him\u201d to narrow the ranges.')),
           el('div', el('h3', 'This season'), O.facts([['Played', COL.ap.c(p)], p.pos === 'GK' ? ['Clean sheets', st.cs] : ['Goals', st.go], p.pos === 'GK' ? null : ['Assists', st.as], ['Average mark', COL.avg.c(p)], ['Last five', st.l5.length ? el('span.marks5', st.l5.map(function (v) { return el('i.' + UI.tone(v, 7, 5.9), v.toFixed(1)); })) : '\u2013'], ['Legs', O.legs(p)], mine ? ['Rating since July', change(p)] : null]), past(p)),
           el('div', el('h3', c < 0 ? 'Wants' : 'Contract'), O.facts([c < 0 ? null : ['Wage', UI.money(p.wage) + ' a week'], c < 0 ? null : ['Until', W.expiry(p.until)], mine && !p.kid ? ['Expects to be', P.ROLES[p.role].t] : null, p.rel ? ['Release clause', UI.money(p.rel)] : null, ['Worth about', UI.money(W.value(w, p))], better ? ['In your squad', 'Your ' + (better === 1 ? '' : UI.nth(better) + ' ') + 'best ' + FL.POS_NAME[p.pos].toLowerCase()] : null, !mine && you() >= 0 && !p.kid ? ['Joining you', M.interest(w, p, you()).t] : null]),
             mine && !p.kid ? [el('h3', 'Mood: ', O.mood(p)), el('ul.why', why.slice(0, 6).map(function (q) { return el('li.' + (q.v > 0 ? 'good' : 'bad'), q.t); }), !why.length ? el('li.dim', 'Nothing on his mind.') : null), p.vow ? el('p.warn', P.vowText(p)) : null] : null, p.kid ? el('p.dim', 'In the academy until he turns 19.') : null))];

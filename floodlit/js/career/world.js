@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 6;
+  W.VERSION = 7;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 
@@ -80,7 +80,7 @@
   W.age = function (w, p) { return Math.floor((w.day - p.born) / W.YEAR); };
   W.full = function (p) { return p.f + ' ' + p.l; };
   /* The man as line-ups and matches want him. */
-  W.def = function (p) { return { id: p.id, first: p.f, last: p.l, pos: p.pos, alt: p.alt, attrs: p.a, num: p.num, look: p.look, cond: p.cond, morale: p.mor, form: p.form, temper: p.per.tmp }; };
+  W.def = function (p) { return { id: p.id, first: p.f, last: p.l, pos: p.pos, alt: p.alt, attrs: p.a, num: p.num, look: p.look, cond: p.cond, morale: p.mor, form: p.form, temper: p.per.tmp, traits: p.tr }; };
   /* Work his rating out again after his attributes have changed. */
   W.rate = function (p) { p.r = Math.round(FL.rate(p.a, p.pos) * 10) / 10; return p.r; };
 
@@ -119,9 +119,13 @@
     p.r0 = W.rate(p);          // where he stood on 1 July
     p.pot = Math.round(clamp(o.pot !== undefined ? Math.max(o.pot, p.r) : p.r + up, p.r, 97) * 10) / 10;
     if (o.kid) p.kid = 1;
+    W.known(w, p);
     w.players[p.id] = p; W.moved();
     return p;
   };
+  /* What he is known for, by what he is now or could be. Always the same for the
+     same man, and left out of the save if it is nothing. */
+  W.known = function (w, p) { var l = FL.Traits.deal(p.pos, p.a, Math.max(p.r, p.pot), function (k) { return W.fixed(w, p.id, 'trait ' + k); }); if (l.length) p.tr = l; else delete p.tr; };
   /* One season's figures. */
   W.blank = function () { return { ap: 0, on: 0, go: 0, as: 0, rt: 0, mi: 0, cs: 0, mm: 0, yc: 0, rc: 0, l5: [] }; };
   W.mean = function (p) { return p.st.ap ? p.st.rt / p.st.ap : 0; };
@@ -147,12 +151,14 @@
   W.left = function (w, p) { return p.until - W.season(w) + 1 - W.sday(w) / W.YEAR; };
 
   var OLD = [1, 0.88, 0.74, 0.60, 0.46, 0.33, 0.23, 0.15];
-  /* What the market thinks a man is worth. Promise is priced in, half and half. */
+  /* What the market thinks a man is worth. Promise is priced in, half and half,
+     and FAMED is what is added for each thing he is known for. */
+  W.FAMED = 0.08;
   W.value = function (w, p) {
     var age = W.age(w, p) - (p.pos === 'GK' ? 3 : 0), up = Math.max(0, p.pot - p.r) * clamp((26 - age) / 8, 0, 1) * 0.55, y = W.left(w, p);
     var v = W.pay(w, p.r + up) * 52 * 4.4 * (age <= 27 ? 1.08 : OLD[Math.min(7, age - 28)]) * (p.pos === 'GK' ? 0.8 : p.pos === 'ST' ? 1.12 : 1);
     v *= p.club < 0 ? 0.5 : y >= 3 ? 1.12 : y >= 2 ? 1 : y >= 1 ? 0.72 + 0.28 * (y - 1) : 0.34 + 0.38 * y;
-    return W.round(v * (1 + p.form * 0.03));
+    return W.round(v * (1 + p.form * 0.03) * (1 + W.FAMED * (p.tr || []).length));
   };
 
   /* ---------- Making the world ---------- */

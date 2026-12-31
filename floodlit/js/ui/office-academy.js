@@ -49,7 +49,7 @@
   function card(w, p) {
     var v = verdict(w, p), up = Math.round((p.r - (p.r0 || p.r)) * 10) / 10, last = P.lastSummer(w, p);
     return el('section.card.boy' + (v[1] === 'star' ? '.gem' : ''),
-      el('div.boyhead', face(w, p, 64), el('div', el('strong', O.man(p), O.flag(p), born(w, p) ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p)), el('b.verdict.' + v[1], v[0]))),
+      el('div.boyhead', face(w, p, 64), el('div', el('strong', O.man(p), O.flag(p), born(w, p) ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p)), el('b.verdict.' + v[1], v[0]), O.traits(p))),
       el('div.boynums', el('div', el('span', 'Now'), O.rating(p)), el('div', el('span', 'Could reach'), el('b', O.hope(p))), el('div', el('span', 'This season'), el('b.' + (up > 0.05 ? 'good' : 'dim'), up > 0.05 ? '+' + up.toFixed(1) : '\u2013'))),
       reach(FL.shown(p.r, p.pos), M.promise(w, p)),
       el('p.' + (last ? 'warn' : P.ready(w, p) ? 'good' : 'dim'), last ? 'Leaves on 1 July unless you give him a contract.' : P.ready(w, p) ? 'Good enough for the first-team squad now.' : 'Not ready for the first team yet.'),

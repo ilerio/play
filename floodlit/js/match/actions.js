@@ -45,10 +45,42 @@
     if (m.restart) m.restartTaken(p);
   };
 
+  /* What the traits in data/traits.js do to the ball. Each is a share of what
+     it would be for anybody else, so under 1 is less of it.
+       far     how many metres off a Long Shot King's shot is one of his
+       long    how much he misses by, and pace, how hard he hits it
+       ice     how much an Ice Cold man misses by, through on goal or from the
+               spot, and nerve, how much his aim drifts there
+       whip    how much a Whip's cross misses by, quick, how long it takes, and
+               serve and room, how much better the man it is for gets up to it,
+               and how much less those around him put him off
+       thread  how much a Threader's ball into space misses by
+       steal   added to a Ball Thief's chance in a tackle, and foul, how often
+               he gets the man instead
+       feet    how long Quick Feet leaves a man standing
+       rise    what an Iron Head has over others going up for it, head, how
+               much he misses by, nod, how hard he heads it, and climb, how
+               much a man on top of him counts
+       dead    how much a Dead Ball man misses by (his corners are met like a
+               cross from play, and a keeper reads him late, see K.COLD), and
+               bend, how much of a good shooter's bend he has */
+  A.TRAIT = { far: 20, long: 0.72, pace: 1.03, ice: 0.55, nerve: 0.35, whip: 0.5, quick: 0.88, serve: 2.2, room: 0.5, thread: 0.3, steal: 0.16, foul: 0.45, feet: 1.45, rise: 0.22, head: 0.6, nod: 1.12, climb: 0.4, dead: 0.5, bend: 0.8 };
+
+  /* Through on goal: nobody but the keeper between him and it. */
+  A.through = function (m, p) {
+    var l = m.teams[1 - p.team].players, gx = m.teams[p.team].dir * F.HL, d = dist(p.x, p.y, gx, 0), i, o;
+    if (d > 24) return false;
+    for (i = 1; i < l.length; i++) { o = l[i]; if (!o.out && o.st !== 'fall' && dist(o.x, o.y, gx, 0) < d - 0.3 && Math.abs((o.x - p.x) * -p.y - (o.y - p.y) * (gx - p.x)) / d < 2.2) return false; }
+    return true;
+  };
+  /* How much a shot of his from d metres misses by, for what he is known for. */
+  A.calm = function (m, p, d, spot) { return (p.is.long && d > A.TRAIT.far ? A.TRAIT.long : 1) * (p.is.ice && (spot || A.through(m, p)) ? A.TRAIT.ice : 1); };
+  A.power = function (p, d) { return p.is.long && d > A.TRAIT.far ? A.TRAIT.pace : 1; };
+
   /* How clumsy this kick is: pressure, body shape and first-time strikes. */
-  function awkward(m, p, dx, dy) {
+  function awkward(m, p, dx, dy, shot) {
     var turn = Math.abs(FL.angDiff(Math.atan2(dy, dx), p.face));
-    return 1 + 0.6 * A.pressure(m, p) + 0.35 * Math.max(0, turn - 0.9) + (m.carrier === p || m.restart || m.holder === p ? 0 : 0.5);
+    return 1 + 0.6 * A.pressure(m, p) + 0.35 * Math.max(0, turn - 0.9) + (m.carrier === p || m.restart || m.holder === p || (shot && p.is.first) ? 0 : 0.5);
   }
 
   /* ---------- Choosing who to pass to ---------- */
@@ -156,7 +188,7 @@
     }
     var kx = tx - b.x, ky = ty - b.y, kl = len(kx, ky) || 1;
     kx /= kl; ky /= kl;
-    var err = (0.014 + 0.062 * (1 - p.n.passing)) * awkward(m, p, kx, ky) * (opts.err || 1);
+    var err = (0.014 + 0.062 * (1 - p.n.passing)) * awkward(m, p, kx, ky) * (opts.err || 1) * (p.is.thread && (opts.x !== undefined || opts.through) ? A.TRAIT.thread : 1);
     var a = Math.atan2(ky, kx) + m.rng.gauss() * err;
     v0 *= 1 + m.rng.gauss() * err * 0.8;
     var lift = m.restart && m.restart.type === 'throw' ? null : (v0 > 15 ? m.rng.range(0, 1.2) : 0);
@@ -186,11 +218,11 @@
         tx = target.x + target.vx * T * 0.8; ty = target.y + target.vy * T * 0.8;
         d = dist(tx, ty, b.x, b.y); T = 0.69 + d * 0.030;
       }
-      if (opts.cross && A.cross(m, p, tx, ty, b)) { var at = A.meet(m, target, tx, ty, b); tx = at.x; ty = at.y; T = 0.69 + dist(tx, ty, b.x, b.y) * 0.030; } else opts.cross = false;
+      if (opts.cross && A.cross(m, p, tx, ty, b)) { var fast = p.is.whip ? A.TRAIT.quick : 1, at = A.meet(m, target, tx, ty, b, fast); tx = at.x; ty = at.y; T = (0.69 + dist(tx, ty, b.x, b.y) * 0.030) * fast; } else opts.cross = false;
     } else { d = opts.range || 30; tx = b.x + dx * d; ty = b.y + dy * d; T = 0.8 + d * 0.034; }
     if (!opts.free) { tx = clamp(tx, -F.HL + 1, F.HL - 1); ty = clamp(ty, -F.HW + 1, F.HW - 1); }
     d = Math.max(3, dist(tx, ty, b.x, b.y));
-    var err = d * (0.022 + 0.085 * (1 - p.n.passing)) * awkward(m, p, tx - b.x, ty - b.y) * (opts.err || 1) * (opts.cross ? A.MEET.err : 1);
+    var err = d * (0.022 + 0.085 * (1 - p.n.passing)) * awkward(m, p, tx - b.x, ty - b.y) * (opts.err || 1) * (opts.cross ? A.MEET.err * (p.is.whip ? A.TRAIT.whip : 1) : 1);
     tx += m.rng.gauss() * err; ty += m.rng.gauss() * err;
     if (m.holder === p) b.z = Math.max(b.z, 0.5);
     A.strike(m, p, Ball.solve(b, tx, ty, tz, T), 0, -0.02, 'lob');
@@ -204,8 +236,8 @@
   A.shoot = function (m, p, ty, tz, power, over) {
     if (!canKick(m, p)) return false;
     var b = m.ball, gx = m.teams[p.team].dir * F.HL, d = Math.max(1.5, dist(gx, ty, b.x, b.y));
-    var speed = 16.5 + 13.5 * power * (0.78 + 0.27 * p.n.shooting);
-    var volley = b.z > 0.45, awk = awkward(m, p, gx - b.x, ty - b.y) + (volley ? 0.5 : 0);
+    var speed = (16.5 + 13.5 * power * (0.78 + 0.27 * p.n.shooting)) * A.power(p, d);
+    var volley = b.z > 0.45, awk = (awkward(m, p, gx - b.x, ty - b.y, true) + (volley && !p.is.first ? 0.5 : 0)) * A.calm(m, p, d, false);
     var err = d * (0.024 + 0.085 * (1 - p.n.shooting)) * (0.62 + 0.75 * power + 2.2 * Math.max(0, power - 0.75)) * awk;
     ty += m.rng.gauss() * err;
     tz = Math.max(0.12, tz + Math.abs(m.rng.gauss()) * err * 0.42 - 0.1) + (over || 0) * (1.6 + d * 0.11);
@@ -219,7 +251,7 @@
   /* bent: did you see it bend? Then the goal says so. */
   A.noteShot = function (m, p, bent) {
     m.stats[p.team].shots++; if (p.team === 0) m.shotBy = p.index;
-    m.shot = { p: p, counted: false }; m.overBy = null; m.bentBy = bent ? p : null;
+    m.shot = { p: p, counted: false }; m.overBy = null; m.bentBy = bent ? p : null; m.cool = m.sweet = false;
   };
 
   /* Kick towards a direction hard, not at goal: a hoof or clearance. */
@@ -261,12 +293,13 @@
      can get to in time, sooner than whoever is marking him, and that the
      keeper has to come a long way for. (x, y) is where it was meant to go.
      Every spot on a grid is marked and the good ones are blended, so that the
-     line drawn while aiming glides instead of jumping. */
+     line drawn while aiming glides instead of jumping. fast: how long it takes
+     to get there against anybody else's. */
   A.MEET = { near: 5.5, far: 14.5, wide: 9, late: 2.2, free: 0.9, keeper: 0.14, goal: 0.09, stray: 0.05, sharp: 9, err: 0.6, room: 0.6, rise: 0.25 };
-  A.meet = function (m, q, x, y, b) {
+  A.meet = function (m, q, x, y, b, fast) {
     var K = A.MEET, dir = m.teams[q.team].dir, opp = m.teams[1 - q.team].players, g = opp[0], v = P.topSpeed(m, q, true) * 0.94, w = 0, sx = 0, sy = 0, i, j, k;
     for (i = K.near; i <= K.far; i += 1.5) for (j = -K.wide; j <= K.wide; j += 1.5) {
-      var px = dir * (F.HL - i), T = 0.66 + dist(px, j, b.x, b.y) * 0.028, his = 0.12 + dist(q.x + q.vx * 0.25, q.y + q.vy * 0.25, px, j) / v, theirs = 9;
+      var px = dir * (F.HL - i), T = (0.66 + dist(px, j, b.x, b.y) * 0.028) * (fast || 1), his = 0.12 + dist(q.x + q.vx * 0.25, q.y + q.vy * 0.25, px, j) / v, theirs = 9;
       for (k = 1; k < 11; k++) { var o = opp[k]; if (!o.out) theirs = Math.min(theirs, 0.3 + Math.max(0, dist(o.x + o.vx * 0.25, o.y + o.vy * 0.25, px, j) - 0.6) / 7.4); }
       var s = Math.min(0.15, T - his) * K.late + clamp(Math.max(theirs, T * 0.6) - Math.max(his, T * 0.6), -0.6, 0.6) * K.free - Math.max(0, 7.5 - dist(px, j, g.x, g.y)) * K.keeper - dist(px, j, dir * F.HL, 0) * K.goal - dist(px, j, x, y) * K.stray;
       s = Math.exp(s * K.sharp); w += s; sx += px * s; sy += j * s;
@@ -276,7 +309,8 @@
 
   /* On the end of a cross that was put there for him: he attacks it, and gets
      his head to it better than one who has to stretch for whatever comes. Not
-     from a corner, where everybody has been standing waiting for it. */
+     from a corner, where everybody has been standing waiting for it, unless a
+     Dead Ball man takes it. */
   A.served = function (m, p) { return m.cross === m.kickId && m.passTo === p; };
 
   /* Out wide and near enough to put it in the middle? */
@@ -295,11 +329,11 @@
      metres from the middle, by reach of the way there at most: half as much
      when he hits it as hard as he can. */
   A.BOW = { from: 0.385, full: 0.923, soft: 0.13, hard: 0.05, high: 0.09, most: 2.6, spin: 1.4, post: 3.35, reach: 0.05, near: 1 };
-  A.bender = function (p) { return clamp((p.n.shooting - A.BOW.from) / (A.BOW.full - A.BOW.from), 0, 1); };
+  A.bender = function (p, set) { return Math.max(set ? A.TRAIT.bend : 0, clamp((p.n.shooting - A.BOW.from) / (A.BOW.full - A.BOW.from), 0, 1)); };
   /* The side spin for that, at goal y, over d metres in T seconds, for a man
      who shoots towards dir. */
-  A.curl = function (p, dir, y, d, T, hard, high) {
-    var K = A.BOW, bow = Math.min(K.most, d * (high ? K.high : FL.lerp(K.soft, K.hard, hard)) * A.bender(p));
+  A.curl = function (p, dir, y, d, T, hard, high, set) {
+    var K = A.BOW, bow = Math.min(K.most, d * (high ? K.high : FL.lerp(K.soft, K.hard, hard)) * A.bender(p, set));
     return -dir * clamp(y / 1.6, -1, 1) * Math.min(K.spin, 8 * bow / (d * T));
   };
   /* Where a shot of his that was going to cross the line at y does cross it,
@@ -319,15 +353,17 @@
      Nothing is changed here, so the same sum draws the dotted line and then
      strikes the ball. from is where he will meet the ball, if not yet at it. */
   A.plan = function (m, p, aim, from) {
-    var b = from || m.ball, dir = m.teams[p.team].dir, n = p.n, k = { side: 0, top: 0, to: null, x: 0, y: 0, z: 0 }, d, q, i;
+    var b = from || m.ball, dir = m.teams[p.team].dir, n = p.n, tr = p.is, k = { side: 0, top: 0, to: null, x: 0, y: 0, z: 0 }, d, q, i;
     var shaky = 1.65 - 0.65 * clamp(aim.steady === undefined ? 1 : aim.steady, 0, 1);
-    var still = m.restart && m.restart.taker === p;
+    var still = m.restart && m.restart.taker === p, spot = still && m.restart.type === 'penalty', set = still && tr.dead && (m.restart.type === 'freekick' || m.restart.type === 'corner'); k.set = set;
+    // One Touch: hit first time, it is as if he had set himself
+    if (aim.goal && tr.first && !still && m.carrier !== p) shaky = 1;
     if (aim.goal) {
       k.kind = 'shot'; k.x = dir * F.HL; k.y = aim.goal.y; k.z = Math.max(0.12, aim.goal.z);
       d = Math.max(1.5, dist(k.x, k.y, b.x, b.y));
       // the harder he hits it the less sure he is of where it goes
       var hard = aim.power === undefined ? A.EVEN : clamp(aim.power, 0, 1), pace = aim.high ? (15.5 + 5 * n.shooting) * (0.92 + 0.2 * hard) : (20 + 9 * n.shooting) * (0.78 + 0.55 * hard);
-      k.T = d / (pace * (1 - 0.0052 * d));
+      pace *= A.power(p, d); k.T = d / (pace * (1 - 0.0052 * d));
       if (aim.high) {
         // over a keeper who has come out to meet him
         var g = m.teams[1 - p.team].players[0], f = (g.x - b.x) * dir / d, off = Math.abs(b.y + (k.y - b.y) * f - g.y);
@@ -337,9 +373,9 @@
         }
       }
       // a penalty is over too soon to bend, and so is one dinked over him
-      if (!k.chip && !(still && m.restart.type === 'penalty')) { k.side = A.curl(p, dir, k.y, d, k.T, hard, aim.high); k.bends = true; }
+      if (!k.chip && !spot) { k.side = A.curl(p, dir, k.y, d, k.T, hard, aim.high, set); k.bends = true; }
       k.hard = hard; k.v = Ball.solveSpin(b, k.x, k.y, k.z, k.T, k.side, 0);
-      k.err = d * (0.018 + 0.056 * (1 - n.shooting)) * (b.z > 0.45 ? 1.45 : 1) * (0.84 + 0.4 * hard);
+      k.err = d * (0.018 + 0.056 * (1 - n.shooting)) * (b.z > 0.45 && !tr.first ? 1.45 : 1) * (0.84 + 0.4 * hard) * A.calm(m, p, d, spot);
     } else {
       q = aim.to >= 0 ? m.teams[p.team].players[aim.to] : null;
       if (q && (q === p || q.out)) q = null;
@@ -354,7 +390,7 @@
           for (i = 0; i < 3; i++) { k.x = q.x + q.vx * k.T * 0.85; k.y = q.y + q.vy * k.T * 0.85; d = dist(k.x, k.y, b.x, b.y); k.T = 0.66 + d * 0.028; }
           // in front of goal it is meant for his head
           k.z = 0.6;
-          if (A.cross(m, p, k.x, k.y, b)) { var at = A.meet(m, q, k.x, k.y, b); k.x = at.x; k.y = at.y; k.T = 0.66 + dist(k.x, k.y, b.x, b.y) * 0.028; k.z = 1.8; k.met = true; }
+          if (A.cross(m, p, k.x, k.y, b)) { var fast = tr.whip ? A.TRAIT.quick : 1, at = A.meet(m, q, k.x, k.y, b, fast); k.x = at.x; k.y = at.y; k.T = (0.66 + dist(k.x, k.y, b.x, b.y) * 0.028) * fast; k.z = 1.8; k.met = true; }
         } else { k.x = aim.x; k.y = aim.y; k.T = 0.69 + dist(k.x, k.y, b.x, b.y) * 0.028; k.z = 0.05; }
       } else {
         k.kind = 'pass'; k.T = 0.5; k.z = 0;
@@ -382,10 +418,10 @@
         else k.v = { vx: ux * k.v0, vy: uy * k.v0, vz: lift };
       }
       k.to = q || A.soonest(m, p, k.x, k.y, k.T);
-      k.err = d * (aim.high ? 0.016 + 0.062 * (1 - n.passing) : 0.009 + 0.042 * (1 - n.passing)) * (k.met ? A.MEET.err : 1);
+      k.err = d * (aim.high ? 0.016 + 0.062 * (1 - n.passing) : 0.009 + 0.042 * (1 - n.passing)) * (k.met ? A.MEET.err * (tr.whip ? A.TRAIT.whip : 1) : 1) * (tr.thread && !q && !aim.high ? A.TRAIT.thread : 1);
     }
     k.d = d;
-    k.err *= shaky * (still ? 0.8 : awkward(m, p, k.x - b.x, k.y - b.y));
+    k.err *= shaky * (still ? 0.8 * (set ? A.TRAIT.dead : 1) : awkward(m, p, k.x - b.x, k.y - b.y, !!aim.goal));
     return k;
   };
 
@@ -395,8 +431,8 @@
     if (m.holder === p) b.z = aim.high ? Math.max(b.z, 0.5) : 0.1;
     k = A.plan(m, p, aim); e = k.err;
     if (k.kind === 'shot') {
-      var at = k.y + r.gauss() * e, z = Math.max(0.1, k.z + (r.gauss() * 0.42 + 0.06) * e), in_ = k.bends ? A.bendIn(p, m.teams[p.team].dir, at, k.d, k.T, k.hard, k.side) : null;
-      if (in_) { at = in_.y; k.side = in_.side; }
+      var at = k.y + r.gauss() * e, z = Math.max(0.1, k.z + (r.gauss() * 0.42 + 0.06) * e), back = k.bends ? A.bendIn(p, m.teams[p.team].dir, at, k.d, k.T, k.hard, k.side) : null;
+      if (back) { at = back.y; k.side = back.side; }
       v = Ball.solveSpin(b, k.x, at, z, k.T, k.side, 0);
     } else if (aim.high || k.thrown || b.z > 0.5) {
       v = Ball.solveSpin(b, k.x + r.gauss() * e, k.y + r.gauss() * e, k.z, k.T, k.side, 0);
@@ -405,8 +441,8 @@
       v = { vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: k.v.vz };
     }
     A.strike(m, p, v, k.side, 0, k.kind);
-    if (k.kind === 'shot') A.noteShot(m, p, Math.abs(k.side) * k.d * k.T > 8);
-    else { m.passTo = k.to; m.passFrom = p; m.stats[p.team].passes++; if (k.met && !dead) m.cross = m.kickId; }
+    if (k.kind === 'shot') { A.noteShot(m, p, Math.abs(k.side) * k.d * k.T > 8); m.cool = k.set || p.is.ice && A.through(m, p); }
+    else { m.passTo = k.to; m.passFrom = p; m.stats[p.team].passes++; if (k.met && (!dead || k.set)) { m.cross = m.kickId; m.sweet = !dead && p.is.whip; } }
     return true;
   };
 
@@ -420,7 +456,7 @@
      of the power goes. Left alone he can place it. */
   A.crowdedHead = function (m, p, power) {
     var N = A.NOD, q = A.pressure(m, p), hard = N.least + N.more * (power === undefined ? A.EVEN : clamp(power, 0, 1));
-    return { miss: 1 + 2.8 * q * (A.served(m, p) ? A.MEET.room : 1), power: (N.soft + N.good * p.n.heading) * (1 - N.crowd * q) * hard };
+    return { miss: (1 + 2.8 * q * (A.served(m, p) ? A.MEET.room * (m.sweet ? A.TRAIT.room : 1) : 1) * (p.is.head ? A.TRAIT.climb : 1)) * (p.is.head ? A.TRAIT.head : 1), power: (N.soft + N.good * p.n.heading) * (1 - N.crowd * q) * hard * (p.is.head ? A.TRAIT.nod : 1) };
   };
 
   /* Seconds a header down to a team-mate so far away is in the air. */
@@ -455,7 +491,7 @@
      to do with the ball wants it more. Weaker sides misjudge the flight. */
   A.leap = function (m, p) {
     var b = m.ball, dx = b.x - p.x, dy = b.y - p.y, d = len(dx, dy) || 1, h = m.teams[p.team].human, asked = m.isHuman(p.team) && (p.buf || (m.ctrl[p.team] === p && (h.aim || h.flick === m.kickId)));
-    return p.n.heading + 0.4 * p.n.strength + 0.02 * clamp((p.vx * dx + p.vy * dy) / d, 0, 8) - 0.35 * Math.max(0, d - 0.4) + (asked ? 0.2 : 0) + (A.served(m, p) ? A.MEET.rise : 0) + (m.kicker && m.kicker.team !== p.team ? 0.12 : 0) - 0.1 * FL.AI.LEVEL[m.teams[p.team].level].react;
+    return p.n.heading + (p.is.head ? A.TRAIT.rise : 0) + 0.4 * p.n.strength + 0.02 * clamp((p.vx * dx + p.vy * dy) / d, 0, 8) - 0.35 * Math.max(0, d - 0.4) + (asked ? 0.2 : 0) + (A.served(m, p) ? A.MEET.rise * (m.sweet ? A.TRAIT.serve : 1) : 0) + (m.kicker && m.kicker.team !== p.team ? 0.12 : 0) - 0.1 * FL.AI.LEVEL[m.teams[p.team].level].react;
   };
 
   A.jump = function (p) { if (p.st === 'move') { P.set(p, 'header'); p.touchCd = Math.min(p.touchCd, 0); } };
@@ -667,7 +703,7 @@
     var o = A.slipMan(m, p); if (!o) return null;
     var x = o.x - p.x, y = o.y - p.y, d = len(x, y), off = Math.abs(FL.angDiff(Math.atan2(dy, dx), Math.atan2(y, x)));
     if (off < A.SLIP_WAY[0] || off > A.SLIP_WAY[1]) return null;
-    var late = clamp((A.SLIP - d) / (A.SLIP - 1.1), 0, 1), t = A.SLIP_MOST * (A.SLIP_SOON + (1 - A.SLIP_SOON) * late) * clamp(0.62 + 0.9 * (p.n.dribbling - o.n.tackling), 0.2, 1) * (1 + A.SLIP_SLOW * FL.AI.LEVEL[m.teams[o.team].level].react);
+    var late = clamp((A.SLIP - d) / (A.SLIP - 1.1), 0, 1), t = A.SLIP_MOST * (A.SLIP_SOON + (1 - A.SLIP_SOON) * late) * clamp(0.62 + 0.9 * (p.n.dribbling - o.n.tackling), 0.2, 1) * (1 + A.SLIP_SLOW * FL.AI.LEVEL[m.teams[o.team].level].react) * (p.is.feet ? A.TRAIT.feet : 1);
     o.wise = m.time + A.SLIP_WISE;
     P.set(o, 'wrong'); o.foot = t; o.tackled = false; P.stop(o);      // he digs his heels in, and the ball goes with your man at once
     p.touchCd = 0; m.emit('slip', { p: p, on: o, past: t >= A.SLIP_PAST });
@@ -714,7 +750,7 @@
       if (c && c.team !== p.team) {
         var gap = dist(c.x, c.y, b.x, b.y);
         behind = (c.x - p.x) * (b.x - c.x) + (c.y - p.y) * (b.y - c.y) > 0;
-        win = 0.44 + 0.55 * (p.n.tackling - c.n.dribbling) + 0.12 * (p.n.strength - c.n.strength) + (gap - 0.55) * 0.6 - (behind ? 0.24 : 0);
+        win = 0.44 + 0.55 * (p.n.tackling - c.n.dribbling) + 0.12 * (p.n.strength - c.n.strength) + (gap - 0.55) * 0.6 - (behind ? 0.24 : 0) + (p.is.thief ? A.TRAIT.steal : 0);
         win = clamp(win, 0.12, 0.95);
       } else if (c === p || (c && c.team === p.team)) return;
       else if (m.kickT < 0.2) win = 0.3;      // the ball has just been played past him
@@ -725,7 +761,7 @@
         b.vx = fx * 3.2 + r.gauss() * 0.8; b.vy = fy * 3.2 + r.gauss() * 0.8; b.vz = 0;
         m.gain(p); p.touchCd = 0.12;
         m.emit('win', { p: p, from: from });
-      } else if (c && dist(p.x, p.y, c.x, c.y) < 1.25 && r.chance((behind ? 0.26 : 0.10) * (1.25 - 0.6 * p.n.tackling))) {
+      } else if (c && dist(p.x, p.y, c.x, c.y) < 1.25 && r.chance((behind ? 0.26 : 0.10) * (1.25 - 0.6 * p.n.tackling) * (p.is.thief ? A.TRAIT.foul : 1))) {
         // got the man instead
         P.set(c, 'fall'); c.touchCd = 0.8;
         m.emit('trip', { p: p, on: c, ball: false });
@@ -748,7 +784,7 @@
           if (dist(p.x + fx * 0.4, p.y + fy * 0.4, o.x, o.y) > 0.62) continue;
           p.hitMan = true;
           // clean if the ball went first and the man rode it; otherwise he goes down
-          if (!p.tackled || r.chance(0.45)) {
+          if ((!p.tackled || r.chance(0.45)) && !(p.is.thief && !r.chance(A.TRAIT.foul))) {
             P.set(o, 'fall'); o.touchCd = 0.8;
             if (m.carrier === o) { m.carrier = null; m.lastTouch = p.tackled ? p : o; }
             m.emit('trip', { p: p, on: o, ball: p.tackled });

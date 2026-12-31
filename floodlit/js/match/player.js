@@ -19,10 +19,11 @@
   P.JUMPS = { starjump: [0.20, 0.54, 0.6], backflip: [0.22, 0.66, 1.15] };
 
   P.create = function (def, team, index, slot) {
-    var n = {};
+    var n = {}, is = {};
+    (def.traits || []).forEach(function (k) { is[k] = true; });      // what he is known for, see data/traits.js
     FL.ATTRS.forEach(function (k) { n[k] = clamp((def.attrs[k] - 30) / 65, 0, 1); });
     return {
-      def: def, team: team, index: index, id: team * 11 + index, n: n,
+      def: def, team: team, index: index, id: team * 11 + index, n: n, is: is,
       gk: slot[0] === 'GK', pos: slot[0], depth: slot[1], flank: slot[2],
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, px: 0, py: 0, pz: 0,
       face: 0, wx: 0, wy: 0, sprint: false,
@@ -46,11 +47,14 @@
   P.YOURS = 1.10;
   function boost(m, p) { return m.carrier === p && m.ctrl[p.team] === p && m.isHuman(p.team) ? P.YOURS : 1; }
 
+  P.BURN = 0.08;        // an Afterburner loses this much less of his speed when he chases his own ball
+  P.ENGINE = 0.5;       // and an Engine tires this many times as fast as anybody else
+
   P.topSpeed = function (m, p, sprint) {
     var fresh = 0.88 + 0.12 * p.fitness, v;
     if (sprint && p.energy > 0.02) v = 8.0 + 2.1 * p.n.pace;
     else v = 6.1 + 1.1 * p.n.pace;
-    if (m.carrier === p) v *= sprint ? 0.89 + 0.08 * p.n.dribbling : 0.95;
+    if (m.carrier === p) v *= sprint ? 0.89 + 0.08 * p.n.dribbling + (p.is.burn ? P.BURN : 0) : 0.95;
     return v * fresh * boost(m, p);
   };
 
@@ -210,11 +214,11 @@
 
     // Short-term energy pays for sprinting; fitness falls slowly all match.
     var sprinting = p.sprint && p.st === 'move' && speed > 6.8, cap = 0.45 + 0.55 * p.fitness;
-    if (sprinting) p.energy = Math.max(0, p.energy - dt / (5.0 + 5.5 * p.n.stamina));
+    if (sprinting) p.energy = Math.max(0, p.energy - dt * (p.is.engine ? P.ENGINE : 1) / (5.0 + 5.5 * p.n.stamina));
     else p.energy = Math.min(cap, p.energy + dt * (speed < 3 ? 0.13 : 0.085) * (0.8 + 0.5 * p.n.stamina));
     if (p.energy > cap) p.energy = cap;
     if (m.phase === 'play') {
-      p.fitness = Math.max(0.2, p.fitness - dt / m.fullSeconds * (0.10 + (sprinting ? 0.9 : 0.12) * (1.25 - 0.85 * p.n.stamina)));
+      p.fitness = Math.max(0.2, p.fitness - dt * (p.is.engine ? P.ENGINE : 1) / m.fullSeconds * (0.10 + (sprinting ? 0.9 : 0.12) * (1.25 - 0.85 * p.n.stamina)));
     }
   };
 
