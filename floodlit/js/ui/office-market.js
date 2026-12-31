@@ -51,7 +51,7 @@
 
   /* The front page is your scouts: tell them a position and an age, and they
      bring a few men. Everything else is a line under them with a page of its
-     own, and so is the academy. */
+     own. */
   var PARTS = { find: 'Search everybody', short: 'Shortlist', deals: 'Deals' };
   O.part = function () { return PARTS[(O.see.market || {}).tab] || ''; };
   O.page('market', 'Transfers', function (w, see) {
@@ -78,7 +78,7 @@
     return el('button.brought', { onclick: function () { O.buy(p); }, 'data-key': 'man' + p.id }, O.face(p, shirt(w, p), 64), el('span', el('strong', W.full(p)), el('small.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + (p.club < 0 ? ', no club' : '')), el('small.' + say[1], say[0])), el('span.much', O.rating(p), el('small', UI.money(M.price(w, p).all))));
   }
   function front(w) {
-    var q = w.you.seek, men = M.found(w), lv = M.eyes(w), eyes = w.you.eyes.map(function (e) { return w.players[e.p]; }).filter(Boolean), on = w.deals.filter(function (d) { return d.st === 'in' && w.players[d.p]; }).length, kids = W.kids(w, you()).length, fresh = O.newBoys(w), ask = function (pos, age) { M.seek(w, pos, age); O.fresh(); }, over = Object.keys(q.not).length;
+    var q = w.you.seek, men = M.found(w), lv = M.eyes(w), eyes = w.you.eyes.map(function (e) { return w.players[e.p]; }).filter(Boolean), on = w.deals.filter(function (d) { return d.st === 'in' && w.players[d.p]; }).length, ask = function (pos, age) { M.seek(w, pos, age); O.fresh(); }, over = Object.keys(q.not).length;
     return el('div.front', el('div',
       O.panel('Your scouts', el('div.asked', UI.select(O.POS.map(function (x) { return { v: x.v, t: x.v ? x.t : 'Any position' }; }), q.pos, function (v) { ask(v, q.age); }, 'Position'), UI.select(M.AGES, q.age, function (v) { ask(q.pos, v); }, 'Age')),
         el('button.link.level', { onclick: function () { O.go('club'); }, 'data-key': 'level' }, 'Level ' + lv + ' of 10', el('b', '\u203a')), 'crew'),
@@ -87,7 +87,7 @@
         : [el('p.dim.nobody', over ? 'Nobody else this week. They look again on Monday.' : Y.pot(w) < 1e5 ? 'You have too little to spend for anybody they know. Sell a man first.' : 'They found nobody you could get. Try another position, or any age.'), over ? el('div.others', el('button.small', { onclick: function () { ask(q.pos, q.age); }, 'data-key': 'again' }, 'Show me the same ones again')) : null],
       eyes.length ? [el('h2.gap', 'Being watched'), eyes.map(function (p) { return man(w, p, ['Full report about ' + W.when(M.report(w, p)), 'dim']); })] : null),
       el('div.lines', O.line('Search everybody', '', function () { O.go('market', { tab: 'find' }); }, 'find'), O.line('Shortlist', String(w.you.stars.filter(function (i) { return w.players[i]; }).length || ''), function () { O.go('market', { tab: 'short' }); }, 'short'),
-        O.line('Deals', on ? el('b.lampy', UI.count(on, 'offer') + ' waiting') : '', function () { O.go('market', { tab: 'deals' }); }, 'deals'), O.line('Academy', fresh ? el('b.lampy', fresh + ' new') : UI.count(kids, 'boy'), function () { O.go('academy'); }, 'academy')));
+        O.line('Deals', on ? el('b.lampy', UI.count(on, 'offer') + ' waiting') : '', function () { O.go('market', { tab: 'deals' }); }, 'deals')));
   }
 
   function list(w, key, rows, none) {

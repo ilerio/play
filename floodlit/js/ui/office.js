@@ -159,21 +159,21 @@
   /* The menu: four places, along the bottom on a phone, where a thumb reaches.
      The team has its pages as tabs at the top. The others are hubs: a front page
      with a line for each page behind it, and that is where they always open. */
-  var PLACES = [{ t: 'Home', p: ['home', 'matches', 'news'], hub: true }, { t: 'Team', p: ['squad', 'tactics'] }, { t: 'Transfers', p: ['market', 'academy'], hub: true }, { t: 'Club', p: ['club', 'money', 'history', 'identity'], hub: true }];
+  var PLACES = [{ t: 'Home', p: ['home', 'matches', 'news'], hub: true }, { t: 'Team', p: ['squad', 'tactics', 'academy'] }, { t: 'Transfers', p: ['market'], hub: true }, { t: 'Club', p: ['club', 'money', 'history', 'identity'], hub: true }];
   function shut(n) { return O.pages[n].job && O.w.you.club < 0; }
   function places() {
     var un = O.w.news.filter(function (m) { return O.waiting(O.w, m); }).length;
     return el('nav.rail', { 'aria-label': 'Office' }, PLACES.map(function (q) {
       var on = q.p.indexOf(O.at) >= 0, open = q.p.filter(function (n) { return !shut(n); });
       if (on) q.last = q.hub ? q.p[0] : O.at;
-      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un) : q.t === 'Transfers' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
+      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un) : q.t === 'Team' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
     }), UI.narrow() ? null : el('button.quiet', { onclick: O.menu, 'data-back': true, 'data-key': 'menu' }, 'Menu'));
   }
   /* Over the page: the tabs of its place, or on a page behind a hub the way
      back and where you are. */
   function within() {
     var q = PLACES.filter(function (x) { return x.p.indexOf(O.at) >= 0; })[0], t;
-    if (!q.hub) return el('div.within', UI.tabs(q.p.map(function (n) { return { v: n, t: O.pages[n].t }; }), O.at, function (n) { O.go(n); }, q.t));
+    if (!q.hub) return el('div.within', UI.tabs(q.p.map(function (n) { return { v: n, t: O.pages[n].t, n: n === 'academy' && O.newBoys(O.w) || undefined }; }), O.at, function (n) { O.go(n); }, q.t));
     t = O.at !== q.p[0] ? O.pages[O.at].t : O.at === 'market' ? O.part() : '';
     return t ? el('div.within', el('div.from', el('button', { onclick: function () { O.go(q.p[0]); }, 'data-key': 'back-' + q.p[0] }, '\u2039 ' + q.t), el('h1', t))) : null;
   }

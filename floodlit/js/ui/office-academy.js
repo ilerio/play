@@ -105,7 +105,7 @@
 
   O.page('academy', 'Academy', function (w) {
     var c = w.you.club, q = W.mine(w), kids = best(W.kids(w, c)), finds = V.finds(w).slice().sort(function (a, b) { return V.mid(w, b) - V.mid(w, a); }), g = P.chances(w, c), tile = function (t, v, say) { return el('div.tile', el('span', t), el('b', v), say ? el('small', say) : null); };
-    return el('div',
+    return el('div', el('div.head', el('h1', 'Academy')),
       el('div.tiles', tile('Next boys', UI.count(soon(w), 'day')), tile('A star among them', odds(w, q)), tile('Academy level', q.fac.yo + ' of 10')),
       out(w), finds.length ? [el('h2.gap', 'Found by your scouts'), el('div.cards.boys', finds.map(function (f) { return found(w, f); }))] : null,
       el('h2.gap', kids.length ? 'Your boys' : 'No boys at the moment'), kids.length ? el('div.cards.boys', kids.map(function (p) { return card(w, p); })) : el('p.dim', 'They arrive every March and stay until they turn 19.'),
