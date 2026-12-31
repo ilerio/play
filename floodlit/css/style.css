@@ -204,12 +204,18 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .sparerow .bar { width: 100%; }
 .sparerow .name small { display: block; color: var(--dim); line-height: 1.1; }
 .sparerow > b { text-align: right; }
+.picks { display: grid; gap: 6px; } .picks.two { grid-template-columns: 1fr 1fr; } .picks.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .picks.three .pick { display: flex; align-items: center; justify-content: center; min-height: 46px; } .plansheet .picks { gap: 4px; } .plansheet .pick { padding: 6px 13px; }
+.plan h3, .plansheet h3 { margin: 12px 0 6px; } .plan > h3:first-child, .plan > .wideplan + div > h3, .plansheet h2 + div > h3:first-child, .plansheet h2 + div > div:first-child > h3 { margin-top: 4px; }
+.plan .lines, .plansheet .lines { margin-top: 10px; } .team .line, .plansheet .line { background: var(--raise); } .team .line:hover, .plansheet .line:hover { background: var(--press); }
+.howline { display: none; grid-column: 1 / -1; gap: 6px; } .howline .value { font-weight: 400; }
+.plansheet { width: min(480px, 100%); }
+@media (max-height: 500px) and (min-width: 700px) { .plansheet.wideways { width: min(780px, 100%); } .wideways > h2 + div { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; align-items: start; } .wideways > h2 + div > div + div > h3 { margin-top: 4px; } .wideways { padding-top: 12px; } .wideways > h2 { margin: 0; font-size: 20px; } .wideways .pick { padding: 1px 13px; line-height: 1.3; } }
 .plan .option { min-height: 44px; padding-left: 2px; }
 .plan .option .value > span { min-width: 118px; font-size: 15px; }
 .plan .option .label { font-size: 15px; }
 .plan .option .label small { font-size: 12px; }
 
-@media (max-width: 1000px) { .team { grid-template-columns: 1fr 1fr; } .teamleft { grid-column: 1 / -1; } }
+@media (max-width: 1000px) { .team { grid-template-columns: minmax(330px, 1.3fr) minmax(210px, 1fr); gap: 12px 24px; } .howline { display: grid; } .team > .plan { display: none; } }
 @media (max-width: 640px) { .team { grid-template-columns: 1fr; } .overlay { padding: 10px; } .sheet { padding: 18px 16px; }
   .sheet:not(.titlesheet) > .actions:not(.column):last-child { bottom: -10px; margin: 8px -16px -18px; padding: 10px 16px 18px; gap: 8px; }
   .sheet > .actions:not(.column):last-child > .primary { flex-basis: 100%; } .sheet > .actions:not(.column):last-child > button { padding: 6px 10px; }

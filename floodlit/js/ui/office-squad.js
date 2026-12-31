@@ -102,14 +102,17 @@
       },
       captain: function () { return q.cap; }, setCaptain: function (id) { q.cap = id; O.keep(); },
       auto: function () { var l = FL.Lineup.pick(P.fit(w, c).map(function (p) { return { def: W.def(p), cond: p.cond, p: p }; }), q.tac.formation); list = { xi: l.xi.map(function (m) { return m ? m.p.id : 0; }), bench: l.bench.map(function (m) { return m.p.id; }) }; keep(); },
-      extra: function () {
-        var plans = w.you.plans;
-        return el('div', el('h3', 'Who picks the side'), UI.choice({ label: 'Before each match', list: [{ v: false, t: 'You' }, { v: true, t: 'Assistant' }], get: function () { return auto; }, set: function (v) { if (v) { q.xi = []; q.bench = []; } else { now(); keep(); } O.fresh(); } }),
-          el('h3', 'Saved line-ups'), plans.length ? el('ul.plans', plans.map(function (x, i) { return el('li', el('button.link', { onclick: function () { q.tac = JSON.parse(JSON.stringify(x.tac)); q.xi = x.xi.slice(); q.bench = x.bench.slice(); q.take = Object.assign({}, x.take); q.cap = pl(x.cap) ? x.cap : q.cap; O.fresh(); UI.toast(x.n + ' is on the board.'); } }, x.n), el('small.dim', x.tac.formation), el('button.link.dim', { onclick: function () { plans.splice(i, 1); O.fresh(); } }, 'Delete')); })) : el('p.dim', 'Keep a few set-ups ready, such as one for away days.'),
-          plans.length < 6 ? el('button.small', { onclick: function () {
-            var n = el('input', { value: q.tac.formation + ' ' + ['', 'defend', 'attack'][q.tac.mentality < 0 ? 1 : q.tac.mentality > 0 ? 2 : 0], maxlength: '24', 'data-first': true });
-            UI.ask({ title: 'Save this line-up', body: el('label.field', 'Name', n), options: [{ t: 'Save', v: true, primary: true }, { t: 'Back', v: false, back: true }] }, function (y) { if (!y) return; now(); plans.push({ n: n.value.trim() || q.tac.formation, tac: JSON.parse(JSON.stringify(q.tac)), xi: list.xi.slice(), bench: list.bench.slice(), take: Object.assign({}, q.take), cap: q.cap }); O.fresh(); });
-          } }, 'Save this line-up') : null);
+      when: 'From the start',
+      saved: function (paint) {
+        var plans = w.you.plans, copy = function (x) { return JSON.parse(JSON.stringify(x)); };
+        function board(x) { q.tac = copy(x.tac); q.xi = x.xi.slice(); q.bench = x.bench.slice(); q.take = Object.assign({}, x.take); q.cap = pl(x.cap) ? x.cap : q.cap; auto = q.xi.length !== 11; list = null; O.keep(); paint(); UI.toast(x.n + ' is on the board.'); }
+        function save() {
+          var plan = FL.Tactics.plan(q.tac), n = el('input', { value: (plan ? plan.name + ' ' : '') + q.tac.formation, maxlength: '24', 'data-first': true });
+          UI.ask({ title: 'Save this line-up', body: el('label.field', 'Name', n), options: [{ t: 'Save', v: true, primary: true }, { t: 'Back', v: false, back: true }] }, function (y) { if (!y) return; now(); plans.push({ n: n.value.trim() || q.tac.formation, tac: copy(q.tac), xi: list.xi.slice(), bench: list.bench.slice(), take: Object.assign({}, q.take), cap: q.cap }); O.keep(); paint(); });
+        }
+        return el('div', UI.choice({ label: 'Who picks the side', list: [{ v: false, t: 'You' }, { v: true, t: 'Assistant' }], get: function () { return auto; }, set: function (v) { if (v) { q.xi = []; q.bench = []; auto = true; list = null; O.keep(); } else { now(); keep(); } paint(); } }),
+          el('h3', 'Saved line-ups'), plans.length ? el('ul.plans', plans.map(function (x, i) { return el('li', el('button.link', { onclick: function () { board(x); } }, x.n), el('small.dim', x.tac.formation), el('button.link.dim', { onclick: function () { plans.splice(i, 1); O.keep(); paint(); } }, 'Delete')); })) : el('p.dim', 'Keep a few set-ups ready, such as one for away days.'),
+          plans.length < 6 ? el('button.small', { onclick: save }, 'Save this line-up') : null);
       }
     };
   }

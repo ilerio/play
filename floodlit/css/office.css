@@ -240,7 +240,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .xi { list-style: none; margin: 0; padding: 0; font-size: 15px; }
 .xi li { display: grid; grid-template-columns: 40px 1fr 30px 46px; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid var(--line); }
 .xi li:first-child { border-top: 0; }
-.page.tactics .team { gap: 28px; } .plan > div:not(.option) > h3 { margin-top: 18px; }
+.page.tactics .team { gap: 14px 28px; } .plansheet .plan > div > .small { margin-bottom: 10px; }
 
 /* ---------- A new career ---------- */
 
@@ -279,7 +279,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 @media (max-width: 1130px) {
   .page { padding: 20px 20px 50px; } .grid th, .grid td { padding-left: 6px; padding-right: 6px; } .grid td.name { min-width: 130px; }
   .split { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; } .mailhead { grid-template-columns: minmax(0, 1fr) auto 78px; } .mailhead .kind { display: none; } .mailhead time { grid-column: 3; } .mailbody { padding-left: 14px; }
-  .page.tactics .team { grid-template-columns: minmax(330px, 1.3fr) minmax(210px, 1fr); } .page.tactics .teamleft { grid-column: auto; } .page.tactics .plan { grid-column: 1 / -1; columns: 2; column-gap: 36px; } .page.tactics .plan > * { break-inside: avoid; } .page.tactics .plan > h3 { break-after: avoid; }
+  .page.tactics .team { grid-template-columns: minmax(330px, 1.3fr) minmax(210px, 1fr); } .page.tactics .howline { display: grid; } .page.tactics .team > .plan { display: none; }
 }
 @media (max-width: 1040px) { .split.even, .cols.lean, .cols.lean.flip { grid-template-columns: minmax(0, 1fr); } .start { grid-template-columns: 1fr 1fr; } .start .clubinfo { grid-column: 1 / -1; } }
 @media (max-width: 940px) {
@@ -293,7 +293,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
   .page { padding: 16px 14px 50px; } .mailhead { grid-template-columns: minmax(0, 1fr) auto; } .mailhead .kind { display: inline; grid-column: 1; grid-row: 1; } .mailhead time { grid-column: 2; grid-row: 1; } .mailhead strong { grid-column: 1 / -1; } .mailbody { padding: 0 12px 16px; }
   .start { grid-template-columns: 1fr; } .playerhead { grid-template-columns: auto minmax(0, 1fr); } .slot { grid-template-columns: 40px minmax(0, 1fr); } .slot > button, .slot > button:only-of-type { grid-column: 1 / -1; justify-self: stretch; } .colours { grid-template-columns: 1fr 1fr; }
 }
-@media (max-width: 640px) { .page.tactics .team { grid-template-columns: minmax(0, 1fr); } .page.tactics .plan { columns: 1; } .grid td.name { min-width: 0; } .cards, .cards.two { grid-template-columns: minmax(0, 1fr); } .cols, .cols.three { grid-template-columns: minmax(0, 1fr); } .fact { grid-template-columns: minmax(84px, 38%) 1fr; } .notes li { grid-template-columns: 96px 1fr; } .tie { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
+@media (max-width: 640px) { .page.tactics .team { grid-template-columns: minmax(0, 1fr); } .grid td.name { min-width: 0; } .cards, .cards.two { grid-template-columns: minmax(0, 1fr); } .cols, .cols.three { grid-template-columns: minmax(0, 1fr); } .fact { grid-template-columns: minmax(84px, 38%) 1fr; } .notes li { grid-template-columns: 96px 1fr; } .tie { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } }
 @media (max-height: 640px) { .rail button { min-height: 34px; } .badge { padding-top: 6px; padding-bottom: 6px; } .badge .crest { height: 34px !important; } .page { padding-top: 16px; } }
 
 /* Lists on a phone: the column a list is for has to be in sight, so the ones

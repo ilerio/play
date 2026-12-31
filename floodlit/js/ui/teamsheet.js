@@ -14,14 +14,17 @@
      profile(man)         optional: open his page
      hold()               optional, goes with profile: remember the side as it is, and return a way back to it
      captain(), setCaptain(id)   optional
-     auto()               optional: pick the side for me */
+     auto()               optional: pick the side for me
+     when                 what to call how bold they are: from the start, or right now
+     live                 a match is on: how bold is on the sheet itself, to be quick
+     saved(paint)         optional: line-ups to keep, and who picks the side */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
   var UI = FL.UI, el = UI.el;
 
   FL.TeamSheet = function (model) {
-    var pick = null, pitch = el('div.pitch'), side = el('div.spare'), info = el('div.maninfo', { 'aria-live': 'polite' }), plan = el('div.plan'), node = el('div.team', el('div.teamleft', pitch, info), side, plan);
+    var pick = null, pitch = el('div.pitch'), side = el('div.spare'), info = el('div.maninfo', { 'aria-live': 'polite' }), plan = el('div.plan.how'), brief = el('div.howline'), node = el('div.team', brief, el('div.teamleft', pitch, info), side, plan);
 
     function list(z) { return z === 'xi' ? model.men() : z === 'bench' ? model.bench() : model.rest(); }
     function same(a, b) { return a && b && a.z === b.z && a.i === b.i; }
@@ -72,7 +75,7 @@
         el('span.pos', man.pos), el('span.name', man.name, man.off || (man.tags && man.tags.length) ? el('small', man.off || man.tags[0]) : null), UI.bar(man.cond, UI.tone(man.cond, 75, 55)), el('b.' + (slot >= 0 ? tone(v, man) : 'mid'), v));
     }
 
-    function paint(at) { UI.redraw(node, draw); if (at) UI.focus(node.querySelector('[data-at="' + at.z + at.i + '"]')); }
+    function paint(at) { UI.redraw(node, draw); again(); if (at) UI.focus(node.querySelector('[data-at="' + at.z + at.i + '"]')); }
     function draw() {
       var men = model.men(), slots = model.slots(), bench = model.bench(), rest = model.rest ? model.rest() : [];
       UI.clear(pitch); UI.clear(side);
@@ -87,35 +90,66 @@
     }
 
     function paintInfo() {
-      var man = pick && list(pick.z)[pick.i], slot = pick && pick.z === 'xi' ? model.slots()[pick.i] : null, r, now, away;
+      var man = pick && list(pick.z)[pick.i], slot = pick && pick.z === 'xi' ? model.slots()[pick.i] : null, now, away;
       UI.clear(info);
       if (!man) { info.append(el('p.dim', 'Pick a man, then pick who or where to swap him with.' + (model.profile ? ' Tap a man twice for his page.' : ''))); if (model.auto) info.append(el('div.actions', el('button', { onclick: function () { model.auto(); pick = null; paint(); } }, 'Pick the best side'))); return; }
       info.append(el('div.infoline', el('strong', man.name), el('span.dim', FL.POS_NAME[man.pos] + (man.alt ? ', also ' + FL.POS_NAME[man.alt].toLowerCase() : '')), el('span.dim', 'Condition ' + Math.round(man.cond) + '%')));
       away = slot && slot[0] !== man.pos; now = model.today(man, slot ? pick.i : -1);
       if (away || now) info.append(el('p.dim', 'Rated ' + model.fit(man, -1) + (away ? ', ' + model.fit(man, pick.i) + ' in this position' : '') + (now ? ', but plays like a ' + now.v + ' today: ' + now.why.join(', ') : '') + '.'));
-      if (slot) {
-        r = FL.Tactics.ROLES[slot[0]];
-        info.append(UI.choice({ label: 'Role', list: r.map(function (q, n) { return { v: n ? q.k : '', t: q.name, say: q.say }; }), get: function () { var k = model.tac().roles[pick.i]; return r.some(function (q, n) { return n && q.k === k; }) ? k : ''; }, set: function (v) { var l = model.tac().roles.slice(); l[pick.i] = v; model.set({ roles: l }); } }));
-      }
       if (model.profile) info.append(el('div.actions', el('button', { onclick: function () { model.profile(man); } }, 'Open his page')));
     }
 
-    function named(list) { return list.map(function (o) { return { v: o.v, t: o.name, say: o.say }; }); }
-    function paintPlan() {
-      var t = model.tac();
-      UI.clear(plan);
-      function pickOne(label, key, list) { return UI.choice({ label: label, list: named(list), get: function () { return model.tac()[key]; }, set: function (v) { var c = {}; c[key] = v; model.set(c); if (key === 'formation') { pick = null; paint(); } } }); }
-      plan.append(el('h3', 'How we play'),
-        UI.choice({ label: 'Formation', list: Object.keys(FL.FORMATIONS).map(function (f) { return { v: f, t: f }; }), get: function () { return t.formation; }, set: function (v) { model.set({ formation: v }); pick = null; paint(); } }),
-        pickOne('Approach', 'mentality', FL.Tactics.MENTALITY), pickOne('Pressing', 'press', FL.Tactics.PRESS), pickOne('Tempo', 'tempo', FL.Tactics.TEMPO), pickOne('Width', 'width', FL.Tactics.WIDTH), pickOne('Style', 'counter', FL.Tactics.STYLE));
-      plan.append(el('h3', 'Set pieces'));
-      [['corner', 'Corners', function (a) { return a.passing; }], ['freekick', 'Free kicks', function (a) { return (a.shooting + a.passing) / 2; }], ['penalty', 'Penalties', function (a) { return a.shooting; }]].forEach(function (q) {
-        var men = model.men(), l = [{ v: -1, t: 'Best available' }];
-        men.forEach(function (m, i) { if (m && i) l.push({ v: i, t: m.name + ' ' + Math.round(q[2](m.attrs)) }); });
-        plan.append(UI.choice({ label: q[1], list: l, get: function () { return model.tac().takers[q[0]]; }, set: function (v) { var k = Object.assign({}, model.tac().takers); k[q[0]] = v; model.set({ takers: k }); } }));
+    /* How the side plays: a plan, a formation, and how bold. All else looks
+       after itself unless you open it. */
+    var T = FL.Tactics;
+    function set(c) { model.set(c); if (c.formation) pick = null; paint(); }
+    function choose(o) { return el('button.pick' + (o.cls || ''), { 'aria-pressed': String(!!o.on), 'data-key': o.key, onclick: o.go }, el('strong', o.t), o.say ? el('span', o.say) : null); }
+    function line(key, t, v, go) { return el('button.line', { 'data-key': key, onclick: go }, el('span', t), el('span.value', v || ''), el('b', '\u203a')); }
+
+    function plans() {
+      var t = model.tac(), p = T.plan(t);
+      return el('div.picks', T.PLANS.map(function (q) { return choose({ on: q === p, key: 'plan-' + q.k, t: q.name, say: q.say, go: function () { set(T.toPlan(model.tac(), q.k)); } }); }), p ? null : choose({ on: true, key: 'plan-own', t: 'As you set it', say: T.words(t), go: function () {} }));
+    }
+    function bold() { return el('div.picks.three', T.NOW.map(function (q) { return choose({ on: T.now(model.tac()) === q.v, key: 'now-' + q.v, t: q.name, go: function () { set(T.toNow(model.tac(), q.v)); } }); })); }
+    function how() { return [el('div', el('h3', 'Plan'), plans()), el('div', el('h3', model.when), bold(), el('div.lines', line('formation', 'Formation', model.tac().formation, shapes), line('more', 'Roles' + (model.saved ? ', set pieces and saved line-ups' : ' and set pieces'), '', more)))]; }
+
+    /* A card over the sheet. It is drawn again whenever something changes. */
+    var open = [];
+    function card(title, body, cls) {
+      var inner = el('div'), box = { draw: function () { UI.clear(inner); [].concat(body()).forEach(function (n) { if (n) inner.append(n); }); } }, shut = function () { open.splice(open.indexOf(box), 1); UI.close(); };
+      box.over = el('div.overlay.over', el('section.sheet.plansheet' + (cls || ''), { role: 'dialog', 'aria-label': title }, el('h2', title), inner, el('div.actions', el('button.primary', { onclick: shut, 'data-back': true, 'data-first': true }, 'Done'))));
+      box.shut = shut; box.draw(); open.push(box); UI.show(box.over, true); return box;
+    }
+    function again() { open.forEach(function (b) { var top = b.over.scrollTop; UI.redraw(b.over, b.draw); b.over.scrollTop = top; }); }
+
+    function shapes() {
+      var box = card('Formation', function () { return el('div.picks.two', Object.keys(FL.FORMATIONS).map(function (f) { return choose({ on: model.tac().formation === f, key: 'f-' + f, t: f, go: function () { if (model.tac().formation !== f) set({ formation: f }); box.shut(); } }); })); });
+    }
+
+    function more() {
+      card('Roles and set pieces', function () {
+        var men = model.men(), slots = model.slots(), l = [];
+        if (model.saved) l.push(model.saved(paint));
+        l.push(el('h3', 'Set pieces'));
+        [['corner', 'Corners', function (a) { return a.passing; }], ['freekick', 'Free kicks', function (a) { return (a.shooting + a.passing) / 2; }], ['penalty', 'Penalties', function (a) { return a.shooting; }]].forEach(function (q) {
+          var who = [{ v: -1, t: 'Best available' }];
+          men.forEach(function (m, i) { if (m && i) who.push({ v: i, t: m.name + ' ' + Math.round(q[2](m.attrs)) }); });
+          l.push(UI.choice({ label: q[1], list: who, get: function () { return model.tac().takers[q[0]]; }, set: function (v) { var k = Object.assign({}, model.tac().takers); k[q[0]] = v; model.set({ takers: k }); } }));
+        });
+        if (model.captain) l.push(UI.choice({ label: 'Captain', list: men.filter(Boolean).map(function (m) { return { v: m.id, t: m.name }; }), get: model.captain, set: model.setCaptain }));
+        l.push(el('h3', 'Roles'));
+        men.forEach(function (m, i) {
+          if (!m) return; var r = T.ROLES[slots[i][0]];
+          l.push(UI.choice({ label: slots[i][4] + ' ' + m.name, list: r.map(function (q, n) { return { v: n ? q.k : '', t: q.name, say: q.say }; }), get: function () { var k = model.tac().roles[i]; return r.some(function (q, n) { return n && q.k === k; }) ? k : ''; }, set: function (v) { var a = model.tac().roles.slice(); a[i] = v; model.set({ roles: a }); } }));
+        });
+        return el('div.plan', l);
       });
-      if (model.captain) plan.append(UI.choice({ label: 'Captain', list: model.men().filter(Boolean).map(function (m) { return { v: m.id, t: m.name }; }), get: model.captain, set: model.setCaptain }));
-      if (model.extra) plan.append(model.extra());
+    }
+
+    function told() { var t = model.tac(), p = T.plan(t), n = T.now(t); return [p ? p.name : 'As you set it', n ? T.NOW[n + 1].name.toLowerCase() : '', t.formation].filter(Boolean).join(', '); }
+    function paintPlan() {
+      UI.clear(plan); plan.append.apply(plan, [el('h3.wideplan', 'How we play')].concat(how()));
+      UI.clear(brief); brief.append(line('how', 'How we play', told(), function () { card('How we play', how, '.wideways'); })); if (model.live) brief.append(bold());
     }
 
     paint();
@@ -154,7 +188,7 @@
     function man(m) { return m && { id: m.def.id, name: m.def.last, num: m.def.num, pos: m.def.pos, alt: m.def.alt, attrs: m.def.attrs, cond: m.cond, src: m, tags: m.yellow ? ['Booked'] : m.goals ? [UI.count(m.goals, 'goal')] : [] }; }
     function there(m, i) { return i < 0 ? [m.pos] : s.slots[i]; }
     return {
-      kit: kit, keeper: keeper,
+      kit: kit, keeper: keeper, when: 'Right now', live: true,
       slots: function () { return s.slots; }, men: function () { return s.men.map(man); }, bench: function () { return s.bench.map(man); },
       fit: function (m, i) { return FL.Lineup.rating(m.src.def, there(m, i)); },
       today: function (m, i) { return FL.Lineup.today(m.src.def, m.src.cond, there(m, i)); },

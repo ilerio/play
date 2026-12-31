@@ -71,13 +71,35 @@
     return { formation: formation || '4-4-2', mentality: 0, press: 0, tempo: 0, width: 0, counter: 0, roles: ['', '', '', '', '', '', '', '', '', '', ''], takers: { corner: -1, freekick: -1, penalty: -1 } };
   };
 
-  /* What a computer manager starts with, from his club's style. */
-  T.forStyle = function (style, formation) {
-    var t = T.create(formation);
-    if (style === 'possession') { t.tempo = -1; t.width = 1; }
-    else if (style === 'pressing') { t.press = 1; t.tempo = 1; }
-    else if (style === 'counter') { t.counter = 1; t.mentality = -1; }
-    else if (style === 'direct') { t.tempo = 1; t.width = -1; }
-    return t;
+  /* The plans: one choice in place of the settings above. A club's style is
+     the plan its computer manager starts with. */
+  T.PLANS = [
+    { k: 'balanced', name: 'Balanced', say: 'A bit of everything.' },
+    { k: 'possession', name: 'Keep the ball', say: 'Patient and wide. Fewer attacks, better ones.', tempo: -1, width: 1 },
+    { k: 'pressing', name: 'Press them', say: 'Win it back high up. Tiring.', press: 1, tempo: 1 },
+    { k: 'counter', name: 'Hit on the break', say: 'Wait, then go. Good against sides that attack.', counter: 1, mentality: -1 },
+    { k: 'direct', name: 'Get it forward', say: 'Quick and through the middle.', tempo: 1, width: -1 }
+  ];
+  /* How bold, on top of the plan. */
+  T.NOW = [{ v: -1, name: 'Defend' }, { v: 0, name: 'Normal' }, { v: 1, name: 'Attack' }];
+  var PARTS = ['press', 'tempo', 'width', 'counter'];
+
+  /* The plan a side plays, or null for settings from before there were plans
+     that are none of them. Those are kept until a plan is picked. */
+  T.plan = function (t) { return T.PLANS.filter(function (p) { return PARTS.every(function (k) { return (p[k] || 0) === (t[k] || 0); }); })[0] || null; };
+  T.now = function (t) { var p = T.plan(t), d = (t.mentality || 0) - (p && p.mentality || 0); return d < 0 ? -1 : d > 0 ? 1 : 0; };
+  /* What to change for another plan, or to be bolder or safer with this one. */
+  T.toPlan = function (t, k) {
+    var p = T.PLANS.filter(function (q) { return q.k === k; })[0] || T.PLANS[0], c = { mentality: (p.mentality || 0) + T.now(t) };
+    PARTS.forEach(function (q) { c[q] = p[q] || 0; });
+    return c;
   };
+  T.toNow = function (t, v) { var p = T.plan(t); return { mentality: (p && p.mentality || 0) + v }; };
+  /* Settings that are no plan, in words. */
+  T.words = function (t) {
+    var l = [[T.PRESS, t.press], [T.TEMPO, t.tempo], [T.WIDTH, t.width], [T.STYLE, t.counter]].filter(function (q) { return q[1]; }).map(function (q) { return q[0].filter(function (o) { return o.v === q[1]; })[0].name.toLowerCase(); }).join(', ');
+    return l ? l[0].toUpperCase() + l.slice(1) + '.' : '';
+  };
+
+  T.forStyle = function (style, formation) { var t = T.create(formation); return Object.assign(t, T.toPlan(t, style)); };
 })(typeof window !== 'undefined' ? window : globalThis);
