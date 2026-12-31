@@ -170,8 +170,8 @@
       b('Let him go', function () { O.letGo(p, UI.close); });
     } else if (c >= 0 && mine) {
       if (!p.loan) {
-        b('Talk to him', function () { O.talk(p.id); }, P.canTalk(w, p) ? '' : 'You spoke to him lately. Give it a few days.', true);
-        b('New contract', function () { O.terms(p, null); }, p.off > w.day ? 'He will not discuss it until ' + W.when(p.off) + '.' : '');
+        if (p.want) b('Talk to him', function () { O.talk(p.id); }, P.canTalk(w, p) ? '' : 'You spoke to him lately. Give it a few days.', true);
+        b('New contract', function () { O.terms(p, null); }, p.off > w.day ? 'He will not discuss it until ' + W.when(p.off) + '.' : '', !p.want);
         b('Sell or lend', function () { O.sell(p); });
         if (W.mine(w).cap !== p.id) b('Make him captain', function () { W.mine(w).cap = p.id; UI.toast(p.l + ' has the armband.'); O.fresh(); });
       }

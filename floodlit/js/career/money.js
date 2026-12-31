@@ -229,8 +229,9 @@
   Y.goals = function (w) {
     var q = W.mine(w), l = Y.aims(w, q.div), n = Y.rank(w, q.id) + 1, at = 0, out = [];
     while (at < l.length - 1 && n > l[at][0]) at++;
-    [-1, 0, 1].forEach(function (b) { var i = clamp(at - b, 0, l.length - 1), g = { bold: b, place: l[i][0], t: l[i][1], b: Y.budget(w, q.id, b) }; if (!out.some(function (o) { return o.place === g.place; })) out.push(g); });
-    return out;
+    // where there is nothing lower to aim for, the lowest is what they expect
+    [0, -1, 1].forEach(function (b) { var i = clamp(at - b, 0, l.length - 1), g = { bold: b, place: l[i][0], t: l[i][1], b: Y.budget(w, q.id, b) }; if (!out.some(function (o) { return o.place === g.place; })) out.push(g); });
+    return out.sort(function (a, b) { return a.bold - b.bold; });
   };
   Y.setGoal = function (w, g) { var q = W.mine(w); w.you.goal = { place: g.place, bold: g.bold, t: g.t, s: W.season(w), cup: q.rep > 72 ? 3 : q.rep > 62 ? 2 : 1 }; q.bill = Math.max(g.b.bill, Y.wages(w, q.id)); q.fees = g.b.fees + (q.spon && q.spon.now && q.spon.on >= W.season(w) * W.YEAR ? q.spon.now : 0); w.you.conf = clamp(w.you.conf + [3, 0, -2][g.bold + 1], 30, 90); };
 

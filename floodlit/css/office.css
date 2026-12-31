@@ -154,10 +154,14 @@ select { padding-right: 6px; }
 .mailbody .actions { margin-top: 14px; }
 .mailbody .actions button { flex: none; min-height: 40px; }
 .said { font-weight: 600; }
-.fx { display: flex; gap: 16px; margin: 0; }
 .bigopts { display: grid; gap: 8px; margin-top: 12px; }
 .bigopt { padding: 11px 15px; border: 0; background: var(--raise); text-align: left; }
 .bigopt:hover:not(:disabled) { background: var(--press); }
+.picks { display: grid; gap: 4px; } .mailbody .picks + h3 { margin-top: 14px; }
+.pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; min-height: 40px; padding: 8px 13px; border: 0; background: var(--raise); text-align: left; }
+.pick:hover { background: var(--press); } .pick strong { font-weight: 600; } .pick b { color: var(--dim); font-weight: 400; font-size: 15px; white-space: nowrap; }
+.pick span { grid-column: 1 / -1; color: var(--dim); font-size: 14px; }
+.pick[aria-pressed=true] { background: rgba(255, 216, 74, .16); box-shadow: inset 3px 0 0 var(--lamp); } .pick[aria-pressed=true] b { color: var(--good); }
 .bigopt strong { display: block; font-weight: 600; }
 .bigopt span { color: var(--dim); font-size: 15px; } .bigopt .offer span { display: block; } .bigopt .offer b { color: var(--good); font-weight: 600; }
 .versus .side .run { margin-top: 4px; }
@@ -313,12 +317,12 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 @media (max-width: 400px) { .v-now th, .v-now td { padding-left: 3px; padding-right: 3px; } }
 @media (max-width: 380px) { .grid th, .grid td { padding-left: 3px; padding-right: 3px; } .t-club .k-pos { display: none; } }
 @media (max-width: 380px) { .v-now th, .v-now td { padding-left: 2px; padding-right: 2px; } }
+@media (max-width: 400px) { .v-now .k-name, .v-now .name { padding-left: 0; } .v-now .k-mor { padding-right: 0; } }
 @media (max-width: 900px) { .t-find .k-hope, .t-short .k-hope, .t-find .k-until, .t-short .k-until, .t-hist .k-b3, .t-hist .k-d { display: none; } }
 
 /* A phone held upright (UI.narrow): the club and the date on top, on with the
    calendar and five places at the bottom. The gap between those two is there
    because a day that has gone cannot be had back. */
-.bigopt .fx { flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; } .bigopt .fx .good { color: var(--good); } .bigopt .fx .bad { color: var(--bad); }
 .phone.office { grid-template: "top" auto "page" minmax(0, 1fr) "go" auto "rail" auto / minmax(0, 1fr); }
 .phone .badge { padding: 5px 14px 5px 10px; } .phone .badge small { display: block; line-height: 1.2; }
 .phone .when { grid-row: 1; grid-column: 2; min-width: 0; padding: 0 10px; } .phone .when small { display: none; }

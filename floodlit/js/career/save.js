@@ -23,6 +23,23 @@
         put('Your sponsor pays more now', was.n + ' pay after every match from today: ' + FL.Market.cash(q.spon.per) + (q.spon.win ? ', and ' + FL.Market.cash(q.spon.win) + ' for every win. Finish ' + Y.nth(q.spon.at) + ' or better for another ' + FL.Market.cash(q.spon.end) : '') + '. That is more than before' + (q.spon.win ? ', and what wins and the finish bring is yours to spend on players.' : '.'));
       }
       put('Three divisions from next season', 'The league splits when this season is over: twelve clubs in the First Division, ten in the Second and ten in a new Third. You are in the ' + C.SHORT['L' + q.div] + '. ' + (q.div ? 'The top two go up, places three to six stay, and seventh or lower starts next season in the Third Division.' : 'The top ten stay, and the bottom six start next season in the Second Division.') + ' From then on two go up and two come down between neighbours.');
+    },
+    // no press any more, talks only with a man who wants to leave, and one card for the target and the sponsor
+    2: function (w) {
+      var you = w.you, goal = 0, o = null, id;
+      w.news = w.news.filter(function (m) {
+        var a = m.act;
+        if (m.k === 'press') return false;
+        if (!a) return true;
+        if (a.k === 'talk' && !(w.players[a.id] && w.players[a.id].want)) delete m.act;
+        if (a.k !== 'goal' && a.k !== 'spon') return true;
+        if (!m.done) { if (a.k === 'goal') goal = 1; else o = a.o; return false; }
+        if (m.said) m.said = a.k === 'goal' ? 'Your target: ' + m.said.charAt(0).toLowerCase() + m.said.slice(1) + '.' : m.said + ' are on the shirts.';
+        delete m.act; return true;
+      });
+      if (you.club >= 0 && (goal || o)) FL.News.put(w, { k: 'board', h: 'Before the season starts', t: goal && o ? 'The board want your target, and the shirts need a sponsor.' : goal ? 'The board want your target.' : 'The shirts need a sponsor.', c: you.club, act: { k: 'start', goal: goal, o: o }, stop: 1, must: 1 });
+      delete you.bet; delete you.said; delete you.asked; delete you.askedOn;
+      for (id in w.players) delete w.players[id].spur;
     }
   };
   S.fresh = function (w) { while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };

@@ -20,18 +20,26 @@
     w.clubs.forEach(function (q) { var b = Y.budget(w, q.id); q.bill = Math.max(b.bill, Y.wages(w, q.id) * 1.02); q.fees = b.fees; if (q.id !== w.you.club) M.sort(w, q.id); });
     if (o.club >= 0) { w.you.club = -1; w.you.rep = Math.round(w.clubs[o.club].rep * 0.75); Y.join(w, o.club); }
     C.begin(w);
-    if (o.club >= 0) { N.put(w, { k: 'board', h: 'Welcome to ' + W.name(w, o.club), t: 'The office is yours, ' + w.you.f + '. The season starts on ' + W.when(C.LEAGUE[0]) + '. Until then you have two friendlies and an open transfer window.', c: o.club }); K.boardroom(w); }
+    if (o.club >= 0) K.boardroom(w, 'Welcome to ' + W.name(w, o.club), 'The office is yours, ' + w.you.f + '. The season starts on ' + W.when(C.LEAGUE[0]) + '. Until then you have two friendlies and an open transfer window.');
     return w;
   };
 
-  /* The two decisions a season opens with. */
-  K.boardroom = function (w) {
-    var q = W.mine(w), r = W.rng(w);
-    N.put(w, { k: 'board', h: 'The board want your target', t: 'They need to know what to expect this season. Aim higher and they will back you with more money, and expect more for it.', act: { k: 'goal' }, stop: 1, must: 1 });
-    if (!q.spon || q.spon.yrs < 1) { var s = Y.sponsors(w, r); N.put(w, { k: 'money', h: 'Pick a shirt sponsor', t: (q.spon && q.spon.ok ? q.spon.n + ' want to stay, and two others want their place. ' : 'Three companies want their name on the front. ') + 'They pay after every match except friendlies. Anything on top of that goes straight into what you can spend on fees.', act: { k: 'spon', o: s }, stop: 1, must: 1 }); }
+  /* The one card a season opens with: what has changed, your target, and a
+     sponsor if you need one. The calendar waits for it. */
+  K.boardroom = function (w, h, t) {
+    var q = W.mine(w), need = !q.spon || q.spon.yrs < 1;
+    return N.put(w, { k: 'board', h: h, t: t, c: q.id, act: { k: 'start', goal: 1, o: need ? Y.sponsors(w, W.rng(w)) : null }, stop: 1, must: 1 });
   };
-  K.pickGoal = function (w, m, g) { Y.setGoal(w, g); m.done = 1; m.said = g.t; };
-  K.pickSponsor = function (w, m, i) { Y.sign(w, m.act.o[i]); m.done = 1; m.said = m.act.o[i].n; };
+  /* What there will be for fees with that target and that sponsor: what a
+     sponsor pays on signing comes on top. */
+  K.funds = function (w, g, s) { return Math.max(0, Math.min(g.b.fees, Y.can(w, w.you.club)) + (s && s.now || 0)); };
+  /* Your answer: a target out of Y.goals, and which of the sponsors. */
+  K.start = function (w, m, g, i) {
+    var s = m.act.o && m.act.o[i];
+    if (s) Y.sign(w, s);
+    if (m.act.goal) Y.setGoal(w, g);
+    m.done = 1; m.said = (m.act.goal ? 'Your target: ' + g.t.charAt(0).toLowerCase() + g.t.slice(1) + '. ' : '') + (s ? s.n + ' are on the shirts.' : '');
+  };
 
   /* ---------- Teams ---------- */
 
@@ -111,9 +119,9 @@
       q = Y.paid(w, rep.score[k] > rep.score[1 - k]);
     }
     f.mine = { at: f.at, top: best(rep, k), you: k, st: rep.stats.map(function (s) { return [s.poss, s.chances, s.shots, s.onTarget, s.corners, s.yellows + s.reds]; }), men: rep.men[k].map(function (m) { return [m.id, m.last, m.pos, m.mins, m.rating, m.goals, m.assists, m.came, m.went, m.red ? 2 : m.yellow ? 1 : 0]; }) };
-    var said = N.settle(w, f, res), opp = W.name(w, k ? f.h : f.a), line = function (s) { return Math.max(s[0], s[1]) + '\u2013' + Math.min(s[0], s[1]); };
+    var opp = W.name(w, k ? f.h : f.a), line = function (s) { return Math.max(s[0], s[1]) + '\u2013' + Math.min(s[0], s[1]); };
     // the winner's goals come first, wherever it was played
-    N.put(w, { k: 'match', h: (res > 0 ? 'Won ' : res < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : line(rep.score)) + (k ? ' at ' : ' against ') + opp, t: C.SHORT[f.c] + (C.roundName(f) ? ', ' + C.roundName(f).toLowerCase() : '') + '. ' + (f.p ? 'It finished ' + line(rep.score) + ', then ' + line(f.p) + ' on penalties. ' : '') + f.at.toLocaleString('en-GB') + ' watched. ' + (f.mine.top ? f.mine.top[1] + ' was your best man with ' + f.mine.top[2].toFixed(1) + '. ' : '') + (q ? W.mine(w).spon.n + ' paid ' + M.cash(q[0]) + (q[1] ? ', and ' + M.cash(q[1]) + ' for the win' : '') + '. ' : '') + said, act: { k: 'result', id: f.i }, read: 1 });
+    N.put(w, { k: 'match', h: (res > 0 ? 'Won ' : res < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : line(rep.score)) + (k ? ' at ' : ' against ') + opp, t: C.SHORT[f.c] + (C.roundName(f) ? ', ' + C.roundName(f).toLowerCase() : '') + '. ' + (f.p ? 'It finished ' + line(rep.score) + ', then ' + line(f.p) + ' on penalties. ' : '') + f.at.toLocaleString('en-GB') + ' watched. ' + (f.mine.top ? f.mine.top[1] + ' was your best man with ' + f.mine.top[2].toFixed(1) + '. ' : '') + (q ? W.mine(w).spon.n + ' paid ' + M.cash(q[0]) + (q[1] ? ', and ' + M.cash(q[1]) + ' for the win' : '') + '. ' : ''), act: { k: 'result', id: f.i }, read: 1 });
     tell(w, news);
   };
   function best(rep, k) { var b = null; rep.men[k].forEach(function (m) { if (!b || m.rating > b.rating) b = m; }); return b ? [b.id, b.last, b.rating] : null; }
@@ -128,19 +136,19 @@
   function tell(w, list) {
     list.forEach(function (q) {
       var p = q.p, n = W.full(p), m = { p: p.id };
-      if (q.k === 'hurt') Object.assign(m, { k: 'injury', h: p.l + ' is out for ' + P.back(w, p), t: n + ' has a ' + p.inj.n.toLowerCase() + '. The physio says ' + P.back(w, p) + '.', stop: 1 });
+      if (q.k === 'hurt') Object.assign(m, { k: 'injury', h: p.l + ' is out for ' + P.back(w, p), t: n + ' has a ' + p.inj.n.toLowerCase() + '. The physio says ' + P.back(w, p) + '.' });
       else if (q.k === 'ban') Object.assign(m, { k: 'injury', h: p.l + ' is banned', t: n + ' misses ' + (q.n === 1 ? 'the next match' : 'the next ' + q.n + ' matches') + ' for ' + (q.why === 'sent off' ? 'being sent off' : q.why) + '.' });
       else if (q.k === 'kept') Object.assign(m, { k: 'mood', h: 'Promise kept', t: n + ' got the starts you promised him, and he has not forgotten who gave them to him.' });
-      else if (q.k === 'broke') Object.assign(m, { k: 'mood', h: p.l + ' says you lied to him', t: 'You promised ' + n + ' five starts in eight. There are not enough matches left to do it. He is furious, and the others have heard.', act: { k: 'talk', id: p.id }, stop: 1 });
+      else if (q.k === 'broke') Object.assign(m, { k: 'mood', h: p.l + ' says you lied to him', t: 'You promised ' + n + ' five starts in eight. There are not enough matches left to do it. He is furious, and the others have heard.' });
       else if (q.k === 'want') Object.assign(m, { k: 'mood', h: p.l + ' wants to leave', t: n + ' has asked for a move. ' + (p.want ? p.want + '.' : ''), act: { k: 'talk', id: p.id }, stop: 1 });
-      else if (q.k === 'moan') Object.assign(m, { k: 'mood', h: p.l + ' is unhappy', t: moan(w, p), act: { k: 'talk', id: p.id }, stop: 1 });
+      else if (q.k === 'moan') Object.assign(m, { k: 'mood', h: p.l + ' is unhappy', t: moan(w, p) });
       else if (q.k === 'calm') Object.assign(m, { k: 'mood', h: p.l + ' wants to stay after all', t: 'Things look better to ' + n + ' now. He has dropped his request to leave.' });
       else if (q.k === 'learnt') Object.assign(m, { k: 'train', h: p.l + ' has learnt a new position', t: n + ' can now play as a ' + FL.POS_NAME[p.alt].toLowerCase() + ' too.' });
       else return;
       N.put(w, m);
     });
   }
-  function moan(w, p) { var r = P.reasons(w, p).filter(function (q) { return q.v < 0; }).sort(function (a, b) { return a.v - b.v; })[0]; return W.full(p) + ' knocks on your door. ' + (r ? r.t + '.' : 'He is not himself.') + ' A word from you might help.'; }
+  function moan(w, p) { var r = P.reasons(w, p).filter(function (q) { return q.v < 0; }).sort(function (a, b) { return a.v - b.v; })[0]; return W.full(p) + ' is not himself. ' + (r ? r.t + '. ' : '') + 'If nothing changes he may ask to leave.'; }
 
   /* ---------- One day ---------- */
 
@@ -168,7 +176,7 @@
       } else {
         w.you.cups = w.you.cups || [];
         if (e.c === you) { w.you.cups.push([W.season(w), e.k === 'cup' ? 'Copper Cup' : 'Meridian Cup', you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; }
-        N.put(w, { k: 'award', h: W.name(w, e.c) + ' win the ' + (e.k === 'cup' ? 'Copper Cup' : 'Meridian Cup'), t: e.c === you ? 'Your name goes on the trophy. The town will be up all night.' : 'They beat ' + W.name(w, e.k === 'cup' ? w.cup.lost : w.mer.lost) + ' in the final.', c: e.c, stop: e.c === you ? 1 : 0 });
+        N.put(w, { k: 'award', h: W.name(w, e.c) + ' win the ' + (e.k === 'cup' ? 'Copper Cup' : 'Meridian Cup'), t: e.c === you ? 'Your name goes on the trophy. The town will be up all night.' : 'They beat ' + W.name(w, e.k === 'cup' ? w.cup.lost : w.mer.lost) + ' in the final.', c: e.c });
       }
     });
     if (s === C.LAST) N.put(w, champions(w));
@@ -182,7 +190,7 @@
       else if (C.stakes(w, d).old) says.push('The Third Division starts next season with ' + all(1, 2) + '.');
     });
     C.divs(w).map(function (d) { return [C.table(w, 'L' + d)[0], C.SHORT['L' + d]]; }).forEach(function (q) { if (q[0].c === you) { w.you.cups.push([W.season(w), q[1], you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; } });
-    return { k: 'award', h: n(t[0]) + ' are champions', t: n(t[0]) + ' finish top of the First Division, ' + (t[0].pts - t[1].pts) + ' points ahead of ' + n(t[1]) + '. ' + says.join(' '), c: t[0].c, stop: you >= 0 ? 1 : 0 };
+    return { k: 'award', h: n(t[0]) + ' are champions', t: n(t[0]) + ' finish top of the First Division, ' + (t[0].pts - t[1].pts) + ' points ahead of ' + n(t[1]) + '. ' + says.join(' '), c: t[0].c };
   }
 
   /* Too few men to see a season through: the assistant signs whoever he can. */
@@ -201,7 +209,7 @@
 
   /* Overnight, and into the next morning. */
   K.morning = function (w) {
-    var before = w.nn, s, you, f, left, r;
+    var before = w.nn, s, you, left;
     w.day++; w.noon = 0; s = W.sday(w); you = w.you.club;
     if (s === 0) K.rollover(w);
     P.daily(w).forEach(function (q) { N.put(w, { k: 'injury', h: q.p.l + ' is fit again', t: W.full(q.p) + ' is back in training after his ' + q.n.toLowerCase() + '. He will need a few days to get his legs back.', p: q.p.id }); });
@@ -213,7 +221,7 @@
     w.deals.forEach(function (d) {
       var p = w.players[d.p];
       if (!p) { d.st = 'off'; return; }
-      if (d.st === 'sent' && w.day >= d.due) { M.answer(w, d); N.put(w, { k: 'move', h: d.st === 'yes' ? W.name(w, d.sell) + ' accept your offer for ' + p.l : d.st === 'counter' ? W.name(w, d.sell) + ' want more for ' + p.l : W.name(w, d.sell) + ' turn you down over ' + p.l, t: d.say, p: p.id, act: { k: 'deal', id: d.i }, stop: 1 }); }
+      if (d.st === 'sent' && w.day >= d.due) { M.answer(w, d); N.put(w, { k: 'move', h: d.st === 'yes' ? W.name(w, d.sell) + ' accept your offer for ' + p.l : d.st === 'counter' ? W.name(w, d.sell) + ' want more for ' + p.l : W.name(w, d.sell) + ' turn you down over ' + p.l, t: d.say, p: p.id, act: { k: 'deal', id: d.i }, stop: d.st === 'no' ? 0 : 1 }); }
       else if (d.st === 'in' && w.day > d.due) { d.st = 'off'; N.done(w, 'bid', d.i); }
       else if ((d.st === 'yes' || d.st === 'counter') && w.day > d.due) d.st = 'off';
     });
@@ -244,9 +252,6 @@
       N.put(w, { k: 'scout', h: (q.done ? 'Full report on ' : 'Scouting so far: ') + W.full(q.p), t: M.verdict(w, q.p) + M.interest(w, q.p, you).t + (q.done ? ' ' + q.s.n + ' goes back to what he was doing.' : ' ' + q.s.n + ' is still watching him.'), p: q.p.id, stop: q.done ? 1 : 0, act: { k: 'player', id: q.p.id } });
     });
 
-    // the press turn up the day before a match
-    if (you >= 0) { f = C.next(w, you); if (f && f.d === w.day + 1) N.press(w, f); }
-    r = null;
     return w.news.some(function (m) { return m.i >= before && m.stop; }) ? { k: 'news' } : null;
   };
   /* What a youth scout writes home, and what becomes of the boys he found. */
@@ -272,7 +277,7 @@
     var you = w.you.club, done, b, n = W.sday(w);
     tell(w, P.weekly(w));
     done = Y.weekly(w);
-    done.forEach(function (x) { var t = Y.WORKS.filter(function (q) { return q.k === x.k; })[0].t; N.put(w, { k: 'money', h: t + ' work finished', t: x.k === 'seats' ? 'The ground now holds ' + x.to.toLocaleString('en-GB') + '.' : 'It is now level ' + x.to + ' of 10.', stop: 1, act: { k: 'go', to: 'club' } }); });
+    done.forEach(function (x) { var t = Y.WORKS.filter(function (q) { return q.k === x.k; })[0].t; N.put(w, { k: 'money', h: t + ' work finished', t: x.k === 'seats' ? 'The ground now holds ' + x.to.toLocaleString('en-GB') + '.' : 'It is now level ' + x.to + ' of 10.', act: { k: 'go', to: 'club' } }); });
     P.academy(w);
     M.renew(w);
     if (w.day % 28 === 7) w.clubs.forEach(function (c) { if (c.id !== you) M.sort(w, c.id); });
@@ -300,7 +305,7 @@
   };
   /* Somebody always needs a manager. */
   K.offers = function (w) { var l = Y.suitors(w, 3, true); N.put(w, { k: 'job', h: 'Who will you work for?', t: 'These clubs would have you. You can also wait and see what comes up.', act: { k: 'jobs', o: l }, stop: 1, must: 1 }); };
-  K.take = function (w, c) { var was = w.you.club; w.news.forEach(function (m) { if (m.act && !m.done && m.act.k !== 'result') { m.done = 1; if (m.act.k === 'jobs' || m.act.k === 'job') m.act.took = c; } }); Y.join(w, c); N.put(w, { k: 'board', h: 'Welcome to ' + W.name(w, c), t: (was >= 0 ? 'You leave ' + W.name(w, was) + ' behind. ' : '') + 'The players are waiting to meet you.', c: c, stop: 1 }); K.boardroom(w); };
+  K.take = function (w, c) { var was = w.you.club; w.news.forEach(function (m) { if (m.act && !m.done && m.act.k !== 'result') { m.done = 1; if (m.act.k === 'jobs' || m.act.k === 'job') m.act.took = c; } }); Y.join(w, c); K.boardroom(w, 'Welcome to ' + W.name(w, c), (was >= 0 ? 'You leave ' + W.name(w, was) + ' behind. ' : '') + 'The players are waiting to meet you.'); };
   K.wait = function (w, m) { m.done = 1; };
 
   /* ---------- The end of a season ---------- */
@@ -357,8 +362,7 @@
     if (y.retired.length) lines.push('Retired: ' + y.retired.map(function (p) { return p.l; }).join(', ') + '.');
     if (y.kids.length) lines.push('Too old for the academy: ' + y.kids.map(function (p) { return p.l; }).join(', ') + '.');
     back = back.filter(function (p) { return p.club === you; }); if (back.length) lines.push('Back from loan: ' + back.map(function (p) { return p.l; }).join(', ') + '.');
-    N.put(w, { k: 'board', h: 'A new season: ' + W.label(W.season(w)), t: 'You are in the ' + C.SHORT['L' + w.clubs[you].div] + '. ' + lines.join(' '), stop: 1, act: { k: 'go', to: 'squad' } });
-    if (W.squad(w, you).length < M.MIN) N.put(w, { k: 'board', h: 'You only have ' + W.squad(w, you).length + ' players', t: 'You need at least ' + M.MIN + ' by the first league match on ' + W.when(w.day + C.LEAGUE[0]) + '. After that your assistant will sign whoever he can find.', stop: 1, act: { k: 'go', to: 'market' } });
-    K.boardroom(w);
+    if (W.squad(w, you).length < M.MIN) lines.push('You only have ' + FL.count(W.squad(w, you).length, 'player') + ', and need ' + M.MIN + ' by the first league match on ' + W.when(w.day + C.LEAGUE[0]) + '. After that your assistant signs whoever he can find.');
+    K.boardroom(w, 'A new season: ' + W.label(W.season(w)), 'You are in the ' + C.SHORT['L' + w.clubs[you].div] + '. ' + lines.join(' '));
   };
 })(typeof window !== 'undefined' ? window : globalThis);

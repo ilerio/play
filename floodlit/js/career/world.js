@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 2;
+  W.VERSION = 3;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 
@@ -217,7 +217,7 @@
     var r = new FL.Rng('world:' + o.seed), c, i, w, n;
     w = {
       v: W.VERSION, seed: String(o.seed), rng: r.s, day: 0, noon: 0, nid: 1, nn: 1, level: o.level === undefined ? 1 : o.level,
-      you: { f: o.first || 'Alex', l: o.last || 'Marsh', look: o.look || { skin: 1, hair: 1, style: 0 }, club: o.club === undefined ? -1 : o.club, since: 0, rep: 40, conf: 60, goal: null, warn: 0, st: { p: 0, w: 0, d: 0, l: 0 }, spells: [], cups: [], know: {}, scouts: [], stars: [], plans: [], offers: [], said: -9 },
+      you: { f: o.first || 'Alex', l: o.last || 'Marsh', look: o.look || { skin: 1, hair: 1, style: 0 }, club: o.club === undefined ? -1 : o.club, since: 0, rep: 40, conf: 60, goal: null, warn: 0, st: { p: 0, w: 0, d: 0, l: 0 }, spells: [], cups: [], know: {}, scouts: [], stars: [], plans: [], offers: [] },
       clubs: [], players: {}, fx: [], cup: null, mer: null, news: [], deals: [], owed: [], hist: [], rec: {}, best: []
     };
     for (i = 0; i < FL.CLUBS.length; i++) {

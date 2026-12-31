@@ -138,7 +138,7 @@
     if (!f) return C.window(w) ? 'Window shuts in ' + UI.count(C.shuts(w), 'day') : 'No match fixed';
     n = f.d - w.day; return (f.h === c ? 'v ' : 'at ') + W.name(w, f.h === c ? f.a : f.h) + (n ? n === 1 ? ' tomorrow' : ' in ' + n + ' days' : ' today');
   };
-  O.nextWord = function () { var w = O.w; return O.busy ? 'Stop' : N.must(w).length ? 'Answer first' : K.mine(w) ? 'Match day' : 'Continue'; };
+  O.nextWord = function () { var w = O.w; return O.busy ? 'Stop' : O.opened() ? O.startWord() : N.must(w).length ? 'Answer first' : K.mine(w) ? 'Match day' : 'Continue'; };
 
   function top() {
     var w = O.w, c = w.you.club, q = W.mine(w), k = c >= 0 && W.club(w, c);
@@ -202,6 +202,7 @@
   O.next = function () {
     var w = O.w, m = N.must(w)[0];
     if (O.busy) { O.busy = false; return; }
+    if (O.opened()) { O.start(m); return; }
     if (m) { O.read(m.i); return; }
     if (K.mine(w)) { O.matchday(); return; }
     O.busy = true; O.mark = w.nn; if (O.see.home) O.see.home.m = 0; O.paint(); setTimeout(tick, 30);

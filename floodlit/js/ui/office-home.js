@@ -3,14 +3,14 @@
 (function (root) {
   'use strict';
   var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, O = FL.Office;
-  var KIND = { board: 'Board', match: 'Match', move: 'Transfers', mood: 'Players', injury: 'Medical', train: 'Training', youth: 'Academy', money: 'Money', scout: 'Scouting', draw: 'Cup', award: 'Honours', job: 'Jobs', press: 'Press', league: 'League' };
+  var KIND = { board: 'Board', match: 'Match', move: 'Transfers', mood: 'Players', injury: 'Medical', train: 'Training', youth: 'Academy', money: 'Money', scout: 'Scouting', draw: 'Cup', award: 'Honours', job: 'Jobs', league: 'League' };
   var GO = { market: 'Open transfers', squad: 'Open the squad', academy: 'See the academy', club: 'Open the club page' };
 
   O.read = function (i) { var m = N.find(O.w, i); if (m) m.read = 1; O.go('home', { m: i }); O.sight(); if (m && m.must && !m.done) reach(); };
   /* On a phone the messages are some way down the page: bring the open one up. */
   O.sight = function () { var n = O.node && O.node.querySelector('.mail.open'); if (n) n.scrollIntoView({ block: 'nearest' }); };
   /* With the keys or a pad, the answers are where you want to be next. */
-  function reach() { UI.focus(O.node.querySelector('.mail.open .mailbody button:not([disabled])')); }
+  function reach() { UI.focus(O.node.querySelector(O.opened() ? '.go' : '.mail.open .mailbody button:not([disabled])')); }
 
   /* ---------- Messages ---------- */
 
@@ -20,9 +20,8 @@
     if (m.must) return true;
     if (a.k === 'bid') { d = M.deal(w, a.id); return !!d && d.st === 'in'; }
     if (a.k === 'deal') { d = M.deal(w, a.id); return !!d && (d.st === 'yes' || d.st === 'counter'); }
-    if (a.k === 'press') { d = C.find(w, a.f); return !!d && !d.s; }
     if (a.k === 'job') return w.day <= a.till;
-    if (a.k === 'talk') return !!w.players[a.id] && w.players[a.id].club === w.you.club && P.canTalk(w, w.players[a.id]) && w.day - m.d < 21;
+    if (a.k === 'talk') return !!w.players[a.id] && w.players[a.id].club === w.you.club && !!w.players[a.id].want && P.canTalk(w, w.players[a.id]) && w.day - m.d < 21;
     return false;
   }
   O.waiting = live;
@@ -30,17 +29,33 @@
   function onward(w) { var m = N.must(w)[0]; if (m) { m.read = 1; O.see.home.m = m.i; } O.fresh(); if (m) reach(); else UI.focus(O.node.querySelector('.go')); }
 
   function big(t, say, fn, off) { return el('button.bigopt', { onclick: fn, disabled: off, 'data-key': 'opt-' + t }, el('strong', t), say ? el('span', say) : null); }
-  /* Up or down, twice for a lot. */
-  function moves(l) { return l.map(function (x) { var t = x[1] > 0 ? '\u25b2' : '\u25bc'; return el('span.' + (x[1] > 0 ? 'good' : 'bad'), x[0] + '\u00a0' + (Math.abs(x[1]) >= 4 ? t + t : t)); }); }
   function acts(list) { return el('div.actions', list); }
-  function ended(m, text) { return [m.said ? el('p.said', m.said) : null, m.reply ? el('p', m.reply) : null, m.fx && m.fx.length ? el('p.fx', moves(m.fx)) : null, !m.said && text ? el('p.dim', text) : null]; }
+  function ended(m, text) { return [m.said ? el('p.said', m.said) : null, !m.said && text ? el('p.dim', text) : null]; }
+
+  /* The card a season opens with. A target and a sponsor are picked already,
+     so one press is enough: the button that moves the calendar on does it. */
+  function picks(w, m, goals) { var see = O.see.home; return see.pick && see.pick.m === m.i ? see.pick : (see.pick = { m: m.i, g: Math.max(0, goals.findIndex(function (g) { return !g.bold; })), s: 0 }); }
+  /* Is that card in front of you? Then this is it. */
+  O.opened = function () { var m = N.must(O.w)[0]; return m && m.act.k === 'start' && O.at === 'home' && O.see.home && O.see.home.m === m.i ? m : null; };
+  O.startWord = function () { return W.sday(O.w) < C.LEAGUE[0] ? 'Start the season' : 'Start work'; };
+  O.start = function (m) { var w = O.w, goals = Y.goals(w), p = picks(w, m, goals); K.start(w, m, goals[p.g], p.s); onward(w); };
+  function opening(w, m) {
+    var a = m.act, goals = a.goal ? Y.goals(w) : [], pick = picks(w, m, goals);
+    function rows(label, key, list) {
+      return !list.length ? null : [el('h3', label), el('div.picks', list.map(function (x, i) {
+        var on = pick[key] === i;
+        return el('button.pick', { onclick: function () { pick[key] = i; O.paint(); }, 'aria-pressed': on ? 'true' : 'false', 'data-key': 'pick-' + key + i }, el('strong', x.t), el('b', x.n), on ? el('span', x.say) : null);
+      }))];
+    }
+    return [rows('What you aim for', 'g', goals.map(function (g) { return { t: g.t, n: UI.money(K.funds(w, g, a.o && a.o[pick.s])) + ' for fees', say: 'And ' + UI.money(Math.max(g.b.bill, Y.wages(w, w.you.club))) + ' a week for wages. ' + (g.bold > 0 ? 'They will want to see it.' : g.bold < 0 ? 'Less money, less pressure.' : 'About what the board expect.') }; })),
+      rows('On the shirts', 's', (a.o || []).map(function (s) { return { t: s.n + (s.same ? ', again' : ''), n: UI.money(s.per) + ' a match', say: O.extras(s) }; })),
+      UI.narrow() ? null : acts([el('button.primary', { onclick: function () { O.start(m); }, 'data-key': 'start' }, O.startWord())])];
+  }
 
   function answer(w, m) {
     var a = m.act, p, d, on = live(w, m);
     if (!a) return m.p && w.players[m.p] ? acts([el('button', { onclick: function () { O.player(m.p); } }, 'Open his page')]) : null;
-    if (a.k === 'goal') return m.done ? ended({ said: 'Your target: ' + m.said + '.' }) : el('div.bigopts', Y.goals(w).map(function (g) { return big(g.t, UI.money(Y.purse(w, g.b.fees)) + ' for fees, and ' + UI.money(Math.max(g.b.bill, Y.wages(w, w.you.club))) + ' a week for wages. ' + (g.bold > 0 ? 'They will want to see it.' : g.bold < 0 ? 'Less money, less pressure.' : 'About what they expect.'), function () { K.pickGoal(w, m, g); onward(w); }); }));
-    if (a.k === 'spon') return m.done ? ended({ said: m.said + ' are on the shirts.' }) : el('div.bigopts', a.o.map(function (s, i) { return big(s.n + (s.same ? ', again' : ''), el('span.offer', el('b', UI.money(s.per) + ' a match'), ', about ' + UI.money(W.round(s.v)) + ' a season', el('span', O.extras(s))), function () { K.pickSponsor(w, m, i); onward(w); }); }));
-    if (a.k === 'press') return on ? el('div.bigopts', N.ASK[a.q].a.map(function (q, i) { return big('\u201c' + q.t + '\u201d', el('span.fx', moves(N.effects(w, m, i)), N.risk(m, i) ? el('span', N.risk(m, i)) : null), function () { N.answer(w, m, i); O.fresh(); }); })) : ended(m, 'You let the question pass.');
+    if (a.k === 'start') return m.done ? ended(m) : opening(w, m);
     if (a.k === 'bid') {
       d = M.deal(w, a.id); p = w.players[m.p];
       if (!on || !p) return ended(m, 'This offer has lapsed.');

@@ -70,7 +70,6 @@
       d = up * 0.0098 * pace(yrs) * (0.5 + 0.85 * Math.min(1, p.play)) * (c ? 0.80 + 0.042 * c.fac.tr : 0.5) * (0.68 + 0.03 * p.per.pro) * (p.kid && c ? 0.86 + 0.03 * c.fac.yo : 1);
       if (c) d *= c.plan === 'rest' ? 0.25 : [0.78, 1, 1.18][c.hard];
       if (p.inj) d *= 0.25;
-      if (p.spur > w.day) d *= 1.3;            // told in public that he can still get better
       plan = null; if (c) for (k = 0; k < P.PLANS.length; k++) if (P.PLANS[k].v === c.plan) plan = P.PLANS[k];
       parts = Object.assign({}, plan ? plan.up : null);
       if (p.foc) { parts[p.foc] = (parts[p.foc] || 1) * 3.2; if (!FL.NEEDS[p.pos][p.foc]) d *= 0.88; }
@@ -212,40 +211,26 @@
   var WAIT = 12;       // days before he will sit down with you again
   P.canTalk = function (w, p) { return w.day - p.talk >= WAIT; };
 
-  /* What you could say to him now: [{ k, t }]. */
+  /* What you could say to a man who has asked to leave: [{ k, t }]. */
   P.topics = function (w, p) {
     var l = [];
-    if (p.want) l.push({ k: 'stay', t: 'Ask him to stay' }, { k: 'vowgo', t: 'Promise he can go for a fair price' });
-    if (p.form > 0.4 || W.mean({ st: { ap: p.st.l5.length, rt: p.st.l5.reduce(function (a, b) { return a + b; }, 0) } }) > 6.8) l.push({ k: 'praise', t: 'Tell him he has been excellent' }); else l.push({ k: 'praise', t: 'Tell him you believe in him' });
-    l.push({ k: 'push', t: p.form < -0.3 ? 'Tell him it is not good enough' : 'Tell him you want more' });
+    if (!p.want) return l;
+    l.push({ k: 'stay', t: 'Ask him to stay' });
     if (!p.vow && p.role < 4 && p.play < 0.75) l.push({ k: 'games', t: 'Promise him five starts in the next eight' });
-    if (p.role < 3) l.push({ k: 'cover', t: 'Tell him he is cover from now on' });
-    if (p.role > 1) l.push({ k: 'raise', t: 'Tell him he is in your first team' });
+    if (!p.vow || p.vow.k !== 'leave') l.push({ k: 'vowgo', t: 'Promise he can go for a fair price' });
     return l;
   };
 
   /* Say it. Returns what he makes of it. */
   P.say = function (w, p, k) {
-    var r = W.rng(w), q = p.per, hot = q.tmp >= 14, n = p.l;
+    var r = W.rng(w), q = p.per, n = p.l;
     p.talk = w.day;
     function up(v, t) { p.lift = Math.min(20, p.lift + v); p.mor = Math.min(99, p.mor + v * 0.6); return { good: 1, t: t }; }
-    function down(v, t) { p.sulk = Math.max(-40, p.sulk - v); p.mor = Math.max(2, p.mor - v * 0.6); return { good: 0, t: t }; }
-    if (k === 'praise') return p.form > 0.2 ? up(8, n + ' walks out taller than he walked in.') : p.form < -1 && q.pro > 9 ? { good: 0, t: n + ' knows he has been poor. The kind words do not help.' } : up(4, n + ' thanks you and gets back to work.');
-    if (k === 'push') {
-      if (p.form > 0.5) return down(hot ? 14 : 7, n + ' thinks he has been playing well, and says so.');
-      if (hot && r.chance(0.65)) return down(12, n + ' slams the door on his way out.');
-      p.form = Math.min(3, Math.round((p.form + (q.pro >= 10 ? 0.9 : 0.4)) * 100) / 100);
-      return { good: 1, t: q.pro >= 10 ? n + ' nods. He trains like a man with something to prove.' : n + ' shrugs, but he heard you.' };
-    }
     if (k === 'games') { P.vow(p); return up(12, n + ' shakes your hand. He will be counting.'); }
-    if (k === 'cover') { var was = p.role; p.role = 3; return q.pro >= 13 || q.amb <= 6 || W.age(w, p) > 31 ? down(3, n + ' does not like it, but he respects that you told him.') : down(8 + (2 - was) * 5, n + ' says he did not sign up to watch.'); }
-    if (k === 'raise') { p.role = Math.max(0, p.role > 2 ? 1 : p.role - 1); return up(10, n + ' grins. Now he expects to play.'); }
-    if (k === 'stay') {
-      if (r.chance(clamp(0.16 + 0.032 * q.loy - 0.018 * q.amb + (p.mor - 25) * 0.008, 0.05, 0.8))) { p.want = ''; return up(12, n + ' agrees to give it another go.'); }
-      return down(3, n + ' has made up his mind.');
-    }
     if (k === 'vowgo') { p.vow = { k: 'leave' }; p.list = 1; return up(10, n + ' appreciates it. He will play on until somebody comes in for him.'); }
-    return { good: 1, t: '' };
+    if (r.chance(clamp(0.16 + 0.032 * q.loy - 0.018 * q.amb + (p.mor - 25) * 0.008, 0.05, 0.8))) { p.want = ''; return up(12, n + ' agrees to give it another go.'); }
+    p.sulk = Math.max(-40, p.sulk - 3); p.mor = Math.max(2, p.mor - 1.8);
+    return { good: 0, t: n + ' has made up his mind.' };
   };
 
   /* ---------- The academy ---------- */
