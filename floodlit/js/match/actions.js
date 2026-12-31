@@ -34,7 +34,7 @@
     b.side = side || 0; b.top = top || 0;
     if (b.vz > 0.4 && b.z < 0.02) b.z = 0.02;
     m.carrier = null; m.holder = null; p.hands = false;
-    m.kicker = p; m.lastTouch = p; m.kind = kind; m.kickId++; m.kickT = 0;
+    m.kicker = p; m.lastTouch = p; m.kind = kind; m.kickId++; m.kickT = 0; m.nodded = p.st === 'header';
     m.passTo = null; m.passFrom = null;
     m.possTeam = p.team;
     p.touchCd = 0.38; p.buf = null;
@@ -209,8 +209,8 @@
     var err = d * (0.024 + 0.085 * (1 - p.n.shooting)) * (0.62 + 0.75 * power + 2.2 * Math.max(0, power - 0.75)) * awk;
     ty += m.rng.gauss() * err;
     tz = Math.max(0.12, tz + Math.abs(m.rng.gauss()) * err * 0.42 - 0.1) + (over || 0) * (1.6 + d * 0.11);
-    var v = Ball.solve(b, gx, ty, tz, d / (speed * (1 - 0.0052 * d)));
-    A.strike(m, p, v, 0, 0, 'shot');
+    var T = d / (speed * (1 - 0.0052 * d)), side = volley ? 0 : A.curl(p, ty, d, T, power, false);
+    A.strike(m, p, Ball.solveSpin(b, gx, ty, tz, T, side, 0), side, 0, 'shot');
     A.noteShot(m, p);
     return true;
   };
@@ -282,17 +282,29 @@
 
   A.EVEN = 0.4;         // the power of a shot nobody has said the power of
 
+  /* A shot that is placed curls: it starts out wide of the corner it is meant
+     for and comes back in, bowing out so much of the way there at most. The
+     harder it is hit the straighter it goes: soft is the bow of the softest,
+     hard of the hardest, high of one that is lifted. most is in metres, spin
+     as much as a foot can put on it. */
+  A.BOW = { soft: 0.12, hard: 0.015, high: 0.07, most: 2, spin: 0.9 };
+  /* The side spin for that, at goal y, over d metres in T seconds. */
+  A.curl = function (p, y, d, T, hard, high) {
+    var K = A.BOW, bow = Math.min(K.most, d * (high ? K.high : FL.lerp(K.soft, K.hard, hard)) * (0.7 + 0.5 * FL.Human.touch(p)));
+    return -clamp(y / 1.6, -1, 1) * Math.min(K.spin, 8 * bow / (d * T));
+  };
+
   /* Work out an aimed kick. aim holds where it should go:
        goal { y, z }   a spot in the goalmouth
        power           0 to 1, how hard to shoot; left out, about 0.4
        to              a team-mate, by squad index
        x, y            a spot on the grass
-     high asks for a lofted or curled ball instead of a driven one, bend runs
-     from -1 to 1 and steady from 0 (snatched) to 1 (set himself).
+     high asks for a lofted ball instead of a driven one, and steady runs from
+     0 (snatched) to 1 (set himself).
      Nothing is changed here, so the same sum draws the dotted line and then
      strikes the ball. from is where he will meet the ball, if not yet at it. */
   A.plan = function (m, p, aim, from) {
-    var b = from || m.ball, dir = m.teams[p.team].dir, n = p.n, bend = clamp(aim.bend || 0, -1, 1), k = { side: 0, top: 0, to: null, x: 0, y: 0, z: 0 }, d, q, i;
+    var b = from || m.ball, dir = m.teams[p.team].dir, n = p.n, k = { side: 0, top: 0, to: null, x: 0, y: 0, z: 0 }, d, q, i;
     var shaky = 1.65 - 0.65 * clamp(aim.steady === undefined ? 1 : aim.steady, 0, 1);
     var still = m.restart && m.restart.taker === p;
     if (aim.goal) {
@@ -308,9 +320,9 @@
           var need = (3.0 - b.z - (k.z - b.z) * f) / (0.5 * FL.Ball.G * f * (1 - f));
           if (need > k.T * k.T) { k.T = Math.min(2.3, Math.sqrt(need)); k.chip = true; k.z = Math.min(k.z, 0.7); }
         }
-        // the inside of the foot: it starts wide and comes back in
-        k.side = k.chip ? bend * 0.25 : clamp(-FL.sign(k.y) * 0.45 + bend, -1, 1) * 0.72;
-      } else k.side = bend * 0.34;
+      }
+      // a penalty is over too soon to bend, and so is one dinked over him
+      if (!k.chip && !(still && m.restart.type === 'penalty')) k.side = A.curl(p, k.y, d, k.T, hard, aim.high);
       k.v = Ball.solveSpin(b, k.x, k.y, k.z, k.T, k.side, 0);
       k.err = d * (0.016 + 0.055 * (1 - n.shooting)) * (b.z > 0.45 ? 1.45 : 1) * (0.84 + 0.4 * hard);
     } else {
@@ -347,7 +359,7 @@
       k.x = clamp(k.x, -F.HL + 0.6, F.HL - 0.6); k.y = clamp(k.y, -F.HW + 0.6, F.HW - 0.6);
       d = Math.max(1, dist(k.x, k.y, b.x, b.y));
       if (m.restart && m.restart.type === 'throw' && still) { k.kind = 'pass'; k.thrown = true; k.T = 0.4 + d * 0.036; k.z = 0.3; k.v = Ball.solve(b, k.x, k.y, k.z, k.T); }
-      else if (aim.high) { k.side = bend * 0.5; k.v = Ball.solveSpin(b, k.x, k.y, k.z, k.T, k.side, 0); }
+      else if (aim.high) k.v = Ball.solve(b, k.x, k.y, k.z, k.T);
       else {
         var lift = k.v0 > 16 ? 0.8 : 0, ux = (k.x - b.x) / d, uy = (k.y - b.y) / d;
         // a ball met in the air is guided down to him instead of rolled

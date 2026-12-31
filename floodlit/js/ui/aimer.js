@@ -11,6 +11,10 @@
    makes it harder. Short balls go along the ground and long ones through the
    air.
 
+   A shot is not finished with when it leaves his foot: swipe across it while
+   it is in the air and it bends that way, further for a longer swipe. The
+   match slows a little to give time for it.
+
    Nothing has to be touched: a gesture can start anywhere on the screen.
    Without the ball your men chase by themselves. Dragged anywhere, the finger
    has the nearest one slide in that way, as soon as it has gone far enough to
@@ -30,6 +34,10 @@
   var DRAG = 26;        // without the ball: dragged this far, with the finger still down, he slides that way
   var JUST = 0.2;       // seconds: a press this soon after losing the ball was meant for when he had it
   var MIN = 12;         // a pull shorter than this kicks nothing
+  var AFTER = 10;       // how far the pointer has to travel to bend a shot in the air, and
+  var ROUND = 55;       // how far across the shot bends it as much as he can
+  var FLIGHT = 0.5;     // speed of the match while there is a shot to bend, for so many
+  var LOOK = 0.5;       // seconds of it, or for as long as it is being bent
   var PULL = 3.4;       // the mark goes this many times as far as the pointer is pulled
   var LOFT = 23;        // metres: further than this and a pass is lifted
   var BURST = 1.3;      // seconds of flat-out running after the ball is knocked ahead
@@ -84,6 +92,7 @@
       if (this.on) want = H.waiting(m, 0) ? (p.eta < 0.42 ? 0.22 : p.eta < 0.8 ? 0.42 : 0.8) : SLOW;
       // a press that may yet turn into an aim already takes the pace off
       else if (this.g && H.onBall(m, 0)) want = 0.5;
+      else if (H.canBend(m, 0) && (m.kickT < LOOK || (this.g && this.g.bent))) want = FLIGHT;
     }
     this.pace += (want - this.pace) * Math.min(1, dt * (want < this.pace ? 22 : 12));
     return this.pace;
@@ -106,8 +115,9 @@
     }
 
     g = this.g;
+    if (g && !g.slid && !this.on) this.curl(m, g, inp.mouse.x, inp.mouse.y);
     // no waiting for the finger to come up: by then the ball has gone
-    if (g && !g.his && !g.slid && !this.on && !H.onBall(m, 0)) { var gx = inp.mouse.x - g.x0, gy = inp.mouse.y - g.y0; if (gx * gx + gy * gy >= DRAG * DRAG) { g.slid = true; this.slide(m, gx, gy); } }
+    if (g && !g.his && !g.slid && !g.bent && !this.on && !H.onBall(m, 0)) { var gx = inp.mouse.x - g.x0, gy = inp.mouse.y - g.y0; if (gx * gx + gy * gy >= DRAG * DRAG) { g.slid = true; this.slide(m, gx, gy); } }
     // a press held long enough becomes an aim
     if (g && this.clock - g.t0 < HOLD + GRACE + 0.06) g.way.push([this.clock, inp.mouse.x, inp.mouse.y]);
     if (g && !this.on && !g.slid && this.clock - g.t0 >= HOLD && H.onBall(m, 0)) this.start(m);
@@ -150,6 +160,14 @@
     if (m.restart) return;
     this.halt(); this.pend.push({ slide: true, way: Math.atan2(r.y, r.x) });
   };
+  /* Across a shot of yours in the air: how far the finger is to one side of
+     the way the ball goes over the screen. True if it bends it. */
+  A.curl = function (m, g, x, y) {
+    var b = m.ball, dx = x - g.x0, dy = y - g.y0, u = b.vx + b.vy, v = (b.vy - b.vx) / 2;
+    if (!FL.Human.canBend(m, 0) || (!g.bent && dx * dx + dy * dy < AFTER * AFTER)) return false;
+    g.bent = true; this.bend = clamp((u * dy - v * dx) / Math.sqrt(u * u + v * v) / ROUND, -1, 1);
+    return true;
+  };
   A.halt = function () { this.dir = null; this.burst = 0; this.keen = null; this.given = false; };
 
   /* Is he flat out because you said so, or going to be as soon as the ball
@@ -180,6 +198,9 @@
     var g = this.g, on = this.on, H = FL.Human, dx, dy, d, r;
     if (!g) return;
     if (g.slid) { this.g = null; return; }
+    // a quick swipe can be over before it has been looked at
+    if (!on && this.curl(m, g, e.x, e.y)) this.pend.push({ bend: this.bend });
+    if (g.bent) { this.g = null; return; }
     dx = e.x - g.x0; dy = e.y - g.y0; d = Math.sqrt(dx * dx + dy * dy);
     // it had been an aim, but the ball ran loose for a moment: it still is one
     if (!on && g.aimed) {
@@ -324,6 +345,7 @@
     if (this.burst > 0) this.burst -= FL.DT;
     if (q) for (var n in q) c[n] = q[n];
     if (this.on && this.on.aim) c.aim = this.on.aim;
+    if (this.g && this.g.bent && c.bend === undefined) c.bend = this.bend;
     if (c.kick && !c.aim) c.aim = c.kick;
     return c;
   };

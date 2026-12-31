@@ -157,7 +157,7 @@
   var CONTROLS = [
     ['With the ball', [
       ['Run: he keeps going by himself', 'Flick'], ['Knock it ahead and chase', 'Same flick again'], ['Slip past the man with arrows over him: the closer, the better', 'Flick across him'], ['Stop', 'Tap'], ['Shoot straight away', 'Tap twice'],
-      ['Pass or shoot: aim, then let go', 'Hold and pull back'], ['Hit it harder, or further', 'Pull further'], ['Lift a short ball, or keep a long one down', '\u201cLift it\u201d']]],
+      ['Pass or shoot: aim, then let go', 'Hold and pull back'], ['Hit it harder, or further', 'Pull further'], ['Bend a shot that way: the sooner and the longer, the more', 'Swipe across it in the air'], ['Lift a short ball, or keep a long one down', '\u201cLift it\u201d']]],
     ['As the ball comes to him', [
       ['Run on with it', 'Flick'], ['Sprint on with it', 'Same flick twice'], ['Hit it first time', 'Hold and pull back'], ['Shoot first time', 'Tap twice'], ['Go up for a high one and head it that way', 'Flick'], ['Bicycle kick, at a high one near goal', '\u201cBicycle kick\u201d'], ['Do nothing, and he kills it and waits', '']]],
     ['Without it', [['Your men chase by themselves', ''], ['Slide in, that way', 'Drag'], ['Tackle: he goes to the ball first if he has to', 'Tap'], ['Slide in for the ball', '\u201cSlide\u201d'], ['Their penalty: which way your keeper dives', 'Tap an arrow']]],
