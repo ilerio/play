@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 4;
+  W.VERSION = 5;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 
@@ -210,6 +210,9 @@
     return p;
   };
 
+  /* How good a club's scouts are when nobody has spent money on them. */
+  W.sc = function (w, c) { return clamp(Math.round(1.6 + (w.clubs[c].rep - 52) / 3.9 + (W.fixed(w, c, 'scouts') - 0.5) * 2), 1, 9); };
+
   W.person0 = function (r) { return FL.makeName(r, 'Merrow'); };
 
   /* o: seed, first, last, club, level (match difficulty), style */
@@ -217,7 +220,7 @@
     var r = new FL.Rng('world:' + o.seed), c, i, w, n;
     w = {
       v: W.VERSION, seed: String(o.seed), rng: r.s, day: 0, noon: 0, nid: 1, nn: 1, level: o.level === undefined ? 1 : o.level,
-      you: { f: o.first || 'Alex', l: o.last || 'Marsh', look: o.look || { skin: 1, hair: 1, style: 0 }, club: o.club === undefined ? -1 : o.club, since: 0, rep: 40, conf: 60, goal: null, warn: 0, st: { p: 0, w: 0, d: 0, l: 0 }, spells: [], cups: [], know: {}, scouts: [], stars: [], plans: [], offers: [] },
+      you: { f: o.first || 'Alex', l: o.last || 'Marsh', look: o.look || { skin: 1, hair: 1, style: 0 }, club: o.club === undefined ? -1 : o.club, since: 0, rep: 40, conf: 60, goal: null, warn: 0, st: { p: 0, w: 0, d: 0, l: 0 }, spells: [], cups: [], know: {}, seek: { pos: '', age: 0, men: [], not: {} }, eyes: [], trips: [], stars: [], plans: [], offers: [] },
       clubs: [], players: {}, fx: [], cup: null, mer: null, news: [], deals: [], owed: [], hist: [], rec: {}, best: []
     };
     for (i = 0; i < FL.CLUBS.length; i++) {
@@ -227,6 +230,7 @@
         fac: { seats: Math.round(7500 * Math.exp((c.level - 54) * 0.066) / 500) * 500, tr: clamp(Math.round(1 + (c.level - 52) / 3.6 + r.gauss() * 0.7), 1, 9), yo: clamp(Math.round(1 + (c.level - 52) / 3.8 + r.gauss() * 1.2), 1, 9), md: clamp(Math.round(1 + (c.level - 52) / 4 + r.gauss() * 0.8), 1, 9) },
         works: [], book: {}, last: null, spon: null, fees: 0, bill: 0, run: [], boss: { f: n.first, l: n.last, on: 0, hot: 0 }, plan: 'even', hard: 1
       });
+      w.clubs[i].fac.sc = W.sc(w, i);
     }
     for (i = 0; i < w.clubs.length; i++) W.fillClub(w, r, i);
     for (i = 0; i < 46; i++) {

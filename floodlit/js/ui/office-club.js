@@ -26,12 +26,13 @@
   /* ---------- The club ---------- */
 
   O.works = works;
+  function eyes(to) { var a = M.HANDS(to - 1), b = M.HANDS(to); return b > a ? 'They would bring you ' + b + ' men at a time, not ' + a + '.' : 'They would see more men in a week, and know them better.'; }
   function works(w, q, only) {
     var have = Y.pot(w);
     return el('div.cards.two', Y.WORKS.filter(function (x) { return !only || x.k === only; }).map(function (x) {
       var u = Y.upgrade(q, x.k), on = q.works.filter(function (z) { return z.k === x.k; })[0], now = x.k === 'seats' ? thousands(q.fac.seats) + ' seats' : 'Level ' + q.fac[x.k] + ' of 10';
-      return el('section.card', el('header', el('strong', x.t), el('span', now)), el('p.dim', x.say), on ? [el('p', 'Building ' + (x.k === 'seats' ? thousands(on.to) + ' seats' : 'level ' + on.to) + '. ' + UI.count(on.left, 'week') + ' to go.'), UI.bar((1 - on.left / on.of) * 100, 'mid')] : u ? el('div.actions', el('button.small', { onclick: function () {
-        UI.ask({ title: x.t, text: (x.k === 'seats' ? 'From ' + thousands(q.fac.seats) + ' seats to ' + thousands(u.to) : 'From level ' + q.fac[x.k] + ' to level ' + u.to) + ' for ' + UI.money(u.cost) + '. It takes ' + u.weeks + ' weeks.\nYou have ' + UI.money(have) + ' to spend' + (have < u.cost ? '. That is ' + UI.money(u.cost - have) + ' too little.' : ', and would have ' + UI.money(have - u.cost) + ' left.'), options: [{ t: 'Not now', v: 0, back: true }, { t: 'Build it', v: 1, primary: true, off: have < u.cost }] }, function (y) { if (!y) return; var no = Y.build(w, q.id, x.k); if (no) UI.toast(no); O.fresh(); });
+      return el('section.card', el('header', el('strong', x.t), el('span', now)), el('p.dim', x.say), on ? [el('p', (x.k === 'sc' ? 'Taking on people for ' : 'Building ') + (x.k === 'seats' ? thousands(on.to) + ' seats' : 'level ' + on.to) + '. ' + UI.count(on.left, 'week') + ' to go.'), UI.bar((1 - on.left / on.of) * 100, 'mid')] : u ? el('div.actions', el('button.small', { onclick: function () {
+        UI.ask({ title: x.t, text: (x.k === 'seats' ? 'From ' + thousands(q.fac.seats) + ' seats to ' + thousands(u.to) : 'From level ' + q.fac[x.k] + ' to level ' + u.to) + ' for ' + UI.money(u.cost) + '. It takes ' + u.weeks + ' weeks.' + (x.k === 'sc' ? ' ' + eyes(u.to) : '') + '\nYou have ' + UI.money(have) + ' to spend' + (have < u.cost ? '. That is ' + UI.money(u.cost - have) + ' too little.' : ', and would have ' + UI.money(have - u.cost) + ' left.'), options: [{ t: 'Not now', v: 0, back: true }, { t: x.k === 'sc' ? 'Take them on' : 'Build it', v: 1, primary: true, off: have < u.cost }] }, function (y) { if (!y) return; var no = Y.build(w, q.id, x.k); if (no) UI.toast(no); O.fresh(); });
       } }, only ? 'Build level ' + u.to : UI.money(u.cost) + ', ' + u.weeks + ' weeks', only ? el('small', UI.money(u.cost) + ', ' + u.weeks + ' weeks') : null)) : el('p.dim', 'As good as it gets.'));
     }));
   }

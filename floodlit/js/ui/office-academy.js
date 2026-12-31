@@ -71,28 +71,24 @@
   }
 
   function out(w) {
-    var l = V.away(w), room = l.length < V.AWAY && w.you.scouts.length > l.length;
-    return O.panel('Youth scouts', l.length ? l.map(function (s) {
-      var t = s.trip, next = V.letter(w, s);
-      return el('div.trip', el('div', el('strong', s.n, ' ', UI.stars(s.sk)), el('span.dim', 'In ' + V.land(t.at).t + ' until ' + W.when(V.home(w, s)) + '. ' + (next ? 'Next report ' + W.when(next) + '.' : 'No more reports before then.'))),
-        el('button.small', { onclick: function () { UI.ask({ title: 'Call ' + s.n + ' home?', text: 'He comes back today. The money for the trip is spent.', options: [{ t: 'Leave him there', v: 0, back: true }, { t: 'Call him home', v: 1, primary: true }] }, function (y) { if (y) { V.recall(s); O.fresh(); } }); }, 'data-key': 'home' + s.n }, 'Call him home'), UI.bar(t.weeks / t.of * 100, 'mid'));
-    }) : el('p.dim', w.you.scouts.length ? 'Send a scout to another country. He tells you every four weeks who he has found.' : 'You have no scouts. Take one on, and he can look for boys in other countries.'),
-      w.you.scouts.length ? room ? el('button.small' + (l.length ? '' : '.primary'), { onclick: O.sendOut, 'data-key': 'sendout' }, l.length ? 'Send another' : 'Send a scout') : null : el('button.small.primary', { onclick: agency, 'data-key': 'sendout' }, 'Find a scout'), 'scouting');
+    var l = w.you.trips;
+    return O.panel('Youth scouts', l.length ? l.map(function (t, i) {
+      var next = V.letter(w, t), where = V.land(t.at).t;
+      return el('div.trip', el('div', el('strong', 'In ' + where), el('span.dim', 'Until ' + W.when(V.home(w, t)) + '. ' + (next ? 'Next report ' + W.when(next) + '.' : 'No more reports before then.'))),
+        el('button.small', { onclick: function () { UI.ask({ title: 'Call your scout home from ' + where + '?', text: 'He comes back today. The money for the trip is spent.', options: [{ t: 'Leave him there', v: 0, back: true }, { t: 'Call him home', v: 1, primary: true }] }, function (y) { if (y) { V.recall(w, t); O.fresh(); } }); }, 'data-key': 'home' + i }, 'Call him home'), UI.bar(t.weeks / t.of * 100, 'mid'));
+    }) : el('p.dim', 'Send a scout to another country. He tells you every four weeks who he has found.'),
+      l.length < V.AWAY ? el('button.small' + (l.length ? '' : '.primary'), { onclick: O.sendOut, 'data-key': 'sendout' }, l.length ? 'Send another' : 'Send a scout') : null, 'scouting');
   }
-  function agency() { while (UI.stack.length > 1) UI.close(); O.go('market', { tab: 'scouts' }); }
 
-  /* Who goes, for how long, and where. Pressing a country sends him. */
+  /* For how long, and where. Pressing a country sends somebody. */
   O.sendOut = function () {
-    var w = O.w, free = w.you.scouts.filter(function (s) { return !s.trip; }).sort(function (a, b) { return (a.on ? 1 : 0) - (b.on ? 1 : 0) || b.sk - a.sk; }), o = { s: free[0], m: V.TRIPS[1].v }, box;
-    if (!free.length) return;
-    function job(s) { var on = s.on && w.players[s.on], at = M.REGIONS.filter(function (x) { return x.v === s.at; })[0]; return on ? 'He would stop watching ' + on.l + '.' : at ? 'He stops scouting ' + ({ L0: 'the First Division', L1: 'the Second Division', free: 'the free agents' }[at.v] || at.t) + ' until he is back.' : 'He has nothing else to do.'; }
+    var w = O.w, m = V.TRIPS[1].v, box;
     box = O.sheet('Send a youth scout', function () {
-      return [el('div.options', free.length > 1 ? UI.choice({ label: 'Who', list: free.map(function (s, i) { return { v: i, t: s.n, icon: function () { return UI.stars(s.sk); } }; }), get: function () { return free.indexOf(o.s); }, set: function (i) { o.s = free[i]; box.paint(); } }) : O.fact('Who', [o.s.n, ' ', UI.stars(o.s.sk)]),
-        UI.choice({ label: 'For', list: V.TRIPS, get: function () { return o.m; }, set: function (v) { o.m = v; box.paint(); } })),
-        el('p.dim', job(o.s) + ' You hear from him ' + UI.count(Math.floor(o.m / V.EVERY), 'time') + '.'),
+      return [el('div.options', UI.choice({ label: 'For', list: V.TRIPS, get: function () { return m; }, set: function (v) { m = v; box.paint(); } })),
+        el('p.dim', 'You hear from him ' + UI.count(Math.floor(m / V.EVERY), 'time') + '. The better your scouts, the better the chance of a star. Yours are at level ' + M.eyes(w) + ' of 10.'),
         el('div.bigopts.lands', V.LANDS.map(function (x) {
-          var v = V.cost(w, x, o.m), no = V.poor(w, v);
-          return el('button.bigopt', { disabled: no, 'data-key': 'land-' + x.v, onclick: function () { var e = V.send(w, o.s, x, o.m); if (e) { UI.toast(e); return; } UI.close(); O.fresh(); } }, el('strong', x.t), el('em', UI.money(v)), el('span', x.say), el('span.odds', no ? 'Too dear' : 'A star: 1 in ' + Math.round(1 / V.odds(o.s, x, o.m))));
+          var v = V.cost(w, x, m), no = V.poor(w, v);
+          return el('button.bigopt', { disabled: no, 'data-key': 'land-' + x.v, onclick: function () { var e = V.send(w, x, m); if (e) { UI.toast(e); return; } UI.close(); O.fresh(); } }, el('strong', x.t), el('em', UI.money(v)), el('span', x.say), el('span.odds', no ? 'Too dear' : 'A star: 1 in ' + Math.round(1 / V.odds(w, x, m))));
         }))];
     }, [O.back('Not now')], '.sendout');
   };
@@ -109,7 +105,7 @@
 
   O.page('academy', 'Academy', function (w) {
     var c = w.you.club, q = W.mine(w), kids = best(W.kids(w, c)), finds = V.finds(w).slice().sort(function (a, b) { return V.mid(w, b) - V.mid(w, a); }), g = P.chances(w, c), tile = function (t, v, say) { return el('div.tile', el('span', t), el('b', v), say ? el('small', say) : null); };
-    return el('div', el('div.head', el('h1', 'Academy')), UI.narrow() ? null : O.trade(),
+    return el('div', el('div.head', el('h1', 'Academy')),
       el('div.tiles', tile('Next boys', UI.count(soon(w), 'day')), tile('A star among them', odds(w, q)), tile('Academy level', q.fac.yo + ' of 10')),
       out(w), finds.length ? [el('h2.gap', 'Found by your scouts'), el('div.cards.boys', finds.map(function (f) { return found(w, f); }))] : null,
       el('h2.gap', kids.length ? 'Your boys' : 'No boys at the moment'), kids.length ? el('div.cards.boys', kids.map(function (p) { return card(w, p); })) : el('p.dim', 'They arrive every March and stay until they turn 19.'),

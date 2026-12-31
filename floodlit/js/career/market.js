@@ -408,12 +408,10 @@
 
   /* ---------- Scouting ---------- */
 
-  M.REGIONS = [{ v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, { v: 'L2', t: 'Third Division' }, { v: 'free', t: 'Free agents' }].concat(['Castravia', 'Tavaro', 'Lirien', 'Ostrel', 'Drennow', 'Haldmark'].map(function (n) { return { v: n, t: n }; }));
-  /* The same without a division this world does not have yet. */
-  M.regions = function (w) { return M.REGIONS.filter(function (x) { return x.v !== 'L2' || C.divs(w).length > 2; }); };
   M.AGES = [{ v: 0, t: 'Any age' }, { v: 21, t: '21 or under' }, { v: 25, t: '25 or under' }];
 
-  M.inRegion = function (w, p, at) { if (p.kid) return false; if (at === 'free') return p.club < 0; if (p.club < 0) return false; var d = w.clubs[p.club].div; return /^L\d$/.test(at) ? 'L' + d === at : d < 0 && FL.CLUBS[p.club].nation === at; };
+  /* at: 'free' for men without a club, 'L0' for the top division and so on down. */
+  M.playsIn = function (w, p, at) { return !p.kid && (at === 'free' ? p.club < 0 : p.club >= 0 && 'L' + w.clubs[p.club].div === at); };
 
   /* How well you know a man, 0 to 100. Your own you know. */
   M.know = function (w, p) {
@@ -441,40 +439,109 @@
   };
   M.note = function (w, id, n) { w.you.know[id] = Math.min(100, Math.round((w.you.know[id] || 0) + n)); };
 
-  /* Three scouts looking for work this month. The same three all month. */
-  M.agency = function (w) {
-    var m = Math.floor(w.day / 28), r = new FL.Rng(w.seed + '/scouts/' + m), out = [], i, n, sk;
-    for (i = 0; i < 3; i++) { n = FL.makeName(r, 'Merrow'); sk = clamp(Math.round(r.range(0.6, 5.4)), 1, 5); out.push({ n: n.first + ' ' + n.last, sk: sk, wage: 300 + sk * 250 + Math.round(r.range(-2, 2)) * 50 }); }
-    return out.filter(function (s) { return !w.you.scouts.some(function (q) { return q.n === s.n; }); });
+  /* ---------- Your scouts ---------- */
+
+  /* One team, as good as its level (fac.sc, 1 to 10). A better one brings and
+     watches more men at once, looks at more of them in a week, and comes
+     closer with its numbers.
+       you.seek  what they look for: { pos, age, men: brought last week, not: { id: the day you passed him over } }
+       you.eyes  men they watch because you asked: [{ p: id, n: name, next: the day of the next report }] */
+  M.eyes = function (w) { return w.clubs[w.you.club].fac.sc; };
+  M.HANDS = function (lv) { return 3 + Math.floor((lv - 1) / 3); };      // men they can bring, or watch, at once
+  /* In stars, one to five, which is how trips for boys are reckoned. */
+  M.skill = function (w) { return 1 + (M.eyes(w) - 1) * 4 / 9; };
+  M.PASS = 84;          // days before they bring you a man again whom you passed over
+  function look(w) { return 25 + 10 * M.eyes(w); }         // men they get to see in a week
+  function glance(w) { return 9 + 3 * M.eyes(w); }         // how well they know a man they have seen once
+
+  /* What they are to look for. Anybody you passed over may be brought again. */
+  M.seek = function (w, pos, age) { w.you.seek = { pos: pos || '', age: age || 0, men: [], not: {} }; };
+
+  /* How much better than your best there a man is, by the lowest figure they
+     give for him. That one is safe: he is never worse than it. */
+  M.gap = function (w, p) { var b = M.line(w, w.you.club, p.pos)[0]; return M.rated(w, p)[0] - (b ? M.rated(w, b)[0] : 40); };
+  /* What makes him worth a mention: that, a young man's room to grow, and what
+     he costs. Only what they know counts, never what he really is. */
+  function worth(w, p, all, pot) {
+    var age = W.age(w, p), h = age < 24 && M.promise(w, p), low = M.rated(w, p)[0];
+    return M.gap(w, p) + (M.rated(w, p)[1] - low) * 0.25 + (h ? Math.max(0, h[0] - low) * (w.you.seek.age && w.you.seek.age < 24 ? 0.8 : 0.4) : 0) - all / (pot + 2e5) * 3 - Math.max(0, age - 29) * 1.6;
+  }
+  /* The men they bring this week, best first: out of those they got to see and
+     the ones they brought last week, all of whom would come and whom you could
+     pay for. Men they are watching for you already are left out. Asking for
+     anybody brings one for each position. The same all week for the same
+     question, and nothing is drawn from the career's own luck, so it can be
+     looked at as often as you like. ago: 1 for last week's. */
+  M.found = function (w, ago) {
+    var q = w.you.seek, you = w.you.club, week = Math.floor(w.day / 7) - (ago || 0), pot, l = [], seen = [], cost = {}, had = {}, id, p, i, out = [], n, know = glance(w);
+    if (you < 0) return out;
+    pot = FL.Money.pot(w); n = look(w);
+    for (id in w.players) {
+      p = w.players[id];
+      if (p.kid || p.loan || p.club === you || M.watcher(w, p) || (q.pos && p.pos !== q.pos) || W.age(w, p) > (q.age || 33)) continue;
+      l.push([W.fixed(w, p.id, 'look' + week), p]);
+    }
+    function get(p) { if (cost[p.id] === undefined) { cost[p.id] = M.interest(w, p, you).ok ? M.price(w, p).all : 1e12; } return cost[p.id] <= pot; }
+    l.forEach(function (x) { if (q.men.indexOf(x[1].id) >= 0 && get(x[1])) { had[x[1].id] = 1; seen.push(x[1]); } });
+    l.sort(function (a, b) { return a[0] - b[0] || a[1].id - b[1].id; });
+    for (i = 0; i < l.length && n > 0; i++) if (!had[l[i][1].id] && get(l[i][1])) { n--; seen.push(l[i][1]); }
+    // those you passed over were among the ones they saw, so a week does run out
+    seen = seen.filter(function (p) { return q.not[p.id] === undefined || w.day - q.not[p.id] >= M.PASS; });
+    seen.forEach(function (p) { w.you.know[p.id] = Math.max(w.you.know[p.id] || 0, know); had[p.id] = worth(w, p, cost[p.id], pot); });
+    seen.sort(function (a, b) { return had[b.id] - had[a.id] || a.id - b.id; });
+    l = {}; n = M.HANDS(M.eyes(w));
+    seen.forEach(function (p) { if (out.length < n && (q.pos || !l[p.pos])) { l[p.pos] = 1; out.push(p); } });
+    return out;
   };
-  M.SCOUTS = 4;
-  M.hire = function (w, s) { if (w.you.scouts.length >= M.SCOUTS) return 'You can keep ' + M.SCOUTS + ' scouts at most.'; w.you.scouts.push({ n: s.n, sk: s.sk, wage: s.wage, at: 'L1', pos: '', age: 0, weeks: 0 }); return ''; };
+  /* Not these: bring me others. */
+  M.pass = function (w, men) { men.forEach(function (p) { w.you.seek.not[p.id] = w.day; }); };
+
+  /* A week's work. Returns somebody new they would write to you about, or null. */
+  M.scout = function (w) {
+    var q = w.you.seek, lv, id, had, best;
+    if (w.you.club < 0) return null;
+    // things you knew go slowly out of date
+    if (w.day % 28 === 0) for (id in w.you.know) { if (!w.players[id] || w.you.know[id] <= 3) delete w.you.know[id]; else w.you.know[id] -= 3; }
+    for (id in q.not) if (!w.players[id] || w.day - q.not[id] >= M.PASS) delete q.not[id];
+    // they keep an eye on the men they brought last week
+    lv = M.eyes(w); had = M.found(w, 1);
+    had.forEach(function (p) { if (M.know(w, p) < 90) M.note(w, p.id, 3 + lv); });
+    q.men = had.map(function (p) { return p.id; });
+    w.you.told = w.you.told || {};
+    best = M.found(w).filter(function (p) { return q.men.indexOf(p.id) < 0 && M.gap(w, p) > 0 && w.day - (w.you.told[p.id] === undefined ? -999 : w.you.told[p.id]) > 200; })[0] || null;
+    if (best) w.you.told[best.id] = w.day;
+    return best;
+  };
 
   /* ---------- Watching one man ---------- */
 
   M.FULL = 97;          // know this much and there is nothing left to find out
-  M.LOOK = function (s) { return 12 + s.sk * 5; };      // what a week of watching is worth
-  M.watcher = function (w, p) { return w.you.scouts.filter(function (s) { return s.on === p.id; })[0] || null; };
-  /* Weeks until this scout could tell you all there is to know about him. */
-  M.weeks = function (w, s, p) { return Math.max(1, Math.ceil((M.FULL - M.know(w, p)) / M.LOOK(s))); };
+  M.LOOK = function (w) { return 12 + M.skill(w) * 5; };      // what a week of watching is worth
+  M.watcher = function (w, p) { return w.you.eyes.filter(function (e) { return e.p === p.id; })[0] || null; };
+  /* Weeks until they could tell you all there is to know about him. */
+  M.weeks = function (w, p) { return Math.max(1, Math.ceil((M.FULL - M.know(w, p)) / M.LOOK(w))); };
   /* The day the last report is due. */
-  M.report = function (w, s) { var p = w.players[s.on]; return p ? s.next + (M.weeks(w, s, p) - 1) * 7 : 0; };
-  M.watch = function (w, s, p) { s.on = p.id; s.next = w.day + 7; };
-  M.unwatch = function (s) { delete s.on; delete s.next; };
+  M.report = function (w, p) { var e = M.watcher(w, p); return e ? e.next + (M.weeks(w, p) - 1) * 7 : 0; };
+  /* Returns what is in the way, or ''. */
+  M.watch = function (w, p) {
+    if (M.watcher(w, p)) return '';
+    if (w.you.eyes.length >= M.HANDS(M.eyes(w))) return 'Your scouts are watching ' + w.you.eyes.length + ' men already.';
+    w.you.eyes.push({ p: p.id, n: p.l, next: w.day + 7 }); return '';
+  };
+  M.unwatch = function (w, id) { w.you.eyes = w.you.eyes.filter(function (e) { return e.p !== id; }); };
 
-  /* Every morning: whoever has had another week of it says what he saw.
-     Returns [{ s: scout, p, done }], or { s, gone } if there is nobody to watch. */
+  /* Every morning: another week of watching somebody is up.
+     Returns [{ p, done }], or { gone: name } if there is nobody left to watch. */
   M.looks = function (w) {
     var out = [];
-    w.you.scouts.forEach(function (s) {
-      if (!s.on) return;
-      var p = w.players[s.on], done;
-      if (!p) { M.unwatch(s); out.push({ s: s, gone: true }); return; }
-      if (W.owner(p) === w.you.club) { M.unwatch(s); return; }
-      if (w.day < s.next) return;
-      M.note(w, p.id, M.LOOK(s)); done = M.know(w, p) >= M.FULL;
-      if (done) M.unwatch(s); else s.next = w.day + 7;
-      out.push({ s: s, p: p, done: done });
+    w.you.eyes.slice().forEach(function (e) {
+      var p = w.players[e.p], done;
+      if (!p) { M.unwatch(w, e.p); out.push({ gone: e.n }); return; }
+      if (W.owner(p) === w.you.club) { M.unwatch(w, e.p); return; }
+      if (w.day < e.next) return;
+      M.note(w, p.id, M.LOOK(w)); done = M.know(w, p) >= M.FULL;
+      if (done) M.unwatch(w, p.id); else e.next = w.day + 7;
+      out.push({ p: p, done: done });
     });
     return out;
   };
@@ -489,29 +556,5 @@
     n = keys.filter(function (k) { return need[k]; }).pop(); if (n && n !== keys[0] && n !== keys[1]) t += 'Weakest at ' + say(n) + ' for a ' + FL.POS_NAME[p.pos].toLowerCase() + '. ';
     if (you >= 0) { n = M.line(w, you, p.pos).filter(function (q) { return FL.shown(q.r, q.pos) > (r[0] + r[1]) / 2; }).length; t += n === 0 ? 'He would be the best you have there. ' : n < 3 ? 'He would be your ' + ['second', 'third'][n - 1] + ' best there. ' : 'You have better already. '; }
     return t;
-  };
-
-  /* A week's scouting. Returns finds: [{ s: scout, p }] */
-  M.scout = function (w) {
-    var r = W.rng(w), out = [], id, you = w.you.club;
-    if (you < 0) return out;
-    // things you knew go slowly out of date
-    if (w.day % 28 === 0) for (id in w.you.know) { if (!w.players[id]) delete w.you.know[id]; else w.you.know[id] = Math.max(0, w.you.know[id] - 3); }
-    var me = w.clubs[you], pot = FL.Money.pot(w);
-    w.you.scouts.forEach(function (s) {
-      if (!s.at || s.on || s.trip) return;      // resting, or away watching one man or looking for boys
-      var list = [], best = null, bs = -1e9, i, p, v;
-      for (id in w.players) { p = w.players[id]; if (p.club !== you && M.inRegion(w, p, s.at) && (!s.pos || p.pos === s.pos) && (!s.age || W.age(w, p) <= s.age) && p.r > me.rep - 16) list.push(p); }
-      if (!list.length) return;
-      for (i = 0; i < 5 + s.sk * 2; i++) {
-        p = r.pick(list); M.note(w, p.id, r.range(9, 15) + s.sk * 2);
-        // tells you about somebody who would improve you and might come
-        v = p.r + Math.max(0, p.pot - p.r) * (W.age(w, p) < 23 ? 0.6 : 0.1) - me.rep - W.value(w, p) / (pot + 2e5) * 3 - Math.max(0, W.age(w, p) - 29) * 1.6 + (M.interest(w, p, you).ok ? 0 : -14);
-        if (M.know(w, p) > 58 && v > bs && w.day - ((w.you.told || {})[p.id] || -999) > 200) { bs = v; best = p; }
-      }
-      s.weeks = (s.weeks || 0) + 1;
-      if (best && bs > -5 && r.chance(0.5)) { w.you.told = w.you.told || {}; w.you.told[best.id] = w.day; out.push({ s: s, p: best }); }
-    });
-    return out;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

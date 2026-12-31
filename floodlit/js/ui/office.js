@@ -155,20 +155,21 @@
   }
 
   /* A phone's menu: five places along the bottom, where a thumb reaches. A
-     place with more than one page has them as tabs at the top. */
-  var PLACES = [{ t: 'Home', p: ['home'] }, { t: 'Team', p: ['squad', 'tactics'] }, { t: 'Matches', p: ['matches'] }, { t: 'Transfers', p: ['market', 'academy'] }, { t: 'Club', p: ['club', 'training', 'history'] }];
+     place with more than one page has them as tabs at the top. A hub has a front
+     page with a line for each of the others, and always opens there. */
+  var PLACES = [{ t: 'Home', p: ['home'] }, { t: 'Team', p: ['squad', 'tactics'] }, { t: 'Matches', p: ['matches'] }, { t: 'Transfers', p: ['market', 'academy'], hub: true }, { t: 'Club', p: ['club', 'training', 'history'] }];
   function shut(n) { return O.pages[n].job && O.w.you.club < 0; }
   function places(un) {
     return el('nav.rail', { 'aria-label': 'Office' }, PLACES.map(function (q) {
       var on = q.p.indexOf(O.at) >= 0, open = q.p.filter(function (n) { return !shut(n); });
-      if (on) q.last = O.at;
+      if (on) q.last = q.hub ? q.p[0] : O.at;
       return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un > 99 ? '99+' : un) : q.t === 'Transfers' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
     }));
   }
   function within() {
     var q = PLACES.filter(function (x) { return x.p.indexOf(O.at) >= 0; })[0], l;
     if (!q || q.p.length < 2) return null;
-    if (q.t === 'Transfers') return el('div.within', O.trade());
+    if (q.hub) { l = O.trade(); return l && el('div.within', l); }
     l = q.p.filter(function (n) { return !shut(n); }).map(function (n) { return { v: n, t: O.pages[n].t }; }); if (q.t === 'Club') l.push({ v: '', t: 'Menu' });
     return el('div.within', UI.tabs(l, O.at, function (n) { if (n) O.go(n); else O.menu(); }, q.t));
   }
@@ -192,7 +193,11 @@
     if (O.shown !== O.at && (n = page.querySelector('tr.next'))) page.scrollTop = Math.max(0, n.getBoundingClientRect().top - page.getBoundingClientRect().top - page.clientHeight * 0.45);
     O.shown = O.at;
   }
-  O.go = function (name, see) { O.busy = false; O.at = name; if (see) { O.see[name] = Object.assign(O.see[name] || {}, see); if (see.tab) O.shown = ''; } O.paint(); };
+  O.go = function (name, see) {
+    // Transfers opens at its front page, whatever was open behind it
+    if (name === 'market') see = Object.assign({ tab: '' }, see);
+    O.busy = false; O.at = name; if (see) { O.see[name] = Object.assign(O.see[name] || {}, see); if (see.tab !== undefined) O.shown = ''; } O.paint();
+  };
   /* Settings a screen keeps while the office is open. */
   O.set = function (k, v) { (O.see[O.at] || (O.see[O.at] = {}))[k] = v; if (k === 'tab') O.shown = ''; O.paint(); };
 

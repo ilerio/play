@@ -62,24 +62,26 @@
     return s;
   }
   Y.upkeep = function (q) { return (q.fac.tr + q.fac.yo) * 55000 + q.fac.md * 35000 + q.fac.seats * 14; };
-  Y.staff = function (w, c) { return Y.expect(w, c) * 0.155 + Y.upkeep(w.clubs[c]) + (c === w.you.club ? w.you.scouts.reduce(function (s, q) { return s + q.wage * 52; }, 0) : 0); };
+  /* Only your scouts have to be paid: the other clubs find men without any. */
+  Y.staff = function (w, c) { return Y.expect(w, c) * 0.155 + Y.upkeep(w.clubs[c]) + (c === w.you.club ? w.clubs[c].fac.sc * 30000 : 0); };
 
   /* ---------- Building ---------- */
 
   Y.WORKS = [
     { k: 'seats', t: 'Stadium', say: 'More seats, if you can fill them.' }, { k: 'tr', t: 'Training ground', say: 'Everybody improves faster.' },
-    { k: 'yo', t: 'Academy', say: 'Better youngsters every March.' }, { k: 'md', t: 'Medical room', say: 'Shorter injuries, and fewer.' }
+    { k: 'yo', t: 'Academy', say: 'Better youngsters every March.' }, { k: 'md', t: 'Medical room', say: 'Shorter injuries, and fewer.' },
+    { k: 'sc', t: 'Scouts', say: 'More men, sooner, with closer numbers.' }
   ];
   /* The next step up: { to, cost, weeks } or null at the top. */
   Y.upgrade = function (q, k) {
     if (k === 'seats') { var add = q.fac.seats < 12000 ? 2000 : q.fac.seats < 25000 ? 3500 : 5000; return q.fac.seats >= 80000 ? null : { to: q.fac.seats + add, cost: W.round(add * (190 + q.fac.seats * 0.012)), weeks: 14 + Math.round(add / 500) }; }
-    var n = q.fac[k]; return n >= 10 ? null : { to: n + 1, cost: W.round((k === 'md' ? 130000 : 190000) * Math.pow(1.42, n)), weeks: 8 + n * 2 };
+    var n = q.fac[k]; return n >= 10 ? null : { to: n + 1, cost: W.round((k === 'md' || k === 'sc' ? 130000 : 190000) * Math.pow(1.42, n)), weeks: 8 + n * 2 };
   };
   Y.build = function (w, c, k) {
     var q = w.clubs[c], u = Y.upgrade(q, k), mine = c === w.you.club;
     if (!u) return 'There is nothing left to build.';
     if (q.works.some(function (x) { return x.k === k; })) return 'The builders are already on it.';
-    if (q.works.length >= 2) return 'The builders can only do two jobs at once.';
+    if (q.works.length >= 2) return 'Only two jobs can be under way at once.';
     if ((mine ? Y.pot(w) : Y.can(w, c)) < u.cost) return 'The club does not have the money.';
     if (mine) Y.spend(w, 'works', u.cost); else Y.book(w, c, 'works', -u.cost);
     q.works.push({ k: k, to: u.to, left: u.weeks, of: u.weeks });
@@ -352,16 +354,16 @@
     q.price = 1; q.plan = 'even'; q.hard = 1; q.spon = null; q.boss = Object.assign(W.person0(W.rng(w)), {}); q.boss = { f: q.boss.first, l: q.boss.last, on: w.day, hot: 0 };
     var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees;
     W.squad(w, q.id).forEach(function (p) { delete p.due; p.vow = null; p.foc = ''; p.learn = null; p.sulk = 0; p.lift = 0; });
-    w.deals = []; you.club = -1; you.goal = null; you.know = {}; you.scouts = []; delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
+    w.deals = []; you.club = -1; you.goal = null; you.know = {}; you.eyes = []; you.trips = []; FL.Market.seek(w); delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
   };
   Y.join = function (w, c) {
-    var you = w.you, q = w.clubs[c], r = W.rng(w), n, i;
+    var you = w.you, q = w.clubs[c];
     if (you.club >= 0) Y.leave(w, 'Moved to ' + W.name(w, c));
     you.club = c; you.since = w.day; you.conf = 60; you.warn = 0; you.offers = [];
     you.rep = Math.max(you.rep, Math.round(q.rep * 0.75));
     you.spells.push({ c: c, from: w.day, to: null, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, cups: 0 });
-    you.scouts = [];
-    for (i = 0; i < 2; i++) { n = W.person0(r); you.scouts.push({ n: n.first + ' ' + n.last, sk: r.int(1, 3), wage: 0, at: 'L' + (i ? q.div ? q.div - 1 : 1 : q.div), pos: '', age: 0, weeks: 0 }); you.scouts[i].wage = 300 + you.scouts[i].sk * 250; }
+    you.eyes = []; you.trips = []; FL.Market.seek(w);
+    q.fac.sc = Math.max(q.fac.sc, W.sc(w, c));      // a club that has come up in the world has better ones by now
     q.xi = []; q.bench = []; q.take = { corner: 0, freekick: 0, penalty: 0 }; q.tac = FL.Tactics.create(q.tac.formation); q.boss = { f: you.f, l: you.l, on: w.day, hot: 0 }; q.price = 1; q.plan = 'even'; q.hard = 1;
     W.squad(w, c).forEach(function (p) { p.list = 0; p.talk = -99; p.want = ''; });
     var l = W.squad(w, c).filter(function (p) { return !p.loan && W.age(w, p) > 24; }).sort(function (a, b) { return b.per.pro + b.per.loy + b.r * 0.4 - (a.per.pro + a.per.loy + a.r * 0.4); });

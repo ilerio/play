@@ -136,7 +136,7 @@
       var mine = O.own(p), c = p.club, know = M.know(w, p), why = mine && !p.kid ? P.reasons(w, p).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); }) : [], kit = c >= 0 ? W.club(w, c)[p.pos === 'GK' ? 'keeper' : 'kit'] : { shirt: '#5b6780' }, st = p.st, better = you() >= 0 && !mine ? M.line(w, you(), p.pos).filter(function (q) { return FL.shown(q.r, q.pos) > mid(M.rated(w, p)); }).length + 1 : 0;
       return [el('div.playerhead', O.face(p, kit, 88), el('div', el('h2', W.full(p), O.flag(p)), el('p', FL.POS_NAME[p.pos] + (p.alt ? ', can play ' + FL.POS_NAME[p.alt].toLowerCase() : '') + '. ', c >= 0 ? O.team(c) : 'No club', p.loan ? [' on loan from ', O.team(p.loan.from)] : null), el('p.dim', W.age(w, p) + ' years old, from ' + p.nat + (p.num && c >= 0 && !p.kid ? '. Number ' + p.num : '') + '. ' + (know > 40 ? W.character(p) + '.' : '') + (p.home !== undefined && p.home === you() && !p.kid ? ' Came through your academy.' : ''))),
         el('div.bigrate', el('span', 'Rating'), O.rating(p)), el('div.bigrate', el('span', 'Could reach'), el('b', O.hope(p)))),
-        el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? M.watcher(w, p).n + ' is watching him. Full report about ' + W.when(M.report(w, M.watcher(w, p))) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have watched him. Press \u201cScout him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cScout him\u201d to narrow the ranges.')),
+        el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? 'Your scouts are watching him. Full report about ' + W.when(M.report(w, p)) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have seen him. Press \u201cWatch him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cWatch him\u201d to narrow the ranges.')),
           el('div', el('h3', 'This season'), O.facts([['Played', COL.ap.c(p)], p.pos === 'GK' ? ['Clean sheets', st.cs] : ['Goals', st.go], p.pos === 'GK' ? null : ['Assists', st.as], ['Average mark', COL.avg.c(p)], ['Last five', st.l5.length ? el('span.marks5', st.l5.map(function (v) { return el('i.' + UI.tone(v, 7, 5.9), v.toFixed(1)); })) : '\u2013'], ['Legs', O.legs(p)]]), past(p)),
           el('div', el('h3', c < 0 ? 'Wants' : 'Contract'), O.facts([c < 0 ? null : ['Wage', UI.money(p.wage) + ' a week'], c < 0 ? null : ['Until', W.expiry(p.until)], mine && !p.kid ? ['Expects to be', P.ROLES[p.role].t] : null, p.rel ? ['Release clause', UI.money(p.rel)] : null, ['Worth about', UI.money(W.value(w, p))], better ? ['In your squad', 'Your ' + (better === 1 ? '' : UI.nth(better) + ' ') + 'best ' + FL.POS_NAME[p.pos].toLowerCase()] : null, !mine && you() >= 0 && !p.kid ? ['Joining you', M.interest(w, p, you()).t] : null]),
             mine && !p.kid ? [el('h3', 'Mood: ', O.mood(p)), el('ul.why', why.slice(0, 6).map(function (q) { return el('li.' + (q.v > 0 ? 'good' : 'bad'), q.t); }), !why.length ? el('li.dim', 'Nothing on his mind.') : null), p.vow ? el('p.warn', P.vowText(p)) : null, train(w, p)] : null, p.kid ? el('p.dim', 'In the academy until he turns 19.') : null, mine && p.kid ? train(w, p) : null))];
@@ -149,17 +149,16 @@
   O.learn = function (p) { return [{ v: '', t: 'None' }].concat(FL.POSITIONS.filter(function (q) { return q !== 'GK' && q !== p.pos && q !== p.alt; }).map(function (q) { return { v: q, t: FL.POS_NAME[q] + (p.learn && p.learn.pos === q ? ', ' + p.learn.n + ' weeks' : '') }; })); };
   O.teach = function (p, v) { p.learn = v ? { pos: v, n: Math.round(14 + (1 - FL.fits(p.pos, v)) * 90) } : null; O.keep(); };
 
-  /* Send a scout to watch one man, as long as it takes. */
+  /* Have the scouts watch one man, as long as it takes. If their hands are full
+     you say who they should leave. */
   O.scout = function (p) {
     var w = O.w;
-    O.sheet('Scout ' + p.l, function () {
-      var s = w.you.scouts;
-      return [el('p', s.length ? 'He watches ' + p.l + ' and nobody else. The ranges get narrower every week, and he tells you when there is nothing left to find out.' : 'You have no scouts. Take one on under Transfers, Scouts.'),
-        el('div.bigopts', s.map(function (q) {
-          var on = q.on && w.players[q.on], at = M.REGIONS.filter(function (x) { return x.v === q.at; })[0];
-          return el('button.bigopt', { disabled: !!q.trip, onclick: function () { M.watch(w, q, p); UI.close(); O.fresh(); } }, el('strong', q.n, ' ', UI.stars(q.sk)), el('span', q.trip ? 'Looking for boys in ' + FL.Youth.land(q.trip.at).t + ' until ' + W.when(FL.Youth.home(w, q)) + '.' : 'Full report in about ' + UI.count(M.weeks(w, q, p), 'week') + '. ' + (on ? 'He would stop watching ' + on.l + '.' : at ? 'Leaves ' + at.t + ' until then.' : 'He is free.')));
-        }))];
-    }, [w.you.scouts.length ? null : el('button.primary', { onclick: function () { while (UI.stack.length > 1) UI.close(); O.see = Object.assign({}, O.see, { tab: 'scouts' }); O.go('market', { tab: 'scouts' }); } }, 'Find a scout'), O.back('Not now')]);
+    function go() { M.watch(w, p); O.fresh(); UI.toast('Watching ' + p.l + '. Full report in ' + UI.count(M.weeks(w, p), 'week') + '.'); }
+    if (w.you.eyes.length < M.HANDS(M.eyes(w))) { go(); return; }
+    O.sheet('Watch ' + p.l, function () {
+      return [el('p', 'Your scouts can watch ' + M.HANDS(M.eyes(w)) + ' men at once. Who should they leave?'),
+        el('div.bigopts', w.you.eyes.map(function (e) { var m = w.players[e.p]; return el('button.bigopt', { onclick: function () { M.unwatch(w, e.p); UI.close(); go(); } }, el('strong', m ? W.full(m) : e.n), el('span', m ? 'Full report about ' + W.when(M.report(w, m)) + '.' : 'He has left the game.')); }))];
+    }, [O.back('Not now')]);
   };
 
   function buttons(w, p) {
@@ -179,7 +178,7 @@
       b('Sign him', function () { O.buy(p); }, no, true, no ? '' : UI.money(M.price(w, p).all));
       if (x && !x.no) b('Borrow him', function () { O.buy(p, true); }, '', false, UI.money(x.all));
       var eye = M.watcher(w, p);
-      if (eye) b('Stop watching him', function () { M.unwatch(eye); O.fresh(); }); else if (M.know(w, p) < M.FULL) b('Scout him', function () { O.scout(p); });
+      if (eye) b('Stop watching him', function () { M.unwatch(w, p.id); O.fresh(); }); else if (M.know(w, p) < M.FULL) b('Watch him', function () { O.scout(p); });
       b(star ? 'Off the shortlist' : 'Shortlist him', function () { if (star) w.you.stars.splice(w.you.stars.indexOf(p.id), 1); else w.you.stars.push(p.id); O.fresh(); });
       if (no) l.push(el('span.dim.note', no));
     }

@@ -18,18 +18,18 @@
     O.sheet(who, function () {
       var x = deal(), best = M.line(w, you(), p.pos).filter(function (q) { return q !== p; })[0], eye = M.watcher(w, p), a = W.name(w, W.owner(p)), end = W.expiry(W.season(w) + x.years - (mine ? 0 : 1));
       var why = mine ? 'A year of what he gets on top.' : loan ? 'You pay ' + x.share * 100 + '% of his wages until then.' : x.fee ? 'His fee and a year of his wages.' : 'A year of his wages.';
-      return el('div.twain', el('div', el('div.playerhead.small', O.face(p, p.club < 0 ? { shirt: '#5b6780' } : W.club(w, p.club)[p.pos === 'GK' ? 'keeper' : 'kit'], 64), el('div', el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p)), el('p.dim', mine ? 'With you until ' + W.expiry(p.until) : p.club < 0 ? 'No club' : a), eye ? el('p.dim', eye.n + ' is watching him, until about ' + W.when(M.report(w, eye)) + '.') : null)),
+      return el('div.twain', el('div', el('div.playerhead.small', O.face(p, shirt(w, p), 64), el('div', el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p)), el('p.dim', mine ? 'With you until ' + W.expiry(p.until) : p.club < 0 ? 'No club' : a), eye ? el('p.dim', 'Your scouts are watching him, until about ' + W.when(M.report(w, p)) + '.') : null)),
         mine ? el('div.pair', half('He earns', UI.money(p.wage), 'a week'), half('He asks for', UI.money(x.wage), 'a week'))
           : el('div.pair', half('Him', O.rating(p), hope(p)), best ? half('Your best, ' + best.l, O.rating(best), hope(best)) : half('Your best', '\u2013', 'Nobody there'))),
         el('div', O.facts([!mine && !loan && x.fee ? ['To ' + a, UI.money(x.fee)] : null, loan ? ['To him', UI.money(p.wage * x.share) + ' a week'] : mine ? null : ['To him', UI.money(x.wage) + ' a week'], ['Until', loan ? 'the end of June' : 'the end of ' + end], [mine ? 'Costs you' : 'He costs', x.all > 0 ? el('b.lampy', UI.money(x.all)) : 'Nothing more']]),
         x.no ? el('p.warn', x.no) : el('p.room.' + (x.dear ? 'bad' : 'dim'), x.dear ? 'You have ' + UI.money(x.have) + '. That is ' + UI.money(x.all - x.have) + ' too little.' : (x.all > 0 ? why + ' ' : '') + 'You have ' + UI.money(x.have) + (x.all > 0 ? ', and would have ' + UI.money(x.have - x.all) + ' left.' : '.'))));
     }, function () {
-      var x = deal(), eyes = mine || M.watcher(w, p) || M.know(w, p) >= M.FULL ? null : w.you.scouts.filter(function (s) { return !s.on && !s.trip; }).sort(function (a, b) { return b.sk - a.sk; });
+      var x = deal(), eyes = !mine && !loan && !M.watcher(w, p) && M.know(w, p) < M.FULL;
       return [el('button.primary', { 'data-key': 'sign', 'data-first': true, disabled: !!x.no || x.dear, onclick: function () {
           if (loan) done(M.borrow(w, p), p.l + ' joins you until the end of June.'); else done(M.sign(w, p), mine ? p.l + ' has signed until ' + W.expiry(p.until) + '.' : p.l + ' is yours.');
         } }, mine ? 'Give him the contract' : loan ? 'Borrow him' : 'Sign him', x.all > 0 && !x.no ? el('small', UI.money(x.all)) : null),
         !loan && !mine && p.list === 2 && !M.loan(w, p).no ? el('button', { 'data-key': 'loan', onclick: function () { UI.close(); O.buy(p, true); } }, 'Borrow him', el('small', UI.money(M.loan(w, p).all))) : null,
-        eyes && !loan ? el('button', { 'data-key': 'watch', onclick: function () { if (!eyes.length) { O.scout(p); return; } M.watch(w, eyes[0], p); done('', eyes[0].n + ' is on his way. Full report in about ' + UI.count(M.weeks(w, eyes[0], p), 'week') + '.'); } }, 'Watch him first') : null,
+        eyes ? el('button', { 'data-key': 'watch', onclick: function () { UI.close(); O.scout(p); } }, 'Watch him first') : null,
         UI.stack.some(function (n) { return n.querySelector('.sheet.player'); }) ? null : el('button', { 'data-key': 'page', onclick: function () { UI.close(); O.player(p.id); } }, 'His page'), O.back('Not now')];
     }, '.buy');
   };
@@ -49,20 +49,51 @@
 
   /* ---------- Transfers ---------- */
 
-  /* What there is in Transfers. The academy is a page of its own that is found
-     here. On a phone these stand at the top (office.js), else under the heading. */
+  /* The front page is your scouts: tell them a position and an age, and they
+     bring a few men. Everything else is a line under them with a page of its
+     own, and so is the academy. */
+  var PARTS = { find: 'Search everybody', short: 'Shortlist', deals: 'Deals' };
+  /* On a page behind Transfers: the way back, and where you are. */
   O.trade = function () {
-    var TABS = [{ v: 'find', t: UI.both('Find players', 'Find') }, { v: 'short', t: 'Shortlist' }, { v: 'deals', t: 'Deals' }, { v: 'scouts', t: 'Scouts' }, { v: 'academy', t: 'Academy' }];
-    var w = O.w, on = w.deals.filter(function (d) { return d.st === 'in'; }).length, count = { deals: on, short: w.you.stars.length, academy: O.newBoys(w) };
-    var bar = UI.tabs(TABS.map(function (t) { return { v: t.v, t: t.t, n: count[t.v] || '' }; }), O.at === 'academy' ? 'academy' : (O.see.market || {}).tab || 'find', function (v) { if (v === 'academy') O.go('academy'); else O.go('market', { tab: v }); }, 'Transfers');
-    bar.classList.add('trade'); return bar;
+    var t = O.at === 'academy' ? 'Academy' : PARTS[(O.see.market || {}).tab];
+    return t ? el('div.from', el('button', { onclick: function () { O.go('market'); }, 'data-key': 'back-market' }, '\u2039 Transfers'), el('h2', t)) : null;
   };
   O.page('market', 'Transfers', function (w, see) {
-    var tab = see.tab || 'find', open = C.window(w), left = C.shuts(w);
-    return el('div', el('div.head', el('h1', 'Transfers'), el('p' + (open ? '.lampy' : '.dim'), open ? left ? 'The window is open for ' + UI.count(left, 'more day') + '.' : 'Deadline day. The window shuts tonight.' : UI.both('The window opens in ' + UI.count(C.opens(w), 'day') + '. You can still sign men without a club.', 'Window opens in ' + UI.count(C.opens(w), 'day')))),
-      you() >= 0 ? el('p.tospend', el('b', UI.money(Y.pot(w))), ' to spend') : null,
-      UI.narrow() ? null : O.trade(), { find: find, short: short, deals: deals, scouts: scouts }[tab](w, see));
+    var part = { find: find, short: short, deals: deals }[see.tab];
+    return part ? el('div', UI.narrow() ? null : O.trade(), purse(w), part(w, see)) : el('div', el('h1', 'Transfers'), purse(w), front(w));
   });
+  function purse(w) {
+    var left = C.shuts(w), n = C.window(w) ? left : C.opens(w);
+    return el('p.tospend', el('span', el('b', UI.money(Y.pot(w))), ' to spend'), el('span.' + (C.window(w) ? 'lampy' : 'dim'), !C.window(w) ? 'Window opens in ' + UI.count(n, 'day') : left ? 'Window open, ' + UI.count(n, 'day') + ' left' : 'The window shuts tonight'));
+  }
+
+  function line(t, v, go, key) { return el('button.line', { onclick: go, 'data-key': 'line-' + key }, el('span', t), v ? el('span.value', v) : null, el('b', '\u203a')); }
+  function shirt(w, p) { return p.club < 0 ? { shirt: '#5b6780' } : W.club(w, p.club)[p.pos === 'GK' ? 'keeper' : 'kit']; }
+  /* What he would be to you, saying no more than the scouts know. */
+  function against(w, p) {
+    var q = M.rated(w, p), men = M.line(w, you(), p.pos), best = men[0], top = best && M.rated(w, best)[0], h = W.age(w, p) < 24 && M.promise(w, p), n;
+    if (!best) return ['You have nobody there', 'good'];
+    if (q[0] > top) return [M.gap(w, p) + '+ better than ' + best.l, 'good'];
+    if (h && h[1] > top) return ['Could reach ' + O.span(h), 'mid'];
+    if (q[1] > top) return ['Could be better than ' + best.l, 'mid'];
+    n = men.filter(function (m) { return M.rated(w, m)[0] > (q[0] + q[1]) / 2; }).length + 1;
+    return n <= M.FIRST[p.pos] ? ['Your ' + UI.nth(n) + ' best there', 'mid'] : ['Not better than ' + best.l, 'dim'];
+  }
+  function man(w, p, say) {
+    return el('button.brought', { onclick: function () { O.buy(p); }, 'data-key': 'man' + p.id }, O.face(p, shirt(w, p), 64), el('span', el('strong', W.full(p)), el('small.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + (p.club < 0 ? ', no club' : '')), el('small.' + say[1], say[0])), el('span.much', O.rating(p), el('small', UI.money(M.price(w, p).all))));
+  }
+  function front(w) {
+    var q = w.you.seek, men = M.found(w), lv = M.eyes(w), eyes = w.you.eyes.map(function (e) { return w.players[e.p]; }).filter(Boolean), on = w.deals.filter(function (d) { return d.st === 'in' && w.players[d.p]; }).length, kids = W.kids(w, you()).length, fresh = O.newBoys(w), ask = function (pos, age) { M.seek(w, pos, age); O.fresh(); }, over = Object.keys(q.not).length;
+    return el('div.front', el('div',
+      O.panel('Your scouts', el('div.asked', UI.select(O.POS.map(function (x) { return { v: x.v, t: x.v ? x.t : 'Any position' }; }), q.pos, function (v) { ask(v, q.age); }, 'Position'), UI.select(M.AGES, q.age, function (v) { ask(q.pos, v); }, 'Age')),
+        el('button.link.level', { onclick: function () { O.go('club'); }, 'data-key': 'level' }, 'Level ' + lv + ' of 10', el('b', '\u203a')), 'crew'),
+      men.map(function (p) { return man(w, p, against(w, p)); }),
+      men.length ? el('div.others', el('button.small', { onclick: function () { M.pass(w, men); O.fresh(); }, 'data-key': 'others' }, 'Show me others'), el('span.dim', 'They look again on Monday.'))
+        : [el('p.dim.nobody', over ? 'Nobody else this week. They look again on Monday.' : Y.pot(w) < 1e5 ? 'You have too little to spend for anybody they know. Sell a man first.' : 'They found nobody you could get. Try another position, or any age.'), over ? el('div.others', el('button.small', { onclick: function () { ask(q.pos, q.age); }, 'data-key': 'again' }, 'Show me the same ones again')) : null],
+      eyes.length ? [el('h2.gap', 'Being watched'), eyes.map(function (p) { return man(w, p, ['Full report about ' + W.when(M.report(w, p)), 'dim']); })] : null),
+      el('div.lines', line('Search everybody', '', function () { O.go('market', { tab: 'find' }); }, 'find'), line('Shortlist', String(w.you.stars.filter(function (i) { return w.players[i]; }).length || ''), function () { O.go('market', { tab: 'short' }); }, 'short'),
+        line('Deals', on ? el('b.lampy', UI.count(on, 'offer') + ' waiting') : '', function () { O.go('market', { tab: 'deals' }); }, 'deals'), line('Academy', fresh ? el('b.lampy', fresh + ' new') : UI.count(kids, 'boy'), function () { O.go('academy'); }, 'academy')));
+  }
 
   function list(w, key, rows, none) {
     var cols = ['name', 'pos', 'age', 'r', 'hope', 'club', 'until'].map(function (k) { return O.COL[k]; }), cost = {}, pot = Y.pot(w), open = function (p) { if (O.own(p) || W.owner(p) === you()) O.player(p.id); else O.buy(p); };
@@ -77,7 +108,7 @@
     rows = Object.values(w.players).filter(function (p) {
       if (p.kid || W.owner(p) === you() || (q.pos && p.pos !== q.pos && p.alt !== q.pos)) return false;
       if (q.age && W.age(w, p) > q.age) return false;
-      if (q.at === 'list' ? !p.list : q.at === 'away' ? p.club < 32 : q.at && !M.inRegion(w, p, q.at)) return false;
+      if (q.at === 'list' ? !p.list : q.at === 'away' ? p.club < 32 : q.at && !M.playsIn(w, p, q.at)) return false;
       if (q.n && (p.f + ' ' + p.l).toLowerCase().indexOf(q.n.toLowerCase()) < 0) return false;
       return !q.can || (M.interest(w, p, you()).ok && M.price(w, p).all <= pot);
     });
@@ -105,18 +136,5 @@
   }
   function movesTable(w, l) {
     return UI.table({ key: 'moves' + l.length, cols: [{ k: 'd', t: 'When', off: true, v: function (m) { return m.d; }, c: function (m) { return W.when(m.d).slice(4); }, cls: 'dim' }, { k: 'n', t: 'Who', off: true, v: function (m) { return m.n; }, c: function (m) { return [w.players[m.p] ? O.man(w.players[m.p], m.n) : m.n, el('small.dim', ' ' + m.pos + ', ' + m.a)]; } }, { k: 'm', t: 'Move', off: true, v: function (m) { return m.t; }, c: function (m) { return el('span.move', m.f >= 0 ? O.team(m.f, true) : el('span.dim', 'Free'), ' \u2192 ', O.team(m.t, true)); } }, { k: 'v', t: 'Fee', off: true, num: true, v: function (m) { return m.v; }, c: function (m) { return m.l ? 'Loan' : m.v ? UI.money(m.v) : 'Free'; } }], rows: l, limit: 40, none: 'No moves yet.' });
-  }
-
-  function scouts(w) {
-    var s = w.you.scouts, pool = M.agency(w);
-    return el('div', el('p.dim', 'Each scout watches one part of the world and tells you about anybody who would suit you. The longer he watches, the more exact the numbers get. To have one man watched closely, open his page and press \u201cScout him\u201d.'),
-      el('div.cards', s.map(function (q, i) {
-        var on = q.on && w.players[q.on], away = q.trip;
-        return el('section.card', el('header', el('strong', q.n), UI.stars(q.sk)), away ? el('p.watching', 'Looking for boys in ' + FL.Youth.land(away.at).t + ' until ' + W.when(FL.Youth.home(w, q)) + '. ', el('button.link', { onclick: function () { O.go('academy'); } }, 'See the academy')) : on ? el('p.watching', 'Watching ', O.man(on), '. Full report about ' + W.when(M.report(w, q)) + '. ', el('button.link', { onclick: function () { M.unwatch(q); O.fresh(); } }, 'Call him back')) : null, el('p.dim', UI.money(q.wage) + ' a week' + (!on && !away && q.weeks ? '. Watching for ' + UI.count(q.weeks, 'week') + '.' : '.')),
-          el('div.options', UI.choice({ label: 'Where', list: [{ v: '', t: 'Resting' }].concat(M.regions(w)), get: function () { return q.at; }, set: function (v) { q.at = v; q.weeks = 0; O.keep(); } }), UI.choice({ label: 'Looking for', list: O.POS.map(function (x) { return { v: x.v, t: x.v ? x.t : 'Anybody' }; }), get: function () { return q.pos; }, set: function (v) { q.pos = v; O.keep(); } }), UI.choice({ label: 'Age', list: M.AGES, get: function () { return q.age; }, set: function (v) { q.age = v; O.keep(); } })),
-          el('div.actions', el('button.small', { onclick: function () { UI.ask({ title: 'Let ' + q.n + ' go?', text: away ? 'His search for boys ends today.' : '', options: [{ t: 'Keep him', v: 0, back: true }, { t: 'Let him go', v: 1, primary: true }] }, function (y) { if (y) { s.splice(i, 1); O.fresh(); } }); } }, 'Let him go')));
-      })), !s.length ? el('p.dim', 'You have no scouts.') : null,
-      el('h2.gap', 'Scouts looking for work'), el('p.dim', 'You can keep ' + M.SCOUTS + '. New names every four weeks.'),
-      el('div.cards', pool.map(function (q) { return el('section.card', el('header', el('strong', q.n), UI.stars(q.sk)), el('p.dim', UI.money(q.wage) + ' a week.'), el('div.actions', el('button.small', { disabled: s.length >= M.SCOUTS, onclick: function () { var e = M.hire(w, q); if (e) UI.toast(e); O.fresh(); } }, 'Take him on'))); })));
   }
 })(typeof window !== 'undefined' ? window : globalThis);

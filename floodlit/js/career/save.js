@@ -52,9 +52,29 @@
       more = q.cash - Y.wages(w, you) * 7 - w.owed.reduce(function (s, o) { return s + (o.f === you ? o.v : 0); }, 0) - Y.pot(w);
       if (more > 0) q.fees = Math.round(q.fees + more * 0.5);
       FL.News.put(w, { k: 'money', h: 'One amount to spend', t: 'You have ' + FL.Market.cash(Y.pot(w)) + ' to spend, on players, contracts, buildings and scouting trips. Fees and wages are not apart any more: a man costs his fee and a year of his wages, and his card says what that comes to before you sign him.' + (on.length ? ' You had offers out, for ' + on.join(', ') + '. They have been taken back, and the pages of those players say what they cost now.' : ''), show: 1, act: { k: 'go', to: 'market' } });
+    },
+    // scouts are one team with a level, and not hired one by one: what they knew and were doing is brought over by crew()
+    4: function (w) {
+      var M = FL.Market, lv; if (w.you.club < 0) return;
+      lv = M.eyes(w); FL.News.put(w, { k: 'scout', h: 'Your scouts are one team now', t: 'Tell them a position and an age under Transfers, and they bring you ' + M.HANDS(lv) + ' men who would come and whom you can pay for. They know all they knew before. They are at level ' + lv + ' of 10, and you can make them better on the Club page. Nobody has to be hired or paid by the week any more.', act: { k: 'go', to: 'market' }, show: 1 });
     }
   };
-  S.fresh = function (w) { while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };
+  /* The steps above use the rules of today, and those cannot do without a level
+     for every club's scouts, so this comes before any of them. */
+  function crew(w) {
+    var W = FL.World, you = w.you, l = you.scouts || [], n = 0, q = w.clubs[you.club];
+    w.clubs.forEach(function (c) { c.fac.sc = W.sc(w, c.id); });
+    FL.Market.seek(w); you.eyes = []; you.trips = []; delete you.scouts;
+    l.forEach(function (s) {
+      n += s.sk; if (s.trip) you.trips.push(s.trip);
+      if (s.on && w.players[s.on]) you.eyes.push({ p: s.on, n: w.players[s.on].l, next: s.next });
+      if (!you.seek.pos && !you.seek.age) { you.seek.pos = s.pos || ''; you.seek.age = s.age || 0; }
+    });
+    (you.finds || []).forEach(function (f) { delete f.sk; delete f.by; });
+    // as many good ones as you had, and never fewer than a club like yours would have
+    if (q) q.fac.sc = Math.max(q.fac.sc, Math.min(10, Math.round(1 + n * 0.45)));
+  }
+  S.fresh = function (w) { if (w.v < 5) crew(w); while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };
 
   /* ---------- Squeezing ---------- */
 
