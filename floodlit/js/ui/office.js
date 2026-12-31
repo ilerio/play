@@ -18,11 +18,12 @@
   O.open = function (fn) { return function (e) { if (e) e.stopPropagation(); fn(); }; };
   O.man = function (p, text) { return el('button.link', { onclick: O.open(function () { O.player(p.id); }), 'data-key': 'p' + p.id }, text || W.full(p)); };
   O.team = function (c, short) { if (c < 0) return el('span.dim', 'No club'); var q = W.club(O.w, c); return el('button.link.club' + (c === O.w.you.club ? '.mine' : ''), { onclick: O.open(function () { O.club(c); }), 'data-key': 'c' + c }, FL.crest(q, 20), el('span', short ? q.short : q.name)); };
+  /* r: on the scale of a club's level. */
   O.tone = function (r) { var c = W.mine(O.w), b = c ? c.rep : 62; return r >= b + 4 ? 'good' : r < b - 5 ? 'low' : 'mid'; };
   O.plus = function (n) { return n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : '0'; };
   O.span = function (q) { return q ? (q[0] === q[1] ? String(q[0]) : q[0] + '\u2013' + q[1]) : '?'; };
-  O.rating = function (p) { var q = M.rated(O.w, p); return el('b.' + O.tone((q[0] + q[1]) / 2), O.span(q)); };
-  O.hope = function (p) { var q = M.promise(O.w, p); return q ? el('span' + (W.age(O.w, p) < 28 && q[1] > (W.mine(O.w) || { rep: 62 }).rep + 6 ? '.good' : ''), O.span(q)) : el('span.dim', '?'); };
+  O.rating = function (p) { var q = M.rated(O.w, p); return el('b.' + O.tone(FL.level((q[0] + q[1]) / 2, p.pos)), O.span(q)); };
+  O.hope = function (p) { var q = M.promise(O.w, p); return q ? el('span' + (W.age(O.w, p) < 28 && FL.level(q[1], p.pos) > (W.mine(O.w) || { rep: 62 }).rep + 6 ? '.good' : ''), O.span(q)) : el('span.dim', '?'); };
   O.mood = function (p) { return el('span.' + UI.tone(p.mor, 64, 38), P.word(p.mor)); };
   O.legs = function (p) { return el('span.legs', UI.bar(p.cond, UI.tone(p.cond, 80, 60)), Math.round(p.cond)); };
   O.last5 = function (p) { var l = p.st.l5, v = l.reduce(function (a, b) { return a + b; }, 0) / (l.length || 1); return l.length ? el('span.' + UI.tone(v, 7, 5.9), v.toFixed(1)) : el('span.dim', '\u2013'); };

@@ -36,7 +36,7 @@
     club: { k: 'club', t: 'Club', v: function (p) { return p.club < 0 ? '' : W.name(O.w, p.club); }, c: function (p) { return O.team(p.club); } },
     nat: { k: 'nat', t: 'From', v: function (p) { return p.nat; } }
   };
-  FL.ATTRS.forEach(function (a) { COL[a] = { k: a, t: LABEL[a].slice(0, a === 'positioning' ? 8 : 9), say: LABEL[a], num: true, v: function (p) { return mid(M.range(O.w, p, a)); }, c: function (p) { var q = M.range(O.w, p, a); return el('span.' + shade(mid(q)), O.span(q)); } }; });
+  FL.ATTRS.forEach(function (a) { COL[a] = { k: a, t: LABEL[a].slice(0, a === 'positioning' ? 8 : 9), say: LABEL[a], num: true, v: function (p) { return mid(M.range(O.w, p, a)); }, c: function (p) { var q = M.range(O.w, p, a); return el('span.' + (FL.NEEDS[p.pos][a] ? shade(mid(q)) : 'low'), O.span(q)); } }; });
   function shade(v) { return v >= 76 ? 'good' : v < 45 ? 'low' : 'mid'; }
 
   /* ---------- Squad ---------- */
@@ -117,8 +117,10 @@
 
   function attrs(w, p) {
     var need = FL.NEEDS[p.pos], keys = FL.ATTRS.filter(function (k) { return k !== 'keeping' || p.pos === 'GK'; }).sort(function (a, b) { return (need[b] || 0) - (need[a] || 0); });
-    var row = function (k) { var q = M.range(w, p, k), v = mid(q); return el('li' + (need[k] ? '' : '.minor'), el('span', LABEL[k]), el('span.meter', el('i.' + shade(v), { style: 'left:' + q[0] + '%;width:' + Math.max(1.5, q[1] - q[0]) + '%' }), el('u.' + shade(v), { style: 'width:' + q[0] + '%' })), el('b.' + shade(v), O.span(q))); };
-    return el('ul.attrs', keys.map(row));
+    var row = function (k) { var q = M.range(w, p, k), v = mid(q); return el('li', el('span', LABEL[k]), el('span.meter', el('i.' + shade(v), { style: 'left:' + q[0] + '%;width:' + Math.max(1.5, q[1] - q[0]) + '%' }), el('u.' + shade(v), { style: 'width:' + q[0] + '%' })), el('b.' + shade(v), O.span(q))); };
+    // first the ones his rating is made of, the most important at the top
+    return [el('ul.attrs', keys.filter(function (k) { return need[k]; }).map(row)), el('p.dim.rest', (need[keys[0]] > 0.5 ? LABEL[keys[0]] + ' is most of a ' : 'The higher up, the more it counts in a ') + FL.POS_NAME[p.pos].toLowerCase() + '\u2019s rating. These do not count:'),
+      el('ul.attrs.others', keys.filter(function (k) { return !need[k]; }).map(function (k) { return el('li', el('span', LABEL[k]), el('b', O.span(M.range(w, p, k)))); }))];
   }
   function past(p) {
     var h = p.hist.slice().reverse(), w = O.w;
@@ -132,7 +134,7 @@
     if (!p) { UI.toast('He has left the game.'); return; }
     O.sheet(null, function () {
       p = w.players[id]; if (!p) return el('p', 'He has left the game.');
-      var mine = O.own(p), c = p.club, know = M.know(w, p), why = mine && !p.kid ? P.reasons(w, p).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); }) : [], kit = c >= 0 ? W.club(w, c)[p.pos === 'GK' ? 'keeper' : 'kit'] : { shirt: '#5b6780' }, st = p.st, better = you() >= 0 && !mine ? M.line(w, you(), p.pos).filter(function (q) { return q.r > mid(M.rated(w, p)); }).length + 1 : 0;
+      var mine = O.own(p), c = p.club, know = M.know(w, p), why = mine && !p.kid ? P.reasons(w, p).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); }) : [], kit = c >= 0 ? W.club(w, c)[p.pos === 'GK' ? 'keeper' : 'kit'] : { shirt: '#5b6780' }, st = p.st, better = you() >= 0 && !mine ? M.line(w, you(), p.pos).filter(function (q) { return FL.shown(q.r, q.pos) > mid(M.rated(w, p)); }).length + 1 : 0;
       return [el('div.playerhead', FL.face(p.look, kit, 88), el('div', el('h2', W.full(p), O.flag(p)), el('p', FL.POS_NAME[p.pos] + (p.alt ? ', can play ' + FL.POS_NAME[p.alt].toLowerCase() : '') + '. ', c >= 0 ? O.team(c) : 'No club', p.loan ? [' on loan from ', O.team(p.loan.from)] : null), el('p.dim', W.age(w, p) + ' years old, from ' + p.nat + (p.num && c >= 0 && !p.kid ? '. Number ' + p.num : '') + '. ' + (know > 40 ? W.character(p) + '.' : '') + (p.home !== undefined && p.home === you() && !p.kid ? ' Came through your academy.' : ''))),
         el('div.bigrate', el('span', 'Rating'), O.rating(p)), el('div.bigrate', el('span', 'Could reach'), el('b', O.hope(p)))),
         el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? M.watcher(w, p).n + ' is watching him. Full report about ' + W.when(M.report(w, M.watcher(w, p))) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have watched him. Press \u201cScout him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cScout him\u201d to narrow the ranges.')),

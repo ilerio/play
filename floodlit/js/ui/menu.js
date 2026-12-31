@@ -105,7 +105,7 @@
       start();
     }
     function card(key, who) {
-      var c = FL.CLUBS[o[key]], s = FL.strength(c), line = function (t, v) { return el('span.line', el('span', t), UI.bar((v - 45) * 2.5), el('b', String(v))); };
+      var c = FL.CLUBS[o[key]], s = FL.strength(c), line = function (t, v) { return el('span.line', el('span', t), UI.bar((v - 50) * 2.5), el('b', String(v))); };
       return el('button.card', { 'data-key': key, 'aria-label': who + ': ' + c.name + ', rated ' + s.all + '. Change', onclick: function () { Menus.pick(who, key, key === 'club' ? 'opp' : 'club', paint); } },
         el('span.dim', who), FL.crest(c, 56), el('strong', c.name), el('span.dim.where', PLACE[c.division]), stars(c), el('b.rated', String(s.all)), line('Attack', s.att), line('Midfield', s.mid), line('Defence', s.def), el('span.change', 'Change'));
     }
@@ -131,7 +131,7 @@
   /* Every club with how good it is, the strongest first. Pressing one takes
      it; the one the other side has cannot be taken. */
   var PLACE = { '0': 'First Division', '1': 'Second Division', '2': 'Third Division', '-1': 'Abroad' };
-  function stars(c) { return UI.stars((FL.strength(c).all - 50) / 5.8); }
+  function stars(c) { return UI.stars((FL.strength(c).level - 50) / 5.8); }
   function row(c, more, note) { return el('button.clubrow', more, FL.crest(c, 30), el('span.name', c.name, note ? el('small.dim', note) : null), stars(c), el('b', String(FL.strength(c).all))); }
   Menus.pick = function (title, key, other, done) {
     var o = FL.options, list = el('div.clublist', [0, 1, 2, -1].map(function (d) {

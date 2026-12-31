@@ -4,9 +4,10 @@
 (function (root) {
   'use strict';
   var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, V = FL.Youth, O = FL.Office;
-  var LOW = 25, HIGH = 95;
+  var LOW = 30, HIGH = 100;
 
-  function mid(p) { var q = M.promise(O.w, p); return (q[0] + q[1]) / 2; }
+  /* The middle of what he could reach, on the scale of a club's level. */
+  function mid(p) { var q = M.promise(O.w, p, true); return (q[0] + q[1]) / 2; }
   function best(l) { return l.slice().sort(function (a, b) { return (b.gem || 0) - (a.gem || 0) || mid(b) - mid(a); }); }
   /* What the coaches make of him, from what you can see yourself. */
   function verdict(w, p) { return words(w, mid(p), p.gem); }
@@ -50,7 +51,7 @@
     return el('section.card.boy' + (v[1] === 'star' ? '.gem' : ''),
       el('div.boyhead', face(w, p, 64), el('div', el('strong', O.man(p), O.flag(p), born(w, p) ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p)), el('b.verdict.' + v[1], v[0]))),
       el('div.boynums', el('div', el('span', 'Now'), O.rating(p)), el('div', el('span', 'Could reach'), el('b', O.hope(p))), el('div', el('span', 'This season'), el('b.' + (up > 0.05 ? 'good' : 'dim'), up > 0.05 ? '+' + up.toFixed(1) : '\u2013'))),
-      reach(p.r, M.promise(w, p)),
+      reach(FL.shown(p.r, p.pos), M.promise(w, p)),
       el('p.' + (last ? 'warn' : P.ready(w, p) ? 'good' : 'dim'), last ? 'Leaves on 1 July unless you give him a contract.' : P.ready(w, p) ? 'Good enough for the first-team squad now.' : 'Not ready for the first team yet.'),
       el('div.actions', el('button.small' + (last || P.ready(w, p) ? '.primary' : ''), { onclick: function () { O.signBoy(p); }, 'data-key': 'sign' + p.id }, 'Give him a contract', el('small', UI.money(P.firstWage(w, p)) + ' a week')), el('button.small', { onclick: function () { O.player(p.id); }, 'data-key': 'see' + p.id }, 'His page'),
         el('button.small', { onclick: function () { O.letGo(p); }, 'data-key': 'go' + p.id }, 'Let him go')));
@@ -63,7 +64,7 @@
     var p = f.p, now = V.now(w, f), could = V.could(w, f), v = words(w, V.mid(w, f), p.gem && f.k >= 100), sure = f.k >= 100;
     return el('section.card.boy.found' + (v[1] === 'star' ? '.gem' : ''),
       el('div.boyhead', FL.face(p.look, { shirt: '#5b6780' }, 64), el('div', el('strong', W.full(p), f.weeks < V.EVERY ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', from ' + V.land(f.from).t), el('b.verdict.' + v[1], v[0]))),
-      el('div.boynums', el('div', el('span', 'Now'), el('b.' + O.tone((now[0] + now[1]) / 2), O.span(now))), el('div', el('span', 'Could reach'), el('b', O.span(could))), el('div', el('span', 'Watched for'), el('b.dim', f.weeks ? UI.count(f.weeks, 'week') : '\u2013'))),
+      el('div.boynums', el('div', el('span', 'Now'), el('b.' + O.tone(FL.level((now[0] + now[1]) / 2, p.pos)), O.span(now))), el('div', el('span', 'Could reach'), el('b', O.span(could))), el('div', el('span', 'Watched for'), el('b.dim', f.weeks ? UI.count(f.weeks, 'week') : '\u2013'))),
       reach((now[0] + now[1]) / 2, could),
       el('p.dim', (sure ? 'Your scout knows all he can find out. ' : 'Wait, and the numbers get closer. ') + 'Another club may take him, and he decides by ' + W.when(V.until(w, f)) + '.'),
       el('div.actions', el('button.small' + (v[1] === 'star' || v[1] === 'good' ? '.primary' : ''), { onclick: function () { var no = V.sign(w, f); if (no) UI.toast(no); O.fresh(); }, 'data-key': 'take' + p.id }, 'Sign him', el('small', UI.money(V.fee(w, f)))), el('button.small', { onclick: function () { V.refuse(w, f); O.fresh(); }, 'data-key': 'refuse' + p.id }, 'Turn him down')));

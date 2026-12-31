@@ -63,13 +63,14 @@
   /* ---------- What is known about a boy ---------- */
 
   /* Both are [low, high]. The truth is always inside, they only ever get
-     narrower, and they end where your own coaches would begin. */
-  V.now = function (w, f) { var wide = (100 - f.k) * 0.15, u = W.fixed(w, f.p.id, 'all'); return [Math.max(1, Math.round(f.p.r - wide * u)), Math.round(f.p.r + wide * (1 - u))]; };
-  V.could = function (w, f) {
-    var wide = 4 + Math.max(0, 22 - W.age(w, f.p)) * 1.4 + (100 - f.k) * 0.2, u = W.fixed(w, f.p.id, 'pot');
-    return [Math.max(V.now(w, f)[0], Math.round(f.p.pot - wide * u)), Math.min(98, Math.round(f.p.pot + wide * (1 - u)))];
+     narrower, and they end where your own coaches would begin. level: on the
+     scale of a club's level, which is what the game reckons with. */
+  V.now = function (w, f, level) { var wide = (100 - f.k) * 0.15, u = W.fixed(w, f.p.id, 'all'), r = level ? f.p.r : FL.shown(f.p.r, f.p.pos); return [Math.max(1, Math.round(r - wide * u)), Math.round(r + wide * (1 - u))]; };
+  V.could = function (w, f, level) {
+    var wide = 4 + Math.max(0, 22 - W.age(w, f.p)) * 1.4 + (100 - f.k) * 0.2, u = W.fixed(w, f.p.id, 'pot'), pot = level ? f.p.pot : FL.shown(f.p.pot, f.p.pos);
+    return [Math.max(V.now(w, f, level)[0], Math.round(pot - wide * u)), Math.min(level ? 98 : 99, Math.round(pot + wide * (1 - u)))];
   };
-  V.mid = function (w, f) { var q = V.could(w, f); return (q[0] + q[1]) / 2; };
+  V.mid = function (w, f) { var q = V.could(w, f, true); return (q[0] + q[1]) / 2; };
   /* The day he gives his answer to somebody else. */
   V.until = function (w, f) { return monday(w) + (V.STAY - f.weeks - 1) * 7; };
 

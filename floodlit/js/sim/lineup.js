@@ -10,7 +10,7 @@
      page, and it does not change from day to day. */
   L.rating = function (d, slot) {
     var r = Math.round(FL.rate(d.attrs, slot[0]) * 10) / 10;
-    return Math.round(d.pos === slot[0] ? r : r * (d.alt && d.alt === slot[0] ? 0.98 : FL.fits(d.pos, slot[0])));
+    return Math.round(FL.shown(d.pos === slot[0] ? r : r * (d.alt && d.alt === slot[0] ? 0.98 : FL.fits(d.pos, slot[0])), slot[0]));
   };
 
   /* How good a man is in a formation slot today: his attributes there, less
@@ -23,7 +23,7 @@
   /* The same for whoever picks the side to read: how he will play today when
      that is not his rating, and why. { v: a number, why: [words] } or null. */
   L.today = function (d, cond, slot) {
-    var r = L.rating(d, slot), v = Math.round(L.worth(d, cond, slot)), mor = d.morale === undefined ? 60 : d.morale, form = d.form || 0;
+    var r = L.rating(d, slot), v = Math.round(FL.shown(L.worth(d, cond, slot), slot[0])), mor = d.morale === undefined ? 60 : d.morale, form = d.form || 0;
     var why = [[-r * 0.20 * (1 - cond / 100), cond < 55 ? 'worn out' : cond < 75 ? 'tired' : 'not quite fresh'], [(mor - 60) * 0.06, mor > 60 ? 'happy' : mor < 38 ? 'unhappy' : 'uneasy'], [form * 1.6, form > 0 ? 'in form' : 'out of form']]
       .filter(function (q) { return q[0] * (v - r) > 0 && Math.abs(q[0]) > 0.6; }).sort(function (a, b) { return Math.abs(b[0]) - Math.abs(a[0]); });
     return why.length ? { v: v, why: why.map(function (q) { return q[1]; }) } : null;

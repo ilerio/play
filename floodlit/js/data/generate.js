@@ -47,8 +47,15 @@
   var OFFSET = {};
   Object.keys(NEEDS).forEach(function (p) { var s = 0; for (var k in NEEDS[p]) s += NEEDS[p][k] * SHAPES[p][k]; OFFSET[p] = s; });
 
-  /* Overall rating in a position, on the same scale as a club's level. */
+  /* How good he is in a position, on the same scale as a club's level. The
+     game reckons with this one: prices, wages, who is picked, who wins. */
   FL.rate = function (attrs, pos) { var s = -OFFSET[pos], w = NEEDS[pos]; for (var k in w) s += w[k] * attrs[k]; return s; };
+  /* And his rating, the number people see: the average of the skills his
+     position needs, each for its share, and of nothing else. That is 3 to 6
+     more, because a man of a club's level is better than it at his own job.
+     FL.level goes back. Turn it before rounding, never after. */
+  FL.shown = function (v, pos) { return v + OFFSET[pos]; };
+  FL.level = function (v, pos) { return v - OFFSET[pos]; };
 
   /* How well a man of one position fills another, 0 to 1. */
   var FITS = { CBFB: 0.93, FBCB: 0.90, FBWM: 0.92, WMFB: 0.88, CMWM: 0.93, WMCM: 0.92, WMST: 0.93, STWM: 0.91, CMCB: 0.88, CBCM: 0.86, CMST: 0.88, STCM: 0.86, CMFB: 0.88, FBCM: 0.87 };
@@ -109,18 +116,19 @@
   };
 
   /* How strong a club's eleven is in a friendly: attack, midfield, defence
-     (with the keeper) and all together, each the average of the men there. */
+     (with the keeper) and all together, each the average rating of the men
+     there. level: all together, on the scale of a club's level. */
   var known = {};
   FL.strength = function (club) {
     if (known[club.id]) return known[club.id];
-    var slots = FL.FORMATIONS[club.formation], sum = [0, 0, 0], n = [0, 0, 0];
+    var slots = FL.FORMATIONS[club.formation], sum = [0, 0, 0], n = [0, 0, 0], level = 0;
     FL.makeTeam(club, 'squad').players.forEach(function (p, i) {
       var s = slots[i], k = s[0] === 'ST' || (s[0] === 'WM' && s[1] > 0.8) ? 0 : s[0] === 'CM' || s[0] === 'WM' ? 1 : 2;
-      sum[k] += FL.rate(p.attrs, s[0]); n[k]++;
+      var r = FL.rate(p.attrs, s[0]); level += r; sum[k] += FL.shown(r, s[0]); n[k]++;
     });
-    return (known[club.id] = { att: Math.round(sum[0] / n[0]), mid: Math.round(sum[1] / n[1]), def: Math.round(sum[2] / n[2]), all: Math.round((sum[0] + sum[1] + sum[2]) / 11) });
+    return (known[club.id] = { att: Math.round(sum[0] / n[0]), mid: Math.round(sum[1] / n[1]), def: Math.round(sum[2] / n[2]), all: Math.round((sum[0] + sum[1] + sum[2]) / 11), level: Math.round(level / 11) });
   };
   /* The home side's share of the points, 0 to 1. Fitted to 38,000 matches
      played out by sim/story.js; being at home is worth about 2. */
-  FL.favour = function (home, away) { return 1 / (1 + Math.exp(-(FL.strength(home).all - FL.strength(away).all + 2) / 8.8)); };
+  FL.favour = function (home, away) { return 1 / (1 + Math.exp(-(FL.strength(home).level - FL.strength(away).level + 2) / 8.8)); };
 })(typeof window !== 'undefined' ? window : globalThis);

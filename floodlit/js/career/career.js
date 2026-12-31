@@ -259,10 +259,11 @@
     else if (V.mid(w, q.f) > W.mine(w).rep - 5) N.put(w, { k: 'youth', h: q.k === 'taken' ? W.name(w, q.c) + ' have signed ' + W.full(p) : W.full(p) + ' did not wait for you', t: 'He is the ' + FL.POS_NAME[p.pos].toLowerCase() + ' that ' + q.f.by + ' found in ' + V.land(q.f.from).t + '. ' + (q.k === 'taken' ? 'You were still watching him.' : 'He has joined the academy at ' + W.name(w, q.c) + '.'), p: p.id, act: { k: 'player', id: p.id } });
   }
   /* Every twelve weeks: how the boys are getting on. */
+  function points(p) { return Math.round(FL.shown(p.r, p.pos)); }
   function youth(w) {
     var l = W.kids(w, w.you.club).slice().sort(function (a, b) { return b.pot - a.pot; }), up; if (!l.length) return;
     up = l.slice().sort(function (a, b) { return (b.r - b.r0) - (a.r - a.r0); })[0];
-    N.put(w, { k: 'youth', h: 'Youth report: ' + W.full(l[0]) + (l[0].r - l[0].r0 > 0.5 ? ' is up to ' + Math.round(l[0].r) : ' leads the way'), t: view(w, l[0]) + ' He is ' + W.age(w, l[0]) + ' and rated ' + Math.round(l[0].r) + ' today.' + (up !== l[0] && up.r - up.r0 > 0.5 ? ' ' + W.full(up) + ' has improved most this season, by ' + (up.r - up.r0).toFixed(1) + ' to ' + Math.round(up.r) + '.' : ''), p: l[0].id, act: { k: 'go', to: 'academy' } });
+    N.put(w, { k: 'youth', h: 'Youth report: ' + W.full(l[0]) + (l[0].r - l[0].r0 > 0.5 ? ' is up to ' + points(l[0]) : ' leads the way'), t: view(w, l[0]) + ' He is ' + W.age(w, l[0]) + ' and rated ' + points(l[0]) + ' today.' + (up !== l[0] && up.r - up.r0 > 0.5 ? ' ' + W.full(up) + ' has improved most this season, by ' + (up.r - up.r0).toFixed(1) + ' to ' + points(up) + '.' : ''), p: l[0].id, act: { k: 'go', to: 'academy' } });
   }
   function view(w, p) { var c = W.mine(w), d = p.pot - c.rep; return 'The coaches like ' + W.full(p) + ', a ' + FL.POS_NAME[p.pos].toLowerCase() + '. ' + (p.gem || d > 14 ? 'They think he could be a star.' : d > 6 ? 'They think he could be one of your best players.' : d > 1 ? 'They think he will play for the first team.' : d > -5 ? 'He has a chance.' : 'It does not look like a great year.'); }
   FL.count = function (n, one) { return n + ' ' + one + (n === 1 ? '' : 's'); };

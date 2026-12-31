@@ -446,15 +446,16 @@
     var q = M.know(w, p), wide = (100 - q) * 0.27, u = W.fixed(w, p.id, k); v = v === undefined ? p.a[k] : v;
     return q >= 100 ? [Math.round(v), Math.round(v)] : [Math.max(1, Math.round(v - wide * u)), Math.min(99, Math.round(v + wide * (1 - u)))];
   };
-  M.rated = function (w, p) { return M.range(w, p, 'all', p.r); };
+  /* His rating as far as you know it. level: on the scale of a club's level. */
+  M.rated = function (w, p, level) { return M.range(w, p, 'all', level ? p.r : FL.shown(p.r, p.pos)); };
   /* What he could become: rougher still, and only once you have watched him. */
-  M.promise = function (w, p) {
-    var k = M.know(w, p), own = k >= 100, age = W.age(w, p), wide, u = W.fixed(w, p.id, 'pot');
-    if (age > 27) return M.rated(w, p);
+  M.promise = function (w, p, level) {
+    var k = M.know(w, p), own = k >= 100, age = W.age(w, p), wide, u = W.fixed(w, p.id, 'pot'), pot = level ? p.pot : FL.shown(p.pot, p.pos);
+    if (age > 27) return M.rated(w, p, level);
     if (!own && k < 55) return null;
     wide = own ? 4 + Math.max(0, 22 - age) * 1.4 : 7 + (100 - k) * 0.14 + Math.max(0, 22 - age) * 1.2;
     // never lower than what you already believe he is
-    return [Math.max(M.rated(w, p)[0], Math.round(p.pot - wide * u)), Math.min(98, Math.round(p.pot + wide * (1 - u)))];
+    return [Math.max(M.rated(w, p, level)[0], Math.round(pot - wide * u)), Math.min(level ? 98 : 99, Math.round(pot + wide * (1 - u)))];
   };
   M.note = function (w, id, n) { w.you.know[id] = Math.min(100, Math.round((w.you.know[id] || 0) + n)); };
 
@@ -504,7 +505,7 @@
     keys.sort(function (a, b) { return seen(b) - seen(a); });
     t = 'Rating ' + span(r) + (h && W.age(w, p) <= 27 ? ', and he could reach ' + span(h) : '') + '. Best at ' + say(keys[0]) + ' and ' + say(keys[1]) + '. ';
     n = keys.filter(function (k) { return need[k]; }).pop(); if (n && n !== keys[0] && n !== keys[1]) t += 'Weakest at ' + say(n) + ' for a ' + FL.POS_NAME[p.pos].toLowerCase() + '. ';
-    if (you >= 0) { n = M.line(w, you, p.pos).filter(function (q) { return q.r > (r[0] + r[1]) / 2; }).length; t += n === 0 ? 'He would be the best you have there. ' : n < 3 ? 'He would be your ' + ['second', 'third'][n - 1] + ' best there. ' : 'You have better already. '; }
+    if (you >= 0) { n = M.line(w, you, p.pos).filter(function (q) { return FL.shown(q.r, q.pos) > (r[0] + r[1]) / 2; }).length; t += n === 0 ? 'He would be the best you have there. ' : n < 3 ? 'He would be your ' + ['second', 'third'][n - 1] + ' best there. ' : 'You have better already. '; }
     return t;
   };
 
