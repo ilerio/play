@@ -284,6 +284,27 @@
     f.click();
   };
 
+  /* ---------- Faces ---------- */
+
+  O.face = function (p, kit, size) { return FL.face(p, W.age(O.w, p), kit, size); };
+  /* Choosing your own: a big one, a row to pick from, and the colours of the skin
+     and hair. look is changed as you go; paint(kit) puts another shirt on. */
+  O.facepick = function (look, kit) {
+    var pick = { big: el('div.pickface'), row: el('div.facepick', { role: 'group', 'aria-label': 'Your face' }) }, all = [], i;
+    pick.paint = function (k) {
+      kit = k || kit; UI.clear(pick.big).append(FL.bossFace(look, kit, 128));
+      all.forEach(function (b, n) { b.classList.toggle('on', n === look.face); b.setAttribute('aria-pressed', String(n === look.face)); UI.clear(b).append(FL.bossFace(Object.assign({}, look, { face: n }), kit, 64)); });
+    };
+    // the chosen one in sight
+    pick.show = function () { var b = all[look.face]; pick.row.scrollLeft = b.offsetLeft - pick.row.offsetLeft - (pick.row.clientWidth - b.offsetWidth) / 2; };
+    function one(n) { return el('button', { 'aria-label': 'Face ' + (n + 1), 'data-key': 'face-' + n, onclick: function () { look.face = n; pick.paint(); } }); }
+    function part(label, k, names) { return UI.choice({ label: label, list: names.map(function (t, v) { return { v: v, t: t }; }), get: function () { return look[k]; }, set: function (v) { look[k] = v; pick.paint(); } }); }
+    for (i = 0; i < FL.BOSSES.n; i++) all.push(one(i));
+    pick.row.append.apply(pick.row, all);
+    pick.skin = part('Skin', 'skin', ['Fair', 'Light', 'Tan', 'Brown', 'Dark']); pick.hair = part('Hair colour', 'hair', ['Black', 'Brown', 'Sandy', 'Blond', 'Red', 'Grey']);
+    pick.paint(); return pick;
+  };
+
   /* ---------- Starting out ---------- */
 
   /* What you called yourself last time. It is kept with the options, and where
@@ -293,12 +314,10 @@
     return p.first && p.last ? [p.first, p.last] : n.length > 1 ? [n[0].slice(0, 14), n.slice(1).join(' ').slice(0, 14)] : ['Alex', 'Marsh'];
   }
   O.create = function (slot) {
-    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, face = el('div.pickface'), list, info = el('div.clubinfo');
+    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0, face: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, pick, list, info = el('div.clubinfo');
     slot = slot || S.vacant();
     if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.', options: [{ t: 'Show my careers', v: 1, primary: true }, { t: 'Back', v: 0, back: true }] }, function (v) { if (v) O.slots(); }); return; }
-    function paintFace() { UI.clear(face).append(FL.face(o.look, FL.CLUBS[o.club].kit, 96)); }
-    function nums(n, names) { var l = []; for (var i = 0; i < n; i++) l.push({ v: i, t: names[i] }); return l; }
-    function part(label, k, names) { return UI.choice({ label: label, list: nums(names.length, names), get: function () { return o.look[k]; }, set: function (v) { o.look[k] = v; paintFace(); } }); }
+    pick = O.facepick(o.look, FL.CLUBS[o.club].kit);
     function field(label, k) { return el('label.field', label, boxes[k] = el('input', { value: o[k], maxlength: '14', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { o[k] = e.target.value; } })); }
     // out of the same made-up names as the players, from any country
     function anyName() { var r = new FL.Rng(Math.random() + ' ' + Date.now()), n = FL.makeName(r, r.pick(FL.NATIONS)); boxes.f.value = o.f = n.first; boxes.l.value = o.l = n.last; }
@@ -306,7 +325,7 @@
       var c = FL.CLUBS[o.club], n = FL.CLUBS.filter(function (q) { return q.division === c.division && q.level > c.level; }).length + 1;
       UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([['Division', ['First', 'Second', 'Third'][c.division]], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n)], ['Rivals', FL.CLUBS[W.rival(c.id)].name]]),
         el('p', c.division > 1 ? 'A small club with little money. Hard work, and nobody expects much.' : c.division ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
-      list.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === o.club); }); paintFace();
+      list.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === o.club); }); pick.paint(c.kit);
     }
     list = el('div.clubpick', [2, 1, 0].map(function (d) { return [el('h3', C.SHORT['L' + d]), FL.CLUBS.filter(function (c) { return c.division === d; }).map(function (c) { return el('button', { 'data-c': c.id, onclick: function () { o.club = c.id; paintClub(); } }, FL.crest(c, 26), el('span', c.name)); })]; }));
     function go() {
@@ -319,8 +338,8 @@
       O.enter(w, slot); O.keep(true);
       var m = w.news[0]; if (m) O.read(m.i);
     }
-    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', face, field('First name', 'f'), field('Last name', 'l'), el('button.small.anyname', { onclick: anyName, 'data-key': 'anyname' }, 'Random name'), el('div.options', part('Skin', 'skin', ['Fair', 'Light', 'Tan', 'Brown', 'Dark']), part('Hair colour', 'hair', ['Black', 'Brown', 'Sandy', 'Blond', 'Red']), part('Hair', 'style', ['Short', 'Long', 'Curly', 'Shaved']), UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), list, info),
+    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', pick.big, pick.row, field('First name', 'f'), field('Last name', 'l'), el('button.small.anyname', { onclick: anyName, 'data-key': 'anyname' }, 'Random name'), el('div.options', pick.skin, pick.hair, UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), list, info),
       el('div.actions', el('button.primary', { onclick: go, 'data-first': true }, 'Start'), el('button', { onclick: function () { UI.close(); }, 'data-back': true }, 'Back')))), true);
-    paintClub();
+    paintClub(); pick.show();
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -101,6 +101,7 @@ select { padding-right: 6px; }
 .colours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
 .kitshow { display: flex; align-items: flex-end; justify-content: center; gap: 34px; padding: 14px 0 18px; }
 .kitshow .kit { height: 104px; }
+@media (max-width: 480px) { .kitshow { gap: 18px; } .kitshow .kit { height: 88px; } }
 
 /* ---------- Tables ---------- */
 
@@ -250,6 +251,11 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 
 .start { display: grid; grid-template-columns: 300px minmax(0, 1fr) 270px; gap: 28px; align-items: start; }
 .pickface { display: flex; justify-content: center; padding: 6px 0 14px; } .anyname { width: 100%; margin-bottom: 8px; }
+/* four and a half in sight, so that you can see it slides */
+.facepick { display: flex; overflow-x: auto; padding: 0 0 8px; margin-bottom: 14px; scrollbar-width: none; } .facepick button { flex: 0 0 min(22.2%, 84px); padding: 4px 0 0; border: 0; border-bottom: 3px solid transparent; background: none; line-height: 0; } .facepick button.on { background: #1d2a48; border-bottom-color: var(--lamp); }
+/* a mouse cannot slide the row, so it gets a bar to pull */
+@media (hover: hover) { .facepick { scrollbar-width: thin; } }
+.start > * { min-width: 0; }
 .start .option { padding-left: 0; } .start .option .value > span { min-width: 76px; font-size: 15px; } .start .option .label { font-size: 15px; }
 .clubpick { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; align-items: start; grid-auto-flow: dense; max-height: 560px; overflow: auto; scrollbar-color: var(--press) transparent; }
 .clubpick h3 { grid-column: 1 / -1; }

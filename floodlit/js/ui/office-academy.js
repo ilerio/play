@@ -44,7 +44,7 @@
     b.firstChild.style.width = at(now) + '%'; b.lastChild.style.left = at(q[0]) + '%'; b.lastChild.style.width = Math.max(2, at(q[1]) - at(q[0])) + '%';
     return b;
   }
-  function face(w, p, n) { return FL.face(p.look, W.club(w, w.you.club)[p.pos === 'GK' ? 'keeper' : 'kit'], n); }
+  function face(w, p, n) { return O.face(p, W.club(w, w.you.club)[p.pos === 'GK' ? 'keeper' : 'kit'], n); }
 
   function card(w, p) {
     var v = verdict(w, p), up = Math.round((p.r - (p.r0 || p.r)) * 10) / 10, last = P.lastSummer(w, p);
@@ -63,7 +63,7 @@
   function found(w, f) {
     var p = f.p, now = V.now(w, f), could = V.could(w, f), v = words(w, V.mid(w, f), p.gem && f.k >= 100), sure = f.k >= 100;
     return el('section.card.boy.found' + (v[1] === 'star' ? '.gem' : ''),
-      el('div.boyhead', FL.face(p.look, { shirt: '#5b6780' }, 64), el('div', el('strong', W.full(p), f.weeks < V.EVERY ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', from ' + V.land(f.from).t), el('b.verdict.' + v[1], v[0]))),
+      el('div.boyhead', O.face(p, { shirt: '#5b6780' }, 64), el('div', el('strong', W.full(p), f.weeks < V.EVERY ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', from ' + V.land(f.from).t), el('b.verdict.' + v[1], v[0]))),
       el('div.boynums', el('div', el('span', 'Now'), el('b.' + O.tone(FL.level((now[0] + now[1]) / 2, p.pos)), O.span(now))), el('div', el('span', 'Could reach'), el('b', O.span(could))), el('div', el('span', 'Watched for'), el('b.dim', f.weeks ? UI.count(f.weeks, 'week') : '\u2013'))),
       reach((now[0] + now[1]) / 2, could),
       el('p.dim', (sure ? 'Your scout knows all he can find out. ' : 'Wait, and the numbers get closer. ') + 'Another club may take him, and he decides by ' + W.when(V.until(w, f)) + '.'),

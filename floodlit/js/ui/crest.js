@@ -79,11 +79,11 @@
     return c;
   };
 
-  /* A player's face: the same hair and skin he has on the pitch. */
-  var SKIN = ['#f1c7a2', '#dba67c', '#b97f56', '#8a5a3a', '#5e3b28'], HAIR = ['#2a2019', '#5a3a20', '#a8742f', '#d9b45a', '#8f3b1f'];
-  FL.face = function (look, kit, size) {
+  /* A plain face, for when the portraits of js/ui/faces.js cannot be read. */
+  var SKIN = ['#f1c7a2', '#dba67c', '#b97f56', '#8a5a3a', '#5e3b28'], HAIR = ['#2a2019', '#5a3a20', '#a8742f', '#d9b45a', '#8f3b1f', '#929298'];
+  FL.plainFace = function (look, kit) {
     var c = document.createElement('canvas'), x = c.getContext('2d'), s = SKIN[look.skin], h = HAIR[look.hair], f = function (col, a, b, w, g) { x.fillStyle = col; x.fillRect(a, b, w, g); };
-    c.width = 16; c.height = 16; c.className = 'face'; c.style.height = (size || 40) + 'px'; c.setAttribute('aria-hidden', 'true');
+    c.width = 16; c.height = 16; 
     f(kit.shirt, 1, 13, 14, 3); f(kit.alt || kit.shirt, 6, 13, 4, 1); f(dark(s, 0.8), 6, 11, 4, 3);
     f(s, 4, 4, 8, 8); f(s, 3, 6, 10, 4); f(dark(s, 0.86), 11, 5, 1, 7);
     f('#ffffff', 5, 7, 2, 1); f('#ffffff', 9, 7, 2, 1); f('#1a1a22', 6, 7, 1, 1); f('#1a1a22', 9, 7, 1, 1); f(dark(s, 0.7), 7, 9, 2, 1); f(dark(s, 0.55), 6, 10, 4, 1);

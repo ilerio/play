@@ -108,7 +108,7 @@
   var STYLES = [{ v: 'plain', t: 'Plain' }, { v: 'stripes', t: 'Stripes' }, { v: 'hoops', t: 'Hoops' }, { v: 'halves', t: 'Halves' }, { v: 'sash', t: 'Sash' }];
   function identity(w, q) {
     var c = W.club(w, q.id), e = { name: c.name, short: c.short, nick: c.nick, ground: c.ground, kit: Object.assign({}, c.kit) }, show = el('div.kitshow');
-    function paint() { var z = Object.assign({}, c, e, { kit: e.kit }); UI.clear(show).append(FL.crest(z, 110), FL.shirt(e.kit), FL.face(w.you.look, e.kit, 96)); }
+    function paint() { var z = Object.assign({}, c, e, { kit: e.kit }); UI.clear(show).append(FL.crest(z, 110), FL.shirt(e.kit), FL.bossFace(w.you.look, e.kit, 107)); }
     function text(label, k, n) { return el('label.field', label, el('input', { value: e[k], maxlength: String(n), spellcheck: 'false', autocomplete: 'off', oninput: function (ev) { e[k] = ev.target.value; } })); }
     function colour(label, k) { return el('label.field.colour', label, el('input', { type: 'color', value: e.kit[k], oninput: function (ev) { e.kit[k] = ev.target.value; if (k === 'shorts') e.kit.trim = ev.target.value; paint(); } })); }
     paint();
@@ -130,9 +130,17 @@
 
   /* ---------- History ---------- */
 
+  function mykit(w) { return you() >= 0 ? W.club(w, you()).kit : { shirt: '#5b6780' }; }
+  /* Another face in a career already going. Nothing changes until you say so. */
+  O.myFace = function () {
+    var w = O.w, look = Object.assign({}, w.you.look, { face: FL.bossOf(w.you.look) }), pick = O.facepick(look, mykit(w));
+    O.sheet('Your face', function () { return [pick.big, pick.row, el('div.options', pick.skin, pick.hair)]; },
+      function () { return [el('button.primary', { onclick: function () { w.you.look = look; UI.close(); O.fresh(); } }, 'Use this face'), O.back('Back')]; }, '.looks');
+    pick.show();
+  };
   function profile(w) {
     var u = w.you, s = u.st, sp = u.spells.slice().reverse();
-    return el('div.split.even', el('div', O.panel(u.f + ' ' + u.l, [el('div.playerhead.small', FL.face(u.look, you() >= 0 ? W.club(w, you()).kit : { shirt: '#5b6780' }, 72), O.facts([['Reputation', UI.stars((u.rep - 28) / 11)], ['Matches', s.p], ['Won', s.w + (s.p ? ' (' + Math.round(s.w / s.p * 100) + '%)' : '')], ['Drawn', s.d], ['Lost', s.l]]))]),
+    return el('div.split.even', el('div', O.panel(u.f + ' ' + u.l, [el('div.playerhead.small', FL.bossFace(u.look, mykit(w), 85), O.facts([['Reputation', UI.stars((u.rep - 28) / 11)], ['Matches', s.p], ['Won', s.w + (s.p ? ' (' + Math.round(s.w / s.p * 100) + '%)' : '')], ['Drawn', s.d], ['Lost', s.l]])), el('div.actions', el('button', { onclick: O.myFace, 'data-key': 'myface' }, 'Change your face'))]),
       O.panel('Clubs', el('div.scroller', el('table.grid.mini', el('thead', el('tr', ['Club', 'From', 'To', 'Played', 'Won', 'Goals', 'Trophies'].map(function (t, i) { return el('th' + (i > 2 ? '.num' : '') + (t === 'From' || t === 'Trophies' ? '.wideonly' : ''), t); }))), el('tbody', sp.map(function (x) { return el('tr', el('td', O.team(x.c)), el('td.wideonly', W.when(x.from, true).slice(4)), el('td', x.to === null ? 'Now' : [W.when(x.to, true).slice(4), el('small.dim', ' ' + x.why)]), el('td.num', x.p), el('td.num', x.w), el('td.num', x.gf + '\u2013' + x.ga), el('td.num.wideonly', x.cups)); })))))),
       O.panel('Trophies', u.cups.length ? el('ul.notes', u.cups.slice().reverse().map(function (t) { return el('li', el('span', W.label(t[0])), el('span', el('strong', t[1]), ' with ' + W.name(w, t[2]))); })) : el('p.dim', 'The cabinet is empty. For now.')));
   }
