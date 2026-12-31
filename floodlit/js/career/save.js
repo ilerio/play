@@ -40,6 +40,18 @@
       if (you.club >= 0 && (goal || o)) FL.News.put(w, { k: 'board', h: 'Before the season starts', t: goal && o ? 'The board want your target, and the shirts need a sponsor.' : goal ? 'The board want your target.' : 'The shirts need a sponsor.', c: you.club, act: { k: 'start', goal: goal, o: o }, stop: 1, must: 1 });
       delete you.bet; delete you.said; delete you.asked; delete you.askedOn;
       for (id in w.players) delete w.players[id].spur;
+    },
+    // one amount to spend, and a man is bought on one card: nothing to answer about your own offers
+    3: function (w) {
+      var Y = FL.Money, you = w.you.club, q = w.clubs[you], on = [], id, more;
+      w.deals = w.deals.filter(function (d) { if (d.buy !== you || d.st === 'done') return true; if (['sent', 'counter', 'yes'].indexOf(d.st) >= 0 && w.players[d.p]) on.push(w.players[d.p].l); return false; });
+      w.news.forEach(function (m) { if (m.act && m.act.k === 'deal') { m.act = { k: 'player', id: m.p }; m.done = 1; } });
+      for (id in w.players) { delete w.players[id].cold; delete w.players[id].off; }
+      if (!q || !w.you.goal) return;
+      // buildings used to be paid for with what the board kept back, so that comes with it
+      more = q.cash - Y.wages(w, you) * 7 - w.owed.reduce(function (s, o) { return s + (o.f === you ? o.v : 0); }, 0) - Y.pot(w);
+      if (more > 0) q.fees = Math.round(q.fees + more * 0.5);
+      FL.News.put(w, { k: 'money', h: 'One amount to spend', t: 'You have ' + FL.Market.cash(Y.pot(w)) + ' to spend, on players, contracts, buildings and scouting trips. Fees and wages are not apart any more: a man costs his fee and a year of his wages, and his card says what that comes to before you sign him.' + (on.length ? ' You had offers out, for ' + on.join(', ') + '. They have been taken back, and the pages of those players say what they cost now.' : ''), show: 1, act: { k: 'go', to: 'market' } });
     }
   };
   S.fresh = function (w) { while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };

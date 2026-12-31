@@ -48,10 +48,10 @@
     if (from && p.home === from.id && from.id === w.you.club) e -= 0.2;      // it is where he grew up
     if (from && W.derby(from.id, club)) e -= 0.35;
     if (e < -0.42) return { ok: false, e: e, t: from && from.rep > to.rep + 3 ? 'He sees it as a step down.' : 'He is settled where he is.' };
-    return { ok: true, e: e, t: e > 0.5 ? 'He would jump at it.' : e > 0 ? 'He likes the idea.' : 'He would need persuading.' };
+    return { ok: true, e: e, t: e > 0.5 ? 'He would jump at it.' : e > 0 ? 'He likes the idea.' : 'He would come for the right wage.' };
   };
 
-  /* The least he would sign for, and what he opens with. */
+  /* The least he would sign for, and what he asks for. */
   M.wants = function (w, p, club, role) {
     var to = w.clubs[club], age = W.age(w, p), stay = W.owner(p) === club, q = p.per, best = M.roleFor(w, p, club), base, k, min, e = stay ? 0 : M.interest(w, p, club).e;
     if (role === undefined) role = best;
@@ -62,18 +62,7 @@
     k *= 1 + Math.max(0, role - best) * 0.07 - Math.max(0, best - role) * 0.035;
     min = base * k;
     if (p.club >= 0 && !p.kid && p.wage > min && !p.want && p.list !== 1) min = Math.min(p.wage, min * 1.35);
-    return { wage: W.round(min), open: W.round(min * (1.1 + q.amb * 0.007)), years: age < 24 ? 4 : age < 29 ? 3 : age < 32 ? 2 : 1, bonus: W.round(min * 52 * (p.club < 0 ? 0.16 : 0.07)), role: best };
-  };
-
-  /* Put terms to him. t: { wage, years, role, bonus, rel }. Returns
-     { ok, gap, say }: gap is how far off you are, in plain steps. */
-  M.judge = function (w, p, club, t) {
-    var q = M.wants(w, p, club, t.role), s = Math.log(t.wage / q.wage), age = W.age(w, p);
-    s += clamp((t.bonus || 0) / (q.wage * 52) - 0.07, -0.07, 0.3) * 0.4;
-    s -= Math.abs(t.years - q.years) * (t.years < q.years && age > 28 ? 0.05 : 0.018);
-    if (t.rel) s += clamp(1.6 - t.rel / Math.max(1, W.value(w, p)), -0.02, 0.6) * 0.07;
-    if (s >= -0.006) return { ok: true, gap: 0, say: s > 0.12 ? 'He cannot sign fast enough.' : 'He is happy with that.' };
-    return { ok: false, gap: s > -0.06 ? 1 : s > -0.18 ? 2 : 3, say: s > -0.06 ? 'Close. A little more would do it.' : s > -0.18 ? 'He expected better.' : 'He is insulted by the offer.' };
+    return { wage: W.round(min), open: W.round(min * (1.1 + q.amb * 0.007)), years: age < 24 ? 4 : age < 29 ? 3 : age < 32 ? 2 : 1, role: best };
   };
 
   /* ---------- Moving a man ---------- */
@@ -85,25 +74,29 @@
     if (!loan && c && c > ((w.rec.fee || {}).v || 0)) w.rec.fee = { v: c, t: W.full(p) + ', ' + W.name(w, from) + ' to ' + W.name(w, to), s: W.season(w) };
   };
 
-  /* fee: { v, now: share paid at once, yrs, on: sell-on % }, terms as in judge */
+  /* fee: { v, now: share paid at once, yrs, on: sell-on % }, terms: { wage, years, role, rel } */
   M.move = function (w, p, to, fee, terms) {
-    var from = p.club, own = W.owner(p), rest, i, cut, v = fee ? fee.v : 0, r;
+    var from = p.club, own = W.owner(p), you = w.you.club, rest, i, cut = 0, v = fee ? fee.v : 0, r;
+    if (own === you && own >= 0) FL.Money.gone(w, p, p.wage, FL.Money.saves(w, p));
     if (own >= 0 && v) {
       var now = fee.now === undefined || !fee.yrs ? 1 : fee.now, first = Math.round(v * now);
       book(w, to, 'fees', -first); book(w, own, 'sales', first);
       rest = v - first;
       for (i = 1; rest > 0 && i <= fee.yrs; i++) w.owed.push({ d: w.day + i * W.YEAR, f: to, t: own, v: Math.round(rest / fee.yrs), n: p.l });
-      if (p.sell && w.clubs[p.sell.to] && p.sell.to !== own) { cut = Math.round(v * p.sell.pct / 100); book(w, own, 'fees', -cut); book(w, p.sell.to, 'sales', cut); if (p.sell.to === w.you.club && cut > 0) FL.News.put(w, { k: 'money', h: 'Sell-on money for ' + p.l, t: W.name(w, own) + ' have sold ' + W.full(p) + '. Your share is ' + M.cash(cut) + '.', p: p.id }); }
+      if (p.sell && w.clubs[p.sell.to] && p.sell.to !== own) { cut = Math.round(v * p.sell.pct / 100); book(w, own, 'fees', -cut); book(w, p.sell.to, 'sales', cut); if (p.sell.to === you && cut > 0) FL.News.put(w, { k: 'money', h: 'Sell-on money for ' + p.l, t: W.name(w, own) + ' have sold ' + W.full(p) + '. Your share is ' + M.cash(cut) + '.', p: p.id }); }
       p.sell = fee.on ? { to: own, pct: fee.on } : null; p.paid = v;
-      w.clubs[to].fees = Math.max(0, w.clubs[to].fees - first); w.clubs[own].fees += Math.round(first * (own === w.you.club ? 0.8 : 0.7));
+      w.clubs[to].fees = to === you ? w.clubs[to].fees - first : Math.max(0, w.clubs[to].fees - first);
+      w.clubs[own].fees += own === you ? M.keep(first - cut) : Math.round(first * 0.7);
     } else { p.sell = null; p.paid = 0; }
     p.club = to; p.loan = null; p.list = 0; p.want = ''; p.vow = null; p.sulk = 0; p.lift = 0; delete p.broke; p.came = w.day; p.play = 0.45; p.mor = clamp(p.mor + 12, 55, 84); p.talk = -99; delete p.kid;
-    if (own === w.you.club) (w.you.grads || []).forEach(function (g) { if (g.id === p.id && g.c === own) g.v = v; });
-    M.contract(w, p, terms); if (terms.bonus) book(w, to, 'wages', -terms.bonus);
+    if (own === you) (w.you.grads || []).forEach(function (g) { if (g.id === p.id && g.c === own) g.v = v; });
+    M.contract(w, p, terms);
     W.moved(); r = p.num; p.num = 0; W.number(w, p); if (!p.num) p.num = r;
     clean(w, from, p.id); if (own !== from) clean(w, own, p.id);
     M.log(w, p, own, to, v, false);
   };
+  /* What you may spend of money that comes in for a man. The club keeps the rest. */
+  M.keep = function (v) { return Math.round(v * 0.8); };
   M.contract = function (w, p, t) { p.wage = t.wage; p.until = W.season(w) + t.years - 1; p.role = t.role === undefined ? 2 : t.role; p.rel = t.rel || 0; };
   M.cash = function (v) { return FL.UI ? FL.UI.money(v) : '\u00a3' + Math.round(v); };
 
@@ -118,11 +111,14 @@
 
   M.lend = function (w, p, to, share, fee) {
     var from = p.club;
+    if (from === w.you.club) FL.Money.gone(w, p, p.wage * share, M.lent(w, p, share));
     p.loan = { from: from, share: share, until: (W.season(w) + 1) * W.YEAR - 1 }; p.club = to; p.role = 2; p.list = 0; p.play = 0.5; p.came = w.day;
     if (fee) { book(w, to, 'fees', -fee); book(w, from, 'sales', fee); }
     W.moved(); clean(w, from, p.id); p.num = 0; W.number(w, p);
     M.log(w, p, from, to, fee || 0, true);
   };
+  /* What the club saves on a man lent to somebody who pays this share of him. */
+  M.lent = function (w, p, share) { return p.wage * share * FL.Money.weeks(w, FL.Money.june(w)); };
   M.homecoming = function (w) {
     var out = [], all = [];
     for (var id in w.players) { var p = w.players[id]; if (p.loan) { all.push(p); if (p.loan.from === w.you.club || p.club === w.you.club) out.push(p); var was = p.club; p.club = p.loan.from; p.loan = null; p.num = 0; p.role = p.role === 2 && W.age(w, p) < 22 ? 4 : 3; clean(w, was, p.id); } }
@@ -132,15 +128,15 @@
 
   M.release = function (w, p) {
     var c = p.club, cost = M.payoff(w, p);
-    if (cost) book(w, c, 'wages', -cost);
+    if (c === w.you.club) { FL.Money.gone(w, p, p.wage, FL.Money.saves(w, p)); FL.Money.spend(w, 'wages', cost); } else if (cost) book(w, c, 'wages', -cost);
     p.club = -1; p.wage = 0; p.list = 0; p.want = ''; p.vow = null; p.rel = 0; p.sell = null; p.sulk = 0; p.lift = 0; p.role = 3; p.came = w.day; clean(w, c, p.id); W.moved();
   };
   M.payoff = function (w, p) { return W.round(p.wage * 52 * Math.max(0.05, W.left(w, p)) * 0.5); };
 
-  /* ---------- Your bids ---------- */
+  /* ---------- Your own business ---------- */
 
   M.deal = function (w, id) { for (var i = 0; i < w.deals.length; i++) if (w.deals[i].i === id) return w.deals[i]; return null; };
-  M.live = function (w, p) { for (var i = 0; i < w.deals.length; i++) if (w.deals[i].p === p.id && ['sent', 'counter', 'yes', 'in'].indexOf(w.deals[i].st) >= 0) return w.deals[i]; return null; };
+  M.live = function (w, p) { for (var i = 0; i < w.deals.length; i++) if (w.deals[i].p === p.id && w.deals[i].st === 'in') return w.deals[i]; return null; };
 
   /* Is there room for another man? Those you have out on loan count, because
      they are coming back. Returns why not, or ''. */
@@ -156,69 +152,56 @@
     if (you < 0) return 'You need a club first.';
     if (p.club === you) return p.loan ? 'He is here on loan.' : 'He is already yours.';
     if (W.owner(p) === you) return 'He is yours, out on loan.';
-    if (!C.window(w) && p.club >= 0) return 'The window is shut.';
+    if (!C.window(w) && p.club >= 0) return 'The window is shut until ' + W.when(w.day + C.opens(w)) + '.';
     if (M.full(w)) return M.full(w);
     if (p.loan) return 'He is out on loan.';
     if (p.club >= 0 && w.day - p.came < 90 && p.paid) return 'He has only just moved.';
     return '';
   };
 
-  /* Would the board let you? '' or why not. */
-  M.tooDear = function (w, o) { var v = o.loan ? 0 : o.fee * (o.now === undefined ? 1 : o.now), have = FL.Money.purse(w); return v <= have ? '' : 'You ' + (have ? 'only have ' + M.cash(have) : 'have nothing') + ' to spend on fees.' + (have < W.mine(w).fees ? ' The bank will not lend the club more.' : ''); };
-  /* The same for a contract: t as in judge. */
-  M.tooMuch = function (w, p, t) {
-    var q = W.mine(w), mine = W.owner(p) === q.id, paid = M.paid(w, q.id) - (mine ? p.wage : 0);
-    if (paid + t.wage > q.bill && !(mine && t.wage <= p.wage)) return 'That is over your wage budget. You have ' + M.cash(Math.max(0, q.bill - paid)) + ' a week for him.';
-    if (t.bonus && t.bonus > FL.Money.can(w, q.id)) return 'The club cannot find that much for a signing bonus.';
+  /* What he costs you, all in: his fee and a year of his wages, or a year of
+     the rise if he is yours already. { fee, wage, years, role, all }. The fee is
+     a little over what his club wants and the wage is what he asks for, so there
+     is nothing left to talk about. */
+  M.price = function (w, p) {
+    var you = w.you.club, mine = W.owner(p) === you, q = M.wants(w, p, you), fee = mine || p.club < 0 ? 0 : W.round(M.ask(w, p, you) * 1.03);
+    return { fee: fee, wage: q.open, years: q.years, role: q.role, all: fee + (q.open - (mine ? p.wage : 0)) * 52 };
+  };
+  /* Why no money would bring him, or ''. */
+  M.wont = function (w, p) { var no, q; if (W.owner(p) === w.you.club && !p.loan) return p.inked && w.day - p.inked < 90 ? 'He signed a new one only lately.' : ''; no = M.barred(w, p); if (no) return no; q = M.interest(w, p, w.you.club); return q.ok ? '' : q.t; };
+  function short(w, v) { return 'That is ' + M.cash(v - FL.Money.pot(w)) + ' more than you have.'; }
+  /* He signs, for you or for longer. Returns '' or why not. */
+  M.sign = function (w, p) {
+    var you = w.you.club, mine = W.owner(p) === you, x = M.price(w, p), no = M.wont(w, p), was = mine ? p.wage : 0, had = p.role, t = { wage: x.wage, years: x.years, role: x.role };
+    if (no) return no;
+    if (x.all > FL.Money.pot(w) && x.all > 0) return short(w, x.all);
+    if (mine) { M.contract(w, p, t); p.until++; p.inked = w.day; p.lift = Math.min(20, p.lift + 6 + Math.max(0, had - t.role) * 3); if (p.mor > 24) p.want = ''; } else M.move(w, p, you, { v: x.fee }, t);
+    FL.Money.hired(w, p, x.wage - was, w.day + W.YEAR);
     return '';
   };
 
-  /* o: { fee, now, yrs, on, loan, share } */
-  M.bid = function (w, p, o) {
-    var r = W.rng(w), d = M.live(w, p);
-    if (!d) { d = { i: w.nn++, p: p.id, buy: w.you.club, sell: W.owner(p), n: 0, day: w.day }; w.deals.push(d); }
-    Object.assign(d, { fee: o.fee || 0, now: o.now === undefined ? 1 : o.now, yrs: o.yrs || 0, on: o.on || 0, loan: o.loan ? 1 : 0, share: o.share === undefined ? 1 : o.share, st: 'sent', due: C.shuts(w) <= 1 ? w.day : w.day + r.int(1, 2) });
-    d.n++;
-    if (d.due === w.day) M.answer(w, d);
-    return d;
+  /* Borrowing him until the end of June: { share: of his wages that you pay,
+     all: what that comes to, no: why his club will not, or '' }. */
+  M.loan = function (w, p) {
+    var own = W.owner(p), who = W.name(w, own), men, no = p.club < 0 ? 'He has no club.' : M.barred(w, p), share = p.list === 2 ? 0.25 : W.age(w, p) < 22 ? 0.5 : 0.75;
+    if (!no && p.list !== 2) { men = M.line(w, own, p.pos); no = men.indexOf(p) < M.FIRST[p.pos] ? who + ' need him themselves.' : men.length <= M.FIRST[p.pos] + 1 ? who + ' cannot spare him.' : ''; }
+    return { share: share, all: Math.ceil(M.lent(w, p, share)), no: no };
+  };
+  M.borrow = function (w, p) {
+    var x = M.loan(w, p); if (x.no) return x.no;
+    if (x.all > FL.Money.pot(w)) return short(w, x.all);
+    M.lend(w, p, w.you.club, x.share, 0); FL.Money.hired(w, p, p.wage * x.share, FL.Money.june(w));
+    return '';
   };
 
-  /* What the selling club says. */
-  M.answer = function (w, d) {
-    var p = w.players[d.p], r = W.rng(w), who = W.name(w, d.sell), ask, got, men, k, c = w.clubs[d.sell];
-    if (!p || W.owner(p) !== d.sell) { d.st = 'no'; d.say = 'He has gone elsewhere.'; return d; }
-    d.due = w.day + 6;
-    if (d.loan) {
-      men = M.line(w, d.sell, p.pos); k = men.indexOf(p);
-      if (k < M.FIRST[p.pos] && p.list !== 2) { d.st = 'no'; d.say = who + ' need him themselves.'; return d; }
-      if (men.length <= M.FIRST[p.pos] + 1 && p.list !== 2) { d.st = 'no'; d.say = who + ' cannot spare him.'; return d; }
-      var least = p.list === 2 ? 0.25 : W.age(w, p) < 22 ? 0.5 : 0.75;
-      if (d.share >= least) { d.st = 'yes'; d.say = who + ' agree to the loan.'; } else { d.st = 'counter'; d.share = least; d.say = who + ' want you to pay ' + least * 100 + '% of his wages.'; }
-      return d;
-    }
-    ask = M.ask(w, p, d.buy); got = d.fee * (d.now + (1 - d.now) * (1 - 0.06 * d.yrs)) + W.value(w, p) * d.on / 100 * (W.age(w, p) < 24 ? 0.7 : 0.3);
-    if (p.rel && d.fee >= p.rel && d.now === 1) { d.st = 'yes'; d.say = 'You have met his release clause. ' + who + ' have no choice.'; return d; }
-    if (got >= ask * 0.985) { d.st = 'yes'; d.say = who + ' accept. You can talk to him.'; return d; }
-    if (d.n >= 4 || got < ask * 0.55) { d.st = 'no'; d.say = got < ask * 0.55 ? who + ' will not discuss a figure like that.' : who + ' are tired of haggling.'; return d; }
-    d.st = 'counter'; d.want = W.round(Math.min(p.rel || 1e12, Math.max(ask, ask * (1.12 - 0.035 * d.n) + r.range(-0.01, 0.03) * ask) - (got - d.fee * (d.now + (1 - d.now) * (1 - 0.06 * d.yrs)))));
-    d.say = who + ' want ' + M.cash(d.want) + (c.cash < 0 ? '. They need the money.' : '.');
-    return d;
+  /* What you would have to spend if he went: sold or lent as in the offer d, or
+     let go for nothing. */
+  M.after = function (w, p, d) {
+    var Y = FL.Money, v = d ? Math.round(d.fee * (d.now || 1)) : -M.payoff(w, p), saves = d && d.loan ? M.lent(w, p, d.share) : Y.saves(w, p), cut = d && !d.loan && p.sell ? Math.round(d.fee * p.sell.pct / 100) : 0;
+    return Y.pot(w, { cash: v - cut + Y.owing(w, p), room: saves + (v > 0 ? M.keep(v - cut) : v) });
   };
-
-  /* Personal terms once the clubs agree, or with a free agent. Returns
-     judge()'s answer; on a yes he signs there and then. */
-  M.talk = function (w, p, t, d) {
-    var you = w.you.club, full = W.owner(p) !== you && M.full(w), q = full ? { ok: false, full: true, say: full } : M.judge(w, p, you, t);
-    if (full) return q;
-    if (q.ok) {
-      if (W.owner(p) === you) { var had = p.role; M.contract(w, p, t); p.until = W.season(w) + t.years; if (t.bonus) book(w, you, 'wages', -t.bonus); p.lift = Math.min(20, p.lift + 6 + Math.max(0, had - t.role) * 3); if (p.want && p.mor > 24) p.want = ''; }
-      else { M.move(w, p, you, d ? { v: d.fee, now: d.now, yrs: d.yrs, on: d.on } : null, t); }
-      return q;
-    }
-    p.cold = (p.cold || 0) + (q.gap === 3 ? 2 : 1);
-    if (p.cold >= 5) { q.gone = 1; q.say = 'He walks out. That is the end of it for now.'; p.cold = 0; p.off = w.day + 45; if (d) d.st = 'no', d.say = 'He would not agree terms.'; }
-    return q;
-  };
+  /* May he be let go? It can cost more than it saves. */
+  M.free = function (w, p) { var Y = FL.Money, v = M.payoff(w, p) - Y.saves(w, p); return W.squad(w, w.you.club).length <= M.MIN ? 'You cannot drop below ' + M.MIN + ' players.' : v > 0 && v > Y.pot(w) ? 'You do not have the money to pay him off.' : ''; };
 
   /* ---------- Bids for your men ---------- */
 
@@ -323,9 +306,8 @@
     var c = w.clubs[cid], v = W.value(w, p), fee = loan ? 0 : W.round(Math.min(c.fees, v * r.range(p.list ? 0.72 : 0.84, p.list ? 0.98 : 1.12))), d;
     if (!loan && p.rel && c.fees >= p.rel && p.rel < v * 1.35) fee = p.rel;
     p.asked = w.day;
-    d = { i: w.nn++, p: p.id, buy: cid, sell: w.you.club, st: 'in', fee: fee, now: r.chance(0.3) ? 0.5 : 1, yrs: 0, on: 0, loan: loan ? 1 : 0, share: loan ? r.pick([0.5, 0.75, 1]) : 1, n: 1, day: w.day, due: w.day + (C.shuts(w) < 4 ? Math.max(0, C.shuts(w)) : 4) };
-    if (d.now < 1) d.yrs = 1;
-    if (!loan && p.rel && fee >= p.rel) { d.clause = 1; d.now = 1; d.yrs = 0; }
+    d = { i: w.nn++, p: p.id, buy: cid, sell: w.you.club, st: 'in', fee: fee, now: 1, yrs: 0, on: 0, loan: loan ? 1 : 0, share: loan ? r.pick([0.5, 0.75, 1]) : 1, n: 1, day: w.day, due: w.day + (C.shuts(w) < 4 ? Math.max(0, C.shuts(w)) : 4) };
+    if (!loan && p.rel && fee >= p.rel) d.clause = 1;
     w.deals.push(d); w.rung = w.rung || []; w.rung.push(d.i);
     return { bid: d, p: p };
   };
@@ -515,7 +497,7 @@
     if (you < 0) return out;
     // things you knew go slowly out of date
     if (w.day % 28 === 0) for (id in w.you.know) { if (!w.players[id]) delete w.you.know[id]; else w.you.know[id] = Math.max(0, w.you.know[id] - 3); }
-    var me = w.clubs[you];
+    var me = w.clubs[you], pot = FL.Money.pot(w);
     w.you.scouts.forEach(function (s) {
       if (!s.at || s.on || s.trip) return;      // resting, or away watching one man or looking for boys
       var list = [], best = null, bs = -1e9, i, p, v;
@@ -524,7 +506,7 @@
       for (i = 0; i < 5 + s.sk * 2; i++) {
         p = r.pick(list); M.note(w, p.id, r.range(9, 15) + s.sk * 2);
         // tells you about somebody who would improve you and might come
-        v = p.r + Math.max(0, p.pot - p.r) * (W.age(w, p) < 23 ? 0.6 : 0.1) - me.rep - W.value(w, p) / (me.fees + 2e5) * 3 - Math.max(0, W.age(w, p) - 29) * 1.6 + (M.interest(w, p, you).ok ? 0 : -14);
+        v = p.r + Math.max(0, p.pot - p.r) * (W.age(w, p) < 23 ? 0.6 : 0.1) - me.rep - W.value(w, p) / (pot + 2e5) * 3 - Math.max(0, W.age(w, p) - 29) * 1.6 + (M.interest(w, p, you).ok ? 0 : -14);
         if (M.know(w, p) > 58 && v > bs && w.day - ((w.you.told || {})[p.id] || -999) > 200) { bs = v; best = p; }
       }
       s.weeks = (s.weeks || 0) + 1;

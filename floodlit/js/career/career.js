@@ -30,9 +30,10 @@
     var q = W.mine(w), need = !q.spon || q.spon.yrs < 1;
     return N.put(w, { k: 'board', h: h, t: t, c: q.id, act: { k: 'start', goal: 1, o: need ? Y.sponsors(w, W.rng(w)) : null }, stop: 1, must: 1 });
   };
-  /* What there will be for fees with that target and that sponsor: what a
-     sponsor pays on signing comes on top. */
-  K.funds = function (w, g, s) { return Math.max(0, Math.min(g.b.fees, Y.can(w, w.you.club)) + (s && s.now || 0)); };
+  /* What there will be to spend with that target and that sponsor: what a
+     sponsor pays on signing comes on top. board: what the board would allow, if
+     the club had it. */
+  K.funds = function (w, g, s, board) { var q = W.mine(w), now = s && s.now || 0; return Y.pot(w, { cash: board ? Infinity : now, room: g.b.fees + now - q.fees + (Y.bill(w, g) - q.bill) * 52 }); };
   /* Your answer: a target out of Y.goals, and which of the sponsors. */
   K.start = function (w, m, g, i) {
     var s = m.act.o && m.act.o[i];
@@ -217,13 +218,9 @@
     if (w.day % 7 === 0) K.monday(w);
     you = w.you.club;
 
-    // replies to your bids, and bids for your men that have run out of time
+    // bids for your men that have run out of time
     w.deals.forEach(function (d) {
-      var p = w.players[d.p];
-      if (!p) { d.st = 'off'; return; }
-      if (d.st === 'sent' && w.day >= d.due) { M.answer(w, d); N.put(w, { k: 'move', h: d.st === 'yes' ? W.name(w, d.sell) + ' accept your offer for ' + p.l : d.st === 'counter' ? W.name(w, d.sell) + ' want more for ' + p.l : W.name(w, d.sell) + ' turn you down over ' + p.l, t: d.say, p: p.id, act: { k: 'deal', id: d.i }, stop: d.st === 'no' ? 0 : 1 }); }
-      else if (d.st === 'in' && w.day > d.due) { d.st = 'off'; N.done(w, 'bid', d.i); }
-      else if ((d.st === 'yes' || d.st === 'counter') && w.day > d.due) d.st = 'off';
+      if (!w.players[d.p]) d.st = 'off'; else if (d.st === 'in' && w.day > d.due) { d.st = 'off'; N.done(w, 'bid', d.i); }
     });
     w.deals = w.deals.filter(function (d) { return ['no', 'off', 'done'].indexOf(d.st) < 0 || w.day - d.day < 14; });
 
@@ -233,17 +230,17 @@
     t.moves.forEach(function (m) { if (!m.loan && m.fee > 2.5e6) N.put(w, { k: 'move', h: m.p.l + ' joins ' + W.name(w, m.to) + ' for ' + M.cash(m.fee), t: W.full(m.p) + ', ' + W.age(w, m.p) + ', moves from ' + W.name(w, m.from) + '.', p: m.p.id, read: 1 }); });
     t.bids.forEach(function (b) {
       var d = b.bid, p = b.p, who = W.name(w, d.buy);
-      N.put(w, { k: 'move', h: who + (d.loan ? ' want ' + p.l + ' on loan' : ' bid ' + M.cash(d.fee) + ' for ' + p.l), t: d.clause ? 'That meets the release clause in his contract, so it is up to him.' : d.loan ? 'They would play him, and pay ' + d.share * 100 + '% of his wages until the summer.' : 'He is worth about ' + M.cash(W.value(w, p)) + '. ' + (d.now < 1 ? 'They would pay half now and half in a year. ' : '') + 'The offer stands until ' + W.when(d.due) + '.', p: p.id, act: { k: 'bid', id: d.i }, stop: 1, must: 0 });
+      N.put(w, { k: 'move', h: who + (d.loan ? ' want ' + p.l + ' on loan' : ' bid ' + M.cash(d.fee) + ' for ' + p.l), t: d.clause ? 'That meets the release clause in his contract, so it is up to him.' : d.loan ? 'They would play him, and pay ' + d.share * 100 + '% of his wages until the summer.' : 'He is worth about ' + M.cash(W.value(w, p)) + '. ' + 'The offer stands until ' + W.when(d.due) + '.', p: p.id, act: { k: 'bid', id: d.i }, stop: 1, must: 0 });
       if (d.clause) { var a = M.interest(w, p, d.buy); if (a.ok) { var z = M.reply(w, d, 'yes'); N.done(w, 'bid', d.i); N.put(w, { k: 'move', h: p.l + ' has gone', t: z.t + ' There was nothing you could do.', p: p.id }); } else { d.st = 'no'; N.done(w, 'bid', d.i); N.put(w, { k: 'mood', h: p.l + ' stays', t: 'He turned ' + who + ' down.', p: p.id }); } }
     });
     left = C.shuts(w);
-    if (you >= 0 && left === 0) N.put(w, { k: 'move', h: 'Deadline day', t: 'The window shuts tonight. Clubs answer bids at once today.', stop: 1, act: { k: 'go', to: 'market' } });
+    if (you >= 0 && left === 0) N.put(w, { k: 'move', h: 'Deadline day', t: 'The window shuts tonight.', stop: 1, act: { k: 'go', to: 'market' } });
     if (you >= 0 && s === C.WINTER[0]) { var out = W.squad(w, you).filter(function (p) { return !p.loan && p.until === W.season(w); }); N.put(w, { k: 'move', h: 'The January window is open', t: 'It shuts on ' + W.when(w.day + left) + '.' + (out.length ? ' ' + FL.count(out.length, 'contract') + ' at your club ' + (out.length === 1 ? 'runs' : 'run') + ' out in June: ' + out.map(function (p) { return p.l; }).join(', ') + '.' : ''), stop: 1, act: { k: 'go', to: 'market' } }); }
 
     if (s === C.INTAKE) { var kids = P.intake(w); if (you >= 0) { kids = kids.map(function (id) { return w.players[id]; }).sort(function (a, b) { return b.pot - a.pot; }); N.put(w, { k: 'youth', h: kids[0].gem ? 'The academy has found a star' : 'This year\u2019s academy intake is here', t: FL.count(kids.length, 'youngster') + ' joined today. ' + (kids[0].gem ? W.full(kids[0]) + ', a ' + W.age(w, kids[0]) + '-year-old ' + FL.POS_NAME[kids[0].pos].toLowerCase() + ', is one of the best boys the coaches have ever seen. Give him a contract when he is ready, and give him games: that is how he gets there.' : view(w, kids[0])), stop: 1, act: { k: 'go', to: 'academy' } }); } }
     if (s === C.REVIEW) K.review(w);
 
-    if (you >= 0 && s === 305) { var ends = W.squad(w, you).filter(function (p) { return !p.loan && p.until === W.season(w); }); if (ends.length) N.put(w, { k: 'move', h: FL.count(ends.length, 'contract') + (ends.length === 1 ? ' runs' : ' run') + ' out on 30 June', t: 'They will leave for nothing unless you agree new terms: ' + ends.map(function (p) { return p.l; }).join(', ') + '.', stop: 1, act: { k: 'go', to: 'squad' } }); }
+    if (you >= 0 && s === 305) { var ends = W.squad(w, you).filter(function (p) { return !p.loan && p.until === W.season(w); }); if (ends.length) N.put(w, { k: 'move', h: FL.count(ends.length, 'contract') + (ends.length === 1 ? ' runs' : ' run') + ' out on 30 June', t: 'They will leave for nothing unless you give them a new contract: ' + ends.map(function (p) { return p.l; }).join(', ') + '.', stop: 1, act: { k: 'go', to: 'squad' } }); }
     if (you >= 0 && s >= C.LEAGUE[0] - 1 && (W.squad(w, you).length < M.MIN || !M.line(w, you, 'GK').length) || you >= 0 && s === C.LEAGUE[0] - 1) K.short(w);
 
     // word from whoever is watching one man
@@ -332,7 +329,7 @@
     else N.put(w, { k: 'award', h: 'The season is over', t: 'Awards and final tables are in.', act: { k: 'season', s: y.s }, stop: you.club >= 0 ? 1 : 0 });
     if (you.club >= 0) {
       var paid = Y.bonus(w, C.place(w, you.club), v && v.ok);
-      if (paid) N.put(w, { k: 'money', h: W.mine(w).spon.n + ' pay ' + M.cash(paid) + ' for the season', t: 'You finished ' + Y.nth(C.place(w, you.club)) + ', and they had promised that for ' + Y.nth(W.mine(w).spon.at) + ' or better. It is yours to spend on players.' });
+      if (paid) N.put(w, { k: 'money', h: W.mine(w).spon.n + ' pay ' + M.cash(paid) + ' for the season', t: 'You finished ' + Y.nth(C.place(w, you.club)) + ', and they had promised that for ' + Y.nth(W.mine(w).spon.at) + ' or better. It is yours to spend.' });
       if (you.conf < 14) { K.sack(w); return; }
       // a good season gets you noticed
       var c = W.mine(w), l = Y.suitors(w, 1, false).filter(function (q) { return w.clubs[q].rep > c.rep + 2 && w.clubs[q].rep < you.rep + 9; });
@@ -357,6 +354,8 @@
     w.clubs.forEach(function (q) { if (q.id !== you) { M.sort(w, q.id); M.fill(w, r, q.id, true); } });
     C.begin(w);
     if (you < 0) return;
+    // what was promised last season is an ordinary wage now, and the new amount counts it
+    W.squad(w, you).forEach(function (p) { delete p.due; });
     if (old) lines.push('There are three divisions now: twelve clubs in the First and ten in each of the others.');
     if (gone.length) lines.push('Left at the end of their contracts: ' + gone.map(function (p) { return p.l; }).join(', ') + '.');
     if (y.retired.length) lines.push('Retired: ' + y.retired.map(function (p) { return p.l; }).join(', ') + '.');

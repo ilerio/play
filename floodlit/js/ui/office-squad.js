@@ -1,5 +1,5 @@
 /* Your players: the squad table, team and tactics, a page for every man in
-   the world, private talks, and contracts. */
+   the world, and private talks. */
 (function (root) {
   'use strict';
   var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, K = FL.Career, O = FL.Office;
@@ -20,7 +20,7 @@
     cond: { k: 'cond', t: 'Legs', say: 'Condition: how fresh he is', num: true, v: function (p) { return p.cond; }, c: O.legs },
     form: { k: 'form', t: 'Form', say: 'Average mark over the last five', num: true, v: function (p) { var l = p.st.l5; return l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : null; }, c: O.last5 },
     mor: { k: 'mor', t: 'Mood', v: function (p) { return p.mor; }, c: O.mood, num: true },
-    role: { k: 'role', t: 'Told he is', up: true, num: true, v: function (p) { return p.role; }, c: function (p) { return P.ROLES[p.role].t; } },
+    role: { k: 'role', t: 'Expects to be', up: true, num: true, v: function (p) { return p.role; }, c: function (p) { return P.ROLES[p.role].t; } },
     ap: { k: 'ap', t: 'Played', num: true, v: function (p) { return p.st.ap; }, c: function (p) { return p.st.ap ? p.st.ap - p.st.on + (p.st.on ? ' (' + p.st.on + ')' : '') : '\u2013'; }, say: 'Matches started, and as a substitute in brackets' },
     go: { k: 'go', t: 'Goals', num: true, v: function (p) { return p.st.go; } },
     as: { k: 'as', t: 'Assists', num: true, v: function (p) { return p.st.as; } },
@@ -32,7 +32,6 @@
     wage: { k: 'wage', t: 'Wage', num: true, v: function (p) { return p.wage; }, c: function (p) { return p.wage ? UI.money(p.wage) : '\u2013'; } },
     until: { k: 'until', t: 'Until', num: true, up: true, v: function (p) { return p.club < 0 ? null : p.until; }, c: function (p) { return p.club < 0 ? '\u2013' : el('span' + (p.until === W.season(O.w) ? '.bad' : ''), UI.both(W.expiry(p.until), String(W.expiry(p.until)).replace(/^\D+/, ''))); } },
     value: { k: 'value', t: 'Worth', num: true, v: function (p) { return W.value(O.w, p); }, c: function (p) { return UI.money(W.value(O.w, p)); } },
-    rel: { k: 'rel', t: 'Release clause', num: true, v: function (p) { return p.rel || null; }, c: function (p) { return p.rel ? UI.money(p.rel) : '\u2013'; } },
     club: { k: 'club', t: 'Club', v: function (p) { return p.club < 0 ? '' : W.name(O.w, p.club); }, c: function (p) { return O.team(p.club); } },
     nat: { k: 'nat', t: 'From', v: function (p) { return p.nat; } }
   };
@@ -41,11 +40,11 @@
 
   /* ---------- Squad ---------- */
 
-  var VIEWS = [{ v: 'now', t: 'Right now', c: 'num name pos age r hope cond form mor role' }, { v: 'season', t: 'This season', c: 'name pos age ap go as avg cs mm card share' }, { v: 'deal', t: 'Contracts', c: 'name pos age r wage until value rel role' }, { v: 'attr', t: 'Attributes', c: 'name pos age r pace stamina strength passing shooting dribbling tackling positioning heading keeping' }];
+  var VIEWS = [{ v: 'now', t: 'Right now', c: 'num name pos age r hope cond form mor role' }, { v: 'season', t: 'This season', c: 'name pos age ap go as avg cs mm card share' }, { v: 'deal', t: 'Contracts', c: 'name pos age r wage until value' }, { v: 'attr', t: 'Attributes', c: 'name pos age r pace stamina strength passing shooting dribbling tackling positioning heading keeping' }];
   O.page('squad', 'Squad', function (w, see) {
-    var c = you(), men = W.squad(w, c), away = W.away(w, c), v = VIEWS.filter(function (q) { return q.v === (see.v || 'now'); })[0], l = men.filter(function (p) { return !see.pos || p.pos === see.pos; }), q = W.mine(w), cols = v.c.split(' ').map(function (k) { return COL[k]; });
+    var c = you(), men = W.squad(w, c), away = W.away(w, c), v = VIEWS.filter(function (q) { return q.v === (see.v || 'now'); })[0], l = men.filter(function (p) { return !see.pos || p.pos === see.pos; }), cols = v.c.split(' ').map(function (k) { return COL[k]; });
     var pos = O.POS.map(function (x) { return { v: x.v, t: x.t, n: x.v ? men.filter(function (p) { return p.pos === x.v; }).length : men.length }; });
-    return el('div', el('div.head', el('h1', 'Squad'), el('p.dim', UI.count(men.length, 'player') + ' of ' + M.MAX + '. Average age ' + (men.reduce(function (s, p) { return s + W.age(w, p); }, 0) / (men.length || 1)).toFixed(1) + '. ' + UI.money(Math.max(0, q.bill - Y.wages(w, c))) + ' a week left for wages.')),
+    return el('div', el('div.head', el('h1', 'Squad'), el('p.dim', UI.count(men.length, 'player') + ' of ' + M.MAX + '. Average age ' + (men.reduce(function (s, p) { return s + W.age(w, p); }, 0) / (men.length || 1)).toFixed(1) + '.')),
       el('div.filters', UI.pick(VIEWS, v.v, function (x) { O.set('v', x); }, 'Columns'), UI.pick(pos, see.pos || '', function (x) { O.set('pos', x); }, 'Position')),
       UI.table({ key: 'squad', cls: 'v-' + v.v, cols: cols, rows: l, sort: 'pos', open: function (p) { O.player(p.id); }, mark: function (p) { return P.out(w, p) ? 'out' : ''; } }),
       away.length ? [el('h2.gap', 'Out on loan'), UI.table({ key: 'away', cols: ['name', 'pos', 'age', 'r', 'club', 'ap', 'go', 'avg', 'share'].map(function (k) { return COL[k]; }), rows: away, sort: 'pos', open: function (p) { O.player(p.id); } })] : null);
@@ -139,7 +138,7 @@
         el('div.bigrate', el('span', 'Rating'), O.rating(p)), el('div.bigrate', el('span', 'Could reach'), el('b', O.hope(p)))),
         el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? M.watcher(w, p).n + ' is watching him. Full report about ' + W.when(M.report(w, M.watcher(w, p))) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have watched him. Press \u201cScout him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cScout him\u201d to narrow the ranges.')),
           el('div', el('h3', 'This season'), O.facts([['Played', COL.ap.c(p)], p.pos === 'GK' ? ['Clean sheets', st.cs] : ['Goals', st.go], p.pos === 'GK' ? null : ['Assists', st.as], ['Average mark', COL.avg.c(p)], ['Last five', st.l5.length ? el('span.marks5', st.l5.map(function (v) { return el('i.' + UI.tone(v, 7, 5.9), v.toFixed(1)); })) : '\u2013'], ['Legs', O.legs(p)]]), past(p)),
-          el('div', el('h3', c < 0 ? 'Wants' : 'Contract'), O.facts([c < 0 ? null : ['Wage', UI.money(p.wage) + ' a week'], c < 0 ? null : ['Until', W.expiry(p.until)], mine && !p.kid ? ['Told he is', P.ROLES[p.role].t] : null, p.rel ? ['Release clause', UI.money(p.rel)] : null, ['Worth about', UI.money(W.value(w, p))], better ? ['In your squad', 'Your ' + (better === 1 ? '' : UI.nth(better) + ' ') + 'best ' + FL.POS_NAME[p.pos].toLowerCase()] : null, !mine && you() >= 0 && !p.kid ? ['Joining you', M.interest(w, p, you()).t] : null]),
+          el('div', el('h3', c < 0 ? 'Wants' : 'Contract'), O.facts([c < 0 ? null : ['Wage', UI.money(p.wage) + ' a week'], c < 0 ? null : ['Until', W.expiry(p.until)], mine && !p.kid ? ['Expects to be', P.ROLES[p.role].t] : null, p.rel ? ['Release clause', UI.money(p.rel)] : null, ['Worth about', UI.money(W.value(w, p))], better ? ['In your squad', 'Your ' + (better === 1 ? '' : UI.nth(better) + ' ') + 'best ' + FL.POS_NAME[p.pos].toLowerCase()] : null, !mine && you() >= 0 && !p.kid ? ['Joining you', M.interest(w, p, you()).t] : null]),
             mine && !p.kid ? [el('h3', 'Mood: ', O.mood(p)), el('ul.why', why.slice(0, 6).map(function (q) { return el('li.' + (q.v > 0 ? 'good' : 'bad'), q.t); }), !why.length ? el('li.dim', 'Nothing on his mind.') : null), p.vow ? el('p.warn', P.vowText(p)) : null, train(w, p)] : null, p.kid ? el('p.dim', 'In the academy until he turns 19.') : null, mine && p.kid ? train(w, p) : null))];
     }, function () { return p && w.players[id] ? buttons(w, p) : [O.back()]; }, '.wide.player');
   };
@@ -164,21 +163,21 @@
   };
 
   function buttons(w, p) {
-    var l = [], b = function (t, fn, off, main) { l.push(el('button' + (main ? '.primary' : ''), { onclick: fn, disabled: !!off, title: off || undefined, 'data-key': 'do-' + t }, t)); }, c = you(), mine = O.own(p), no = '', star = w.you.stars.indexOf(p.id) >= 0;
+    var l = [], b = function (t, fn, off, main, small) { l.push(el('button' + (main ? '.primary' : ''), { onclick: fn, disabled: !!off, title: off || undefined, 'data-key': 'do-' + t }, t, small ? el('small', small) : null)); }, c = you(), mine = O.own(p), no, x, star = w.you.stars.indexOf(p.id) >= 0;
     if (c >= 0 && mine && p.kid) {
       b('Give him a contract', function () { O.signBoy(p); }, '', true);
       b('Let him go', function () { O.letGo(p, UI.close); });
     } else if (c >= 0 && mine) {
       if (!p.loan) {
         if (p.want) b('Talk to him', function () { O.talk(p.id); }, P.canTalk(w, p) ? '' : 'You spoke to him lately. Give it a few days.', true);
-        b('New contract', function () { O.terms(p, null); }, p.off > w.day ? 'He will not discuss it until ' + W.when(p.off) + '.' : '', !p.want);
+        b('New contract', function () { O.buy(p); }, '', !p.want);
         b('Sell or lend', function () { O.sell(p); });
         if (W.mine(w).cap !== p.id) b('Make him captain', function () { W.mine(w).cap = p.id; UI.toast(p.l + ' has the armband.'); O.fresh(); });
       }
     } else if (c >= 0 && !p.kid) {
-      no = M.barred(w, p);
-      if (p.club < 0) b('Offer a contract', function () { O.terms(p, null); }, no || (p.off > w.day ? 'He will not talk to you until ' + W.when(p.off) + '.' : ''), true);
-      else { var d = M.live(w, p); if (d) l.push.apply(l, O.dealButtons(d, p)); else { b('Make an offer', function () { O.bid(p, false); }, no, true); b('Ask to borrow him', function () { O.bid(p, true); }, no); } }
+      no = M.wont(w, p); x = p.club >= 0 && M.loan(w, p);
+      b('Sign him', function () { O.buy(p); }, no, true, no ? '' : UI.money(M.price(w, p).all));
+      if (x && !x.no) b('Borrow him', function () { O.buy(p, true); }, '', false, UI.money(x.all));
       var eye = M.watcher(w, p);
       if (eye) b('Stop watching him', function () { M.unwatch(eye); O.fresh(); }); else if (M.know(w, p) < M.FULL) b('Scout him', function () { O.scout(p); });
       b(star ? 'Off the shortlist' : 'Shortlist him', function () { if (star) w.you.stars.splice(w.you.stars.indexOf(p.id), 1); else w.you.stars.push(p.id); O.fresh(); });
@@ -197,35 +196,5 @@
       var why = P.reasons(w, p).filter(function (q) { return q.v < 0; }).sort(function (a, b) { return a.v - b.v; });
       return [el('div.playerhead.small', O.face(p, W.club(w, p.club).kit, 56), el('p', why.length ? 'What is on his mind: ' + why.slice(0, 2).map(function (q) { return q.t.toLowerCase(); }).join(', and ') + '.' : 'He seems fine. He is listening.')), el('div.bigopts', P.topics(w, p).map(function (t) { return el('button.bigopt', { onclick: function () { out = P.say(w, p, t.k); if (m) { m.done = 1; m.said = out.t; } box.paint(); O.paint(); O.keep(); } }, el('strong', t.t)); }))];
     }, function () { return [O.back(out ? 'Close' : 'Say nothing')]; });
-  };
-
-  /* ---------- Contracts ---------- */
-
-  O.terms = function (p, d) {
-    var w = O.w, c = you(), mine = O.own(p), q = M.wants(w, p, c), t = { wage: q.open, years: q.years, role: mine ? Math.min(p.role, q.role) : q.role, bonus: q.bonus, rel: 0 }, last = null, pips, box;
-    function room() { return W.mine(w).bill - Y.wages(w, c) + (mine ? p.wage : 0) - t.wage; }
-    box = O.sheet(mine ? 'New terms for ' + p.l : 'Terms for ' + p.l, function () {
-      pips = 5 - (p.cold || 0); q = M.wants(w, p, c, t.role);
-      return [el('div.playerhead.small', O.face(p, W.club(w, c).kit, 56), el('div', el('p', last ? last.say : 'He is asking for ' + UI.money(q.open) + ' a week for ' + UI.count(q.years, 'season') + '.' + (mine ? ' He is on ' + UI.money(p.wage) + ' now.' : '')), el('p.pips', el('span.dim', 'Patience '), [1, 2, 3, 4, 5].map(function (n) { return el('i' + (n <= pips ? '.on' : '')); })))),
-        el('div.options', UI.dial({ label: 'Wage a week', get: function () { return t.wage; }, set: function (v) { t.wage = Math.max(50, v); }, step: O.step, show: UI.money, after: note }), UI.dial({ label: 'Length', get: function () { return t.years; }, set: function (v) { t.years = v; }, step: function (v, n) { return Math.max(1, Math.min(5, v + n)); }, show: function (v) { return UI.count(v, 'season') + ', to ' + W.expiry(W.season(w) + v - (mine ? 0 : 1)); } }),
-          UI.choice({ label: 'What you tell him', list: P.ROLES.map(function (r, i) { return { v: i, t: r.t, say: r.say }; }), get: function () { return t.role; }, set: function (v) { t.role = v; } }), UI.dial({ label: 'Signing bonus', get: function () { return t.bonus; }, set: function (v) { t.bonus = v; }, step: O.step, show: function (v) { return v ? UI.money(v) : 'None'; }, after: note }),
-          UI.choice({ label: 'Release clause', list: [0, 1.25, 1.5, 2, 3].map(function (k) { var v = k ? W.round(W.value(w, p) * k) : 0; return { v: v, t: v ? UI.money(v) : 'None', say: 'Lets him leave if anybody pays it.' }; }), get: function () { return t.rel; }, set: function (v) { t.rel = v; } })), el('p.room')];
-    }, function () {
-      return [el('button.primary', { 'data-first': true, 'data-key': 'offer', onclick: function () {
-        var no = M.tooMuch(w, p, t); if (no) { UI.toast(no); return; }
-        var a = M.talk(w, p, t, d);
-        if (a.ok) { if (d) { d.st = 'done'; FL.News.done(w, 'deal', d.i); } UI.close(); UI.toast(mine ? p.l + ' signs until ' + W.expiry(p.until) + '.' : p.l + ' is yours, until ' + W.expiry(p.until) + '.'); O.fresh(); return; }
-        if (a.gone || a.full) { UI.close(); UI.toast(a.say); O.fresh(); return; }
-        last = a; box.paint(); note(); O.keep();
-      } }, 'Make this offer'), el('button', { onclick: O.shut, 'data-back': true, 'data-key': 'back' }, 'Leave it for now')];
-    });
-    function note() {
-      var n = box.querySelector('.room'), v = room(), move = v < 0 ? Math.ceil(-v * 52 / 1000) * 1000 : 0, spare = W.mine(w).fees - (d && !d.loan ? d.fee * d.now : 0);
-      if (!n) return;
-      n.className = 'room' + (v < 0 ? ' bad' : ' dim');
-      UI.clear(n).append(el('span', v < 0 ? 'That is ' + UI.money(-v) + ' a week over your wage budget.' : UI.money(v) + ' a week left for wages after this.' + (t.bonus ? ' The bonus comes out of the bank.' : '')));
-      if (v < 0 && spare >= move) n.append(el('button.small', { 'data-key': 'cover', onclick: function () { Y.shift(w, move); O.fresh(); note(); } }, 'Move ' + UI.money(move) + ' from fees to cover it'));
-    }
-    box.after = note; note();
   };
 })(typeof window !== 'undefined' ? window : globalThis);

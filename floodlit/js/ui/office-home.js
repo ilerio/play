@@ -19,7 +19,6 @@
     var a = m.act, d;
     if (m.must) return true;
     if (a.k === 'bid') { d = M.deal(w, a.id); return !!d && d.st === 'in'; }
-    if (a.k === 'deal') { d = M.deal(w, a.id); return !!d && (d.st === 'yes' || d.st === 'counter'); }
     if (a.k === 'job') return w.day <= a.till;
     if (a.k === 'talk') return !!w.players[a.id] && w.players[a.id].club === w.you.club && !!w.players[a.id].want && P.canTalk(w, w.players[a.id]) && w.day - m.d < 21;
     return false;
@@ -47,7 +46,7 @@
         return el('button.pick', { onclick: function () { pick[key] = i; O.paint(); }, 'aria-pressed': on ? 'true' : 'false', 'data-key': 'pick-' + key + i }, el('strong', x.t), el('b', x.n), on ? el('span', x.say) : null);
       }))];
     }
-    return [rows('What you aim for', 'g', goals.map(function (g) { return { t: g.t, n: UI.money(K.funds(w, g, a.o && a.o[pick.s])) + ' for fees', say: 'And ' + UI.money(Math.max(g.b.bill, Y.wages(w, w.you.club))) + ' a week for wages. ' + (g.bold > 0 ? 'They will want to see it.' : g.bold < 0 ? 'Less money, less pressure.' : 'About what the board expect.') }; })),
+    return [rows('What you aim for', 'g', goals.map(function (g) { var s = a.o && a.o[pick.s], v = K.funds(w, g, s), all = K.funds(w, g, s, true); return { t: g.t, n: UI.money(v) + ' to spend', say: (g.bold > 0 ? 'They will want to see it.' : g.bold < 0 ? 'Less money, less pressure.' : 'About what the board expect.') + ' It pays for players, contracts and buildings.' + (all > v * 1.05 ? ' It can grow to ' + UI.money(all) + ' as money comes in.' : '') }; })),
       rows('On the shirts', 's', (a.o || []).map(function (s) { return { t: s.n + (s.same ? ', again' : ''), n: UI.money(s.per) + ' a match', say: O.extras(s) }; })),
       UI.narrow() ? null : acts([el('button.primary', { onclick: function () { O.start(m); }, 'data-key': 'start' }, O.startWord())])];
   }
@@ -59,11 +58,10 @@
     if (a.k === 'bid') {
       d = M.deal(w, a.id); p = w.players[m.p];
       if (!on || !p) return ended(m, 'This offer has lapsed.');
-      return [who(w, p), acts([el('button.primary', { onclick: function () { reply(w, m, d, 'yes'); } }, 'Accept'), d.loan ? null : el('button', { onclick: function () { haggle(w, m, d, p); } }, 'Ask for more'), el('button', { onclick: function () { reply(w, m, d, 'no'); } }, 'Turn it down'), el('button', { onclick: function () { O.player(p.id); } }, 'Open his page')])];
+      return [who(w, p, d), acts([el('button.primary', { onclick: function () { reply(w, m, d, 'yes'); } }, 'Accept'), d.loan ? null : el('button', { onclick: function () { haggle(w, m, d, p); } }, 'Ask for more'), el('button', { onclick: function () { reply(w, m, d, 'no'); } }, 'Turn it down'), el('button', { onclick: function () { O.player(p.id); } }, 'Open his page')])];
     }
-    if (a.k === 'deal') { d = M.deal(w, a.id); p = w.players[m.p]; return !on || !p ? ended(m, d && d.st === 'done' ? 'Done.' : 'This is closed.') : O.dealActs(d, p); }
     if (a.k === 'talk') { p = w.players[a.id]; return !p || p.club !== w.you.club ? null : acts([on ? el('button.primary', { onclick: function () { O.talk(p.id, m); } }, 'Talk to him') : null, el('button', { onclick: function () { O.player(p.id); } }, 'Open his page')]); }
-    if (a.k === 'player') return w.players[a.id] ? acts([el('button', { onclick: function () { O.player(a.id); } }, 'Open his page')]) : el('p.dim', 'He is no longer around.');
+    if (a.k === 'player') return w.players[a.id] ? acts([m.k === 'scout' && w.you.club >= 0 && !O.own(w.players[a.id]) ? el('button.primary', { onclick: function () { O.buy(w.players[a.id]); }, 'data-key': 'price' }, 'See what he costs') : null, el('button', { onclick: function () { O.player(a.id); } }, 'Open his page')]) : el('p.dim', 'He is no longer around.');
     if (a.k === 'go') return acts([el('button', { onclick: function () { O.go(a.to); } }, GO[a.to] || 'Open')]);
     if (a.k === 'job') return on ? acts([el('button.primary', { onclick: function () { leave(w, a.id); } }, 'Take the job'), el('button', { onclick: function () { O.club(a.id); } }, 'Look at the club'), el('button', { onclick: function () { m.done = 1; m.said = 'You are staying where you are.'; O.fresh(); } }, 'Stay')]) : ended(m, a.took === a.id ? 'You took the job.' : 'They have found somebody else.');
     if (a.k === 'jobs') return m.done ? ended(m, a.took !== undefined ? 'You went to ' + W.name(w, a.took) + '.' : 'You waited to see what else came up.') : [el('div.bigopts', a.o.map(function (c) { var q = w.clubs[c]; return big(W.name(w, c), O.where(c) + '. Expected: ' + Y.nth(Y.rank(w, c)) + '. ' + (q.cash < 0 ? 'In debt.' : UI.money(q.cash) + ' in the bank.'), function () { K.take(w, c); O.fresh(); }); })), acts([el('button', { onclick: function () { K.wait(w, m); O.fresh(); } }, 'Wait and see')])];
@@ -76,10 +74,10 @@
     var l = [];
     if (s.win) l.push(UI.money(s.win) + ' for every win');
     if (s.end) l.push(UI.money(s.end) + ' if you finish ' + UI.nth(s.at) + (s.at > 1 ? ' or better' : ''));
-    if (s.now) l.push(UI.money(s.now) + ' for players today' + (s.same ? ', for staying with them' : ''));
+    if (s.now) l.push(UI.money(s.now) + ' to spend today' + (s.same ? ', for staying with them' : ''));
     return (l.length ? 'And ' + l.join(', and ') + '. ' : 'The same whether you win or lose. ') + (s.yrs > 1 ? 'For ' + s.yrs + ' years.' : 'For one year.');
   };
-  function who(w, p) { return O.facts([['Rating', O.rating(p)], ['Age', W.age(w, p)], ['Worth about', UI.money(W.value(w, p))], ['Contract', 'to ' + W.expiry(p.until)], ['Yours for his position', M.line(w, w.you.club, p.pos).length], p.want ? ['Mood', el('span.bad', 'Wants to leave')] : ['Mood', O.mood(p)]]); }
+  function who(w, p, d) { return O.facts([['Rating', O.rating(p)], ['Age', W.age(w, p)], ['Worth about', UI.money(W.value(w, p))], ['Contract', 'to ' + W.expiry(p.until)], ['Yours for his position', M.line(w, w.you.club, p.pos).length], p.want ? ['Mood', el('span.bad', 'Wants to leave')] : ['Mood', O.mood(p)], ['If he goes', 'You have ' + UI.money(M.after(w, p, d)) + ' to spend']]); }
   function reply(w, m, d, what, price) { var r = M.reply(w, d, what, price); if (d.st !== 'in') m.done = 1; m.said = r.t; UI.toast(r.t); O.fresh(); }
   function haggle(w, m, d, p) {
     var v = Math.round(d.fee * 1.15), box;
@@ -132,8 +130,7 @@
     add('Injured', men.filter(function (p) { return p.inj; })); add('Banned', men.filter(function (p) { return p.ban && !p.inj; }));
     add('Tired', men.filter(function (p) { return p.cond < 66 && !p.inj && p.role < 3; })); add('Want to leave', men.filter(function (p) { return p.want; })); add('Promised games', men.filter(function (p) { return p.vow && p.vow.k === 'play'; }));
     add('Contract nearly up', men.filter(function (p) { return !p.loan && p.until === W.season(w) && W.sday(w) > 150; }));
-    if (q.cash < 0) l.push(el('li', el('span', 'Money'), el('span' + (q.cash < -Y.credit(w, c) ? '.bad' : ''), O.funds(w) + '.')));
-    w.deals.forEach(function (d) { var p = w.players[d.p]; if (p && d.st === 'sent') l.push(el('li', el('span', 'Waiting to hear'), el('span', W.name(w, d.sell) + ' about ', O.man(p, p.l)))); });
+    if (q.cash < -Y.credit(w, c)) l.push(el('li', el('span', 'Money'), el('span.bad', 'The club owes ' + UI.money(-q.cash) + ', more than the bank allows.')));
     q.works.forEach(function (x) { l.push(el('li', el('span', 'Building'), el('span', Y.WORKS.filter(function (z) { return z.k === x.k; })[0].t + ', ' + UI.count(x.left, 'week') + ' to go'))); });
     return O.panel('Keep an eye on', l.length ? el('ul.notes', l) : el('p.dim', 'All quiet. Everybody is fit and nobody is moaning.'));
   }

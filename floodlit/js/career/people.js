@@ -289,10 +289,11 @@
 
   /* Take a youngster on as a professional. */
   P.turnPro = function (w, p) {
+    var was = p.wage;
     p.kid = undefined; delete p.kid;
     p.wage = P.firstWage(w, p); p.until = W.season(w) + 3; p.role = 4; p.play = Math.max(p.play, 0.25); p.came = w.day;
     W.moved(); W.number(w, p);
-    if (p.club === w.you.club) { w.you.grads = w.you.grads || []; w.you.grads.push({ id: p.id, n: W.full(p), pos: p.pos, s: W.season(w), c: p.club, v: 0 }); if (w.you.grads.length > 60) w.you.grads.shift(); }
+    if (p.club === w.you.club) { FL.Money.hired(w, p, p.wage - was, w.day + W.YEAR); w.you.grads = w.you.grads || []; w.you.grads.push({ id: p.id, n: W.full(p), pos: p.pos, s: W.season(w), c: p.club, v: 0 }); if (w.you.grads.length > 60) w.you.grads.shift(); }
   };
 
   /* ---------- The end of the season ---------- */

@@ -53,7 +53,7 @@
       el('div.boynums', el('div', el('span', 'Now'), O.rating(p)), el('div', el('span', 'Could reach'), el('b', O.hope(p))), el('div', el('span', 'This season'), el('b.' + (up > 0.05 ? 'good' : 'dim'), up > 0.05 ? '+' + up.toFixed(1) : '\u2013'))),
       reach(FL.shown(p.r, p.pos), M.promise(w, p)),
       el('p.' + (last ? 'warn' : P.ready(w, p) ? 'good' : 'dim'), last ? 'Leaves on 1 July unless you give him a contract.' : P.ready(w, p) ? 'Good enough for the first-team squad now.' : 'Not ready for the first team yet.'),
-      el('div.actions', el('button.small' + (last || P.ready(w, p) ? '.primary' : ''), { onclick: function () { O.signBoy(p); }, 'data-key': 'sign' + p.id }, 'Give him a contract', el('small', UI.money(P.firstWage(w, p)) + ' a week')), el('button.small', { onclick: function () { O.player(p.id); }, 'data-key': 'see' + p.id }, 'His page'),
+      el('div.actions', el('button.small' + (last || P.ready(w, p) ? '.primary' : ''), { onclick: function () { O.signBoy(p); }, 'data-key': 'sign' + p.id }, 'Give him a contract', el('small', UI.money((P.firstWage(w, p) - p.wage) * 52))), el('button.small', { onclick: function () { O.player(p.id); }, 'data-key': 'see' + p.id }, 'His page'),
         el('button.small', { onclick: function () { O.letGo(p); }, 'data-key': 'go' + p.id }, 'Let him go')));
   }
 

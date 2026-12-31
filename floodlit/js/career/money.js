@@ -53,13 +53,14 @@
 
   /* ---------- Going out ---------- */
 
-  Y.wages = function (w, c) {
+  Y.wages = function (w, c) { return Math.round(paying(w, c)); };
+  function paying(w, c) {
     var s = 0;
     W.squad(w, c).forEach(function (p) { s += p.loan ? p.wage * p.loan.share : p.wage; });
     W.away(w, c).forEach(function (p) { s += p.wage * (1 - p.loan.share); });
     W.kids(w, c).forEach(function (p) { s += p.wage; });
-    return Math.round(s);
-  };
+    return s;
+  }
   Y.upkeep = function (q) { return (q.fac.tr + q.fac.yo) * 55000 + q.fac.md * 35000 + q.fac.seats * 14; };
   Y.staff = function (w, c) { return Y.expect(w, c) * 0.155 + Y.upkeep(w.clubs[c]) + (c === w.you.club ? w.you.scouts.reduce(function (s, q) { return s + q.wage * 52; }, 0) : 0); };
 
@@ -75,12 +76,13 @@
     var n = q.fac[k]; return n >= 10 ? null : { to: n + 1, cost: W.round((k === 'md' ? 130000 : 190000) * Math.pow(1.42, n)), weeks: 8 + n * 2 };
   };
   Y.build = function (w, c, k) {
-    var q = w.clubs[c], u = Y.upgrade(q, k);
+    var q = w.clubs[c], u = Y.upgrade(q, k), mine = c === w.you.club;
     if (!u) return 'There is nothing left to build.';
     if (q.works.some(function (x) { return x.k === k; })) return 'The builders are already on it.';
     if (q.works.length >= 2) return 'The builders can only do two jobs at once.';
-    if (Y.can(w, c) < u.cost) return 'The club does not have the money.';
-    Y.book(w, c, 'works', -u.cost); q.works.push({ k: k, to: u.to, left: u.weeks, of: u.weeks });
+    if ((mine ? Y.pot(w) : Y.can(w, c)) < u.cost) return 'The club does not have the money.';
+    if (mine) Y.spend(w, 'works', u.cost); else Y.book(w, c, 'works', -u.cost);
+    q.works.push({ k: k, to: u.to, left: u.weeks, of: u.weeks });
     return '';
   };
 
@@ -88,12 +90,37 @@
      your sponsor pay from August to May and wages go out all year, so a dip in
      the summer is normal. */
   Y.credit = function (w, c) { return W.round(Y.expect(w, c) * 0.15); };
-  /* The most a club can pay today: what it has and what the bank will lend.
-     One rule for everything: players, buildings, bonuses and scouting trips. */
+  /* The most a club can pay today: what it has and what the bank will lend. */
   Y.can = function (w, c) { return w.clubs[c].cash + Y.credit(w, c); };
-  /* What you can spend on fees today. The board allows q.fees, and building or
-     a bad spell can leave less than that to pay it with. v: another allowance. */
-  Y.purse = function (w, v) { var q = W.mine(w); return Math.max(0, Math.min(v === undefined ? q.fees : v, Y.can(w, q.id))); };
+
+  /* ---------- What you can spend ---------- */
+
+  /* One amount pays for everything you choose: men, contracts, buildings and
+     scouting trips. The board sets it every July, as money (q.fees) and a wage
+     bill (q.bill). A pound a week is 52 a year, so here the two are one, and
+     whatever you spend comes off q.fees. That may go below nothing, when it is
+     the wage bill that had the room. */
+  function room(w) { var q = W.mine(w); return q.fees + (q.bill - paying(w, q.id)) * 52; }
+  /* Pay days from now until then. */
+  Y.weeks = function (w, day) { return Math.max(0, Math.floor(day / 7) - Math.floor(w.day / 7)); };
+  Y.june = function (w) { return (W.season(w) + 1) * W.YEAR; };
+  /* Wages you have promised this season and not paid yet: p.due = [[a week, until], ...]. */
+  Y.owing = function (w, p) { return (p.due || []).reduce(function (n, d) { return n + d[0] * Y.weeks(w, d[1]); }, 0); };
+  function owing(w) { return W.squad(w, w.you.club).reduce(function (s, p) { return s + Y.owing(w, p); }, 0); }
+  /* It is never more than the club could really pay. Both sides fall by the
+     whole price when you buy, so it does too. more: how it would be after
+     something, as { cash, room }. */
+  Y.pot = function (w, more) { var x = more || { cash: 0, room: 0 }; return Math.max(0, Math.floor(Math.min(Y.can(w, w.you.club) - owing(w) + x.cash, room(w) + x.room))); };
+  /* Is it the bank that holds it back? Then this is what the board would allow. */
+  Y.held = function (w) { var v = Math.floor(room(w)); return v > Y.pot(w) ? v : 0; };
+  Y.spend = function (w, k, v) { var q = W.mine(w); Y.book(w, q.id, k, -v); q.fees -= v; };
+  /* A man has signed for this much a week more, until that day. A wage takes a
+     year out of the amount by itself; for a shorter time the rest goes back. */
+  Y.hired = function (w, p, week, until) { if (week > 0) (p.due = p.due || []).push([week, until]); W.mine(w).fees += week * (52 - Y.weeks(w, until)); };
+  /* What the club saves on him if he goes today, a year of it at most, and the
+     same the other way round: it is not a year if his contract ends in June. */
+  Y.saves = function (w, p) { return p.wage * (p.until > W.season(w) ? 52 : Y.weeks(w, Y.june(w))); };
+  Y.gone = function (w, p, week, saves) { delete p.due; W.mine(w).fees -= week * 52 - saves; };
 
   /* ---------- Every Monday ---------- */
 
@@ -136,13 +163,15 @@
     }
   };
 
-  /* Budgets for the year. For computer clubs, and as the board's offer to you. */
+  /* Budgets for the year. For computer clubs, and as the board's offer to you:
+     the part of what the club has to spare that it lets you have, by target. */
+  Y.SHARE = [0.55, 0.85, 1];
   Y.budget = function (w, c, bold) {
     var q = w.clubs[c], e = Y.expect(w, c), bill = Y.wages(w, c), k = bold === undefined ? 1 : [0.86, 1, 1.18][bold + 1];
     var spare = q.cash - bill * 7 - w.owed.reduce(function (s, o) { return s + (o.f === c ? o.v : o.t === c ? -o.v * 0.8 : 0); }, 0);
-    // your board always finds something to spend, more if you promise more
-    if (bold !== undefined && q.cash > -e * 0.1) spare = Math.max(spare * [0.7, 1, 1.15][bold + 1], e * [0.05, 0.11, 0.2][bold + 1]) / 0.62 / k * (spare * 0.62 > e * 0.11 ? 0.62 * k : 1);
-    return { bill: Math.round(Math.max(e * 0.565 / 52 * (0.94 + 0.06 * k), Math.min(bill * 1.02, e * 0.70 / 52)) * (q.cash < 0 ? 0.82 : 1)), fees: spare > 0 ? W.round(spare * 0.62 * k) : 0 };
+    // your board always finds something to spend, more if you promise more; it has to do for buildings too
+    if (bold !== undefined) spare = q.cash > -e * 0.1 ? Math.max(spare * Y.SHARE[bold + 1], e * [0.05, 0.11, 0.2][bold + 1]) : 0; else spare *= 0.62;
+    return { bill: Math.round(Math.max(e * 0.565 / 52 * (0.94 + 0.06 * k), Math.min(bill * 1.02, e * 0.70 / 52)) * (q.cash < 0 ? 0.82 : 1)), fees: spare > 0 ? W.round(spare) : 0 };
   };
   Y.newYear = function (w) {
     w.clubs.forEach(function (q) {
@@ -157,17 +186,12 @@
       }
     });
   };
-  /* Move money between the two budgets: a year's wages costs a year's wages. */
-  Y.shift = function (w, v) { var q = W.mine(w); if (v > 0 ? q.fees < v : q.bill + v / 52 < Y.wages(w, q.id)) return false; q.fees = Math.round(q.fees - v); q.bill = Math.round(q.bill + v / 52); return true; };
-  /* How far that can go, counted by the week. down: the part of the wage budget
-     that nobody is earning, which could go to fees. up: what the fees would add. */
-  Y.spare = function (w) { var q = W.mine(w); return { down: Math.max(0, Math.floor(q.bill - Y.wages(w, q.id))), up: Math.max(0, Math.floor(q.fees / 52)) }; };
 
   /* ---------- The name on the shirts ---------- */
 
   /* Three deals to choose from: the same every match, one that pays for
      results, or three years with something to spend today. Each pays by the
-     match; what comes on top of that can be spent on players at once. The
+     match; what comes on top of that is yours to spend at once. The
      better known you are yourself, the more they all offer, and whoever was on
      the shirts last season pays to stay if it went well.
      { n: name, per: a match, win: a win, at: place, end: for finishing there,
@@ -233,7 +257,9 @@
     [0, -1, 1].forEach(function (b) { var i = clamp(at - b, 0, l.length - 1), g = { bold: b, place: l[i][0], t: l[i][1], b: Y.budget(w, q.id, b) }; if (!out.some(function (o) { return o.place === g.place; })) out.push(g); });
     return out.sort(function (a, b) { return a.bold - b.bold; });
   };
-  Y.setGoal = function (w, g) { var q = W.mine(w); w.you.goal = { place: g.place, bold: g.bold, t: g.t, s: W.season(w), cup: q.rep > 72 ? 3 : q.rep > 62 ? 2 : 1 }; q.bill = Math.max(g.b.bill, Y.wages(w, q.id)); q.fees = g.b.fees + (q.spon && q.spon.now && q.spon.on >= W.season(w) * W.YEAR ? q.spon.now : 0); w.you.conf = clamp(w.you.conf + [3, 0, -2][g.bold + 1], 30, 90); };
+  /* The wage bill that goes with a target: never less than your men earn already. */
+  Y.bill = function (w, g) { return Math.max(g.b.bill, Y.wages(w, w.you.club)); };
+  Y.setGoal = function (w, g) { var q = W.mine(w); w.you.goal = { place: g.place, bold: g.bold, t: g.t, s: W.season(w), cup: q.rep > 72 ? 3 : q.rep > 62 ? 2 : 1 }; q.bill = Y.bill(w, g); q.fees = g.b.fees + (q.spon && q.spon.now && q.spon.on >= W.season(w) * W.YEAR ? q.spon.now : 0); w.you.conf = clamp(w.you.conf + [3, 0, -2][g.bold + 1], 30, 90); };
 
   Y.word = function (v) { return v >= 80 ? 'Delighted' : v >= 62 ? 'Pleased' : v >= 45 ? 'Satisfied' : v >= 30 ? 'Worried' : v >= 16 ? 'Losing patience' : 'About to act'; };
 
@@ -325,7 +351,7 @@
     if (sp && sp.to === null) { sp.to = w.day; sp.why = why; }
     q.price = 1; q.plan = 'even'; q.hard = 1; q.spon = null; q.boss = Object.assign(W.person0(W.rng(w)), {}); q.boss = { f: q.boss.first, l: q.boss.last, on: w.day, hot: 0 };
     var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees;
-    W.squad(w, q.id).forEach(function (p) { p.vow = null; p.foc = ''; p.learn = null; p.sulk = 0; p.lift = 0; });
+    W.squad(w, q.id).forEach(function (p) { delete p.due; p.vow = null; p.foc = ''; p.learn = null; p.sulk = 0; p.lift = 0; });
     w.deals = []; you.club = -1; you.goal = null; you.know = {}; you.scouts = []; delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
   };
   Y.join = function (w, c) {

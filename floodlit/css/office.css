@@ -56,15 +56,6 @@ button.more { display: block; margin: 12px auto 0; }
 .panel button.small { margin-bottom: 4px; }
 button:disabled { cursor: default; }
 button.small:disabled, .bigopt:disabled { opacity: .45; }
-/* a slider with a handle big enough for a thumb */
-.slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 46px; margin: 0; padding: 0; background: none; cursor: pointer; }
-.slider::-webkit-slider-runnable-track { height: 12px; background: repeating-linear-gradient(90deg, var(--press) 0 4px, var(--line) 4px 6px); }
-.slider::-moz-range-track { height: 12px; background: repeating-linear-gradient(90deg, var(--press) 0 4px, var(--line) 4px 6px); }
-.slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 38px; margin-top: -13px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 10px, #7a5b12 10px 12px, transparent 12px 18px, #7a5b12 18px 20px, transparent 20px), var(--lamp); }
-.slider::-moz-range-thumb { width: 30px; height: 38px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 10px, #7a5b12 10px 12px, transparent 12px 18px, #7a5b12 18px 20px, transparent 20px), var(--lamp); }
-.slider:disabled { opacity: .4; cursor: default; }
-.budgets { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 12px 0 10px; } .budgets > div { display: grid; } .budgets > div:nth-child(2) { text-align: right; } .budgets > .slider, .budgets > .hold { grid-column: 1 / -1; } .budgets .hold > div { grid-area: 1 / 1; } .budgets .hold p { margin: 0; }
-.budgets span { color: var(--dim); font-size: 14px; } .budgets b { font-size: 19px; font-variant-numeric: tabular-nums; } .budgets small.good { color: var(--good); } .budgets small.bad { color: var(--bad); }
 .none { padding: 14px 4px; }
 .lampy { color: var(--lamp); }
 .low { color: #8494b2; }
@@ -207,8 +198,12 @@ select { padding-right: 6px; }
 .player .option { padding-left: 0; } .player .option .value > span { min-width: 112px; font-size: 15px; }
 .player .actions .note { flex: 1 1 100%; order: 9; }
 .actions .note { align-self: center; }
-.pips i { display: inline-block; width: 11px; height: 11px; margin-right: 4px; background: #33425f; } .pips i.on { background: var(--lamp); }
-.room { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.room { margin: 12px 0 0; }
+/* the card: him and the best you have there, side by side; sideways on a phone the price goes beside them */
+.twain .warn { margin-top: 12px; }
+@media (max-height: 480px) and (min-width: 700px) { .sheet.buy { width: min(800px, 100%); } .twain { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; } }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; } .pair > div { padding: 9px 12px; background: rgba(13, 21, 38, .5); }
+.pair small { display: block; color: var(--dim); font-size: 14px; } .pair strong { display: block; font-size: 25px; line-height: 1.25; font-weight: 650; }
 .whois { display: inline-flex; align-items: center; }
 
 /* ---------- Cards, deals, slots ---------- */
@@ -282,7 +277,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .trip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .trip > div { display: grid; gap: 1px; } .trip .bar { grid-column: 1 / -1; width: 100%; } .trip .dim { font-size: 15px; }
 .lands { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); } .lands .bigopt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; } .lands em { color: var(--lamp); font-style: normal; font-weight: 600; text-align: right; } .lands .odds { color: var(--pale); text-align: right; } .sendout p { margin: 10px 0 0; font-size: 15px; }
 .waiting { display: block; width: 100%; margin-bottom: 8px; padding: 9px 12px; border: 0; background: rgba(255, 216, 74, .16); color: var(--lamp); text-align: left; font-weight: 600; }
-@media (max-width: 1240px) { .purse { gap: 8px 20px; } .purse div:nth-child(1) { display: none; } .split { grid-template-columns: minmax(0, 1fr) 330px; } }
+@media (max-width: 1240px) { .purse { gap: 8px 20px; } .split { grid-template-columns: minmax(0, 1fr) 330px; } }
 @media (max-width: 1130px) {
   .page { padding: 20px 20px 50px; } .grid th, .grid td { padding-left: 6px; padding-right: 6px; } .grid td.name { min-width: 130px; }
   .split { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; } .mailhead { grid-template-columns: minmax(0, 1fr) auto 78px; } .mailhead .kind { display: none; } .mailhead time { grid-column: 3; } .mailbody { padding-left: 14px; } .page.home .mini th:nth-child(3), .page.home .mini td:nth-child(3) { display: none; }
@@ -291,7 +286,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 @media (max-width: 1040px) { .split.even, .cols.lean, .cols.lean.flip { grid-template-columns: minmax(0, 1fr); } .start { grid-template-columns: 1fr 1fr; } .start .clubinfo { grid-column: 1 / -1; } }
 @media (max-width: 940px) {
   /* one column: what is next, then the messages, then the rest */
-  .split { grid-template-columns: minmax(0, 1fr); } .page.home .split > .sidecol { display: contents; } .page.home .desk { order: 1; } .page.home .sidecol > * { order: 2; } .page.home .sidecol > .soon { order: 0; }
+  .split { grid-template-columns: minmax(0, 1fr); } .purse-first > .sidecol { order: -1; } .page.home .split > .sidecol { display: contents; } .page.home .desk { order: 1; } .page.home .sidecol > * { order: 2; } .page.home .sidecol > .soon { order: 0; }
 }
 @media (max-width: 860px) {
   .office { grid-template: "top" auto "rail" auto "page" minmax(0, 1fr) / minmax(0, 1fr); }
@@ -306,14 +301,14 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 
 /* Lists on a phone: the column a list is for has to be in sight, so the ones
    that matter less go. What still does not fit slides, and the name stays. */
-.tospend { display: flex; align-items: center; gap: 4px 14px; margin: 0 0 14px; } .tospend p { margin: 0; } .tospend button { flex: none; } .tospend b { color: var(--lamp); } .tospend b.bad { color: var(--bad); }
+.tospend { margin: 0 0 14px; } .tospend b { color: var(--lamp); font-size: 21px; }
 @media (max-width: 640px) {
   .grid th, .grid td { padding-left: 5px; padding-right: 5px; }
   .grid td.name, .grid th.k-name { position: sticky; left: 0; z-index: 1; background: var(--ink); } .sheet .grid td.name, .sheet .grid th.k-name, .panel .grid td.name, .panel .grid th.k-name { background: var(--sheet); }
   .grid .legs .bar, [class*="t-top"] .flag, .t-squad .flag { display: none; }
   .grid small.under { display: block; font-weight: 400; color: var(--dim); }
-  .t-find .k-pos, .t-find .k-age, .t-find .k-hope, .t-find .k-club, .t-find .k-wage, .t-find .k-until, .t-short .k-pos, .t-short .k-age, .t-short .k-hope, .t-short .k-club, .t-short .k-wage, .t-short .k-until { display: none; }
-  .v-now .k-num, .v-now .k-hope, .v-now .k-role, .v-season .k-pos, .v-season .k-cs, .v-season .k-mm, .v-season .k-card, .v-season .k-share, .v-deal .k-pos, .v-deal .k-rel, .v-deal .k-role { display: none; }
+  .t-find .k-pos, .t-find .k-age, .t-find .k-hope, .t-find .k-club, .t-find .k-until, .t-short .k-pos, .t-short .k-age, .t-short .k-hope, .t-short .k-club, .t-short .k-until { display: none; }
+  .v-now .k-num, .v-now .k-hope, .v-now .k-role, .v-season .k-pos, .v-season .k-cs, .v-season .k-mm, .v-season .k-card, .v-season .k-share, .v-deal .k-pos { display: none; }
   .tile { padding: 8px 10px; } .tile b { font-size: 18px; }
   .t-grads .k-pos { display: none; }
   [class*="t-top"] .k-pos, [class*="t-top"] .k-ap, .t-club .k-until, .t-club .k-age, .t-club .flag { display: none; }
@@ -340,7 +335,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .phone .filters { flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-bottom: 8px; } .phone .filters > select, .phone .filters > input { flex: 1 1 0; min-width: 0; width: 0; min-height: 42px; } .phone .filters > .tick { align-self: center; flex: 1.2 1 0; font-size: 14px; line-height: 1.2; }
 .filters .more { flex: none; margin: 0; min-height: 42px; padding: 4px 12px; border: 0; background: var(--press); font-weight: 550; } .filters .more.on { box-shadow: inset 0 -3px 0 var(--lamp); }
 .phone .page > div > .pick { width: 100%; min-height: 42px; margin-bottom: 10px; }
-.phone .tospend { justify-content: space-between; margin-bottom: 8px; } .lent { margin: -8px 0 14px; } .phone .lent { margin: 0 0 8px; }
+.phone .tospend { margin-bottom: 8px; }
 /* five of them on one line of a phone, with their numbers */
 .phone .trade { justify-content: space-between; gap: 0; } .phone .trade button { flex: none; padding: 4px 6px; font-size: 15px; white-space: nowrap; } .phone .trade b { margin-left: 4px; }
  .phone .page > div > .tabs { margin-bottom: 10px; }

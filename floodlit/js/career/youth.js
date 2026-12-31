@@ -39,7 +39,7 @@
   function luck(s, land) { return land.star * (0.7 + 0.15 * s.sk); }
   /* The chance that a whole trip turns up a star. */
   V.odds = function (s, land, weeks) { return 1 - Math.pow(1 - luck(s, land), Math.floor(weeks / V.EVERY)); };
-  function poor(w, v) { return Y.can(w, w.you.club) < v; }
+  function poor(w, v) { return Y.pot(w) < v; }
   V.poor = poor;
 
   /* Returns what is in the way, or '' if he has gone. */
@@ -49,7 +49,7 @@
     if (V.away(w).length >= V.AWAY) return 'Two scouts can be away looking for boys at once.';
     if (poor(w, v)) return 'The club does not have the money.';
     if (s.on) M.unwatch(s);
-    Y.book(w, w.you.club, 'youth', -v);
+    Y.spend(w, 'youth', v);
     s.trip = { at: land.v, of: weeks, weeks: 0, n: 0 };
     return '';
   };
@@ -81,7 +81,7 @@
     var v = V.fee(w, f), p = f.p;
     if (W.kids(w, w.you.club).length >= V.PLACES) return 'The academy is full. Give somebody a contract or let him go first.';
     if (poor(w, v)) return 'The club does not have the money.';
-    Y.book(w, w.you.club, 'youth', -v);
+    Y.spend(w, 'youth', v);
     drop(w, f); p.club = p.home = w.you.club; p.came = w.day; p.met = 1; p.until = W.season(w) + 2;
     w.players[p.id] = p; W.moved();
     return '';
