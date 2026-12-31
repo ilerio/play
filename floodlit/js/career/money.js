@@ -79,7 +79,7 @@
     if (!u) return 'There is nothing left to build.';
     if (q.works.some(function (x) { return x.k === k; })) return 'The builders are already on it.';
     if (q.works.length >= 2) return 'The builders can only do two jobs at once.';
-    if (q.cash < u.cost) return 'The club does not have the money.';
+    if (Y.can(w, c) < u.cost) return 'The club does not have the money.';
     Y.book(w, c, 'works', -u.cost); q.works.push({ k: k, to: u.to, left: u.weeks, of: u.weeks });
     return '';
   };
@@ -88,6 +88,12 @@
      your sponsor pay from August to May and wages go out all year, so a dip in
      the summer is normal. */
   Y.credit = function (w, c) { return W.round(Y.expect(w, c) * 0.15); };
+  /* The most a club can pay today: what it has and what the bank will lend.
+     One rule for everything: players, buildings, bonuses and scouting trips. */
+  Y.can = function (w, c) { return w.clubs[c].cash + Y.credit(w, c); };
+  /* What you can spend on fees today. The board allows q.fees, and building or
+     a bad spell can leave less than that to pay it with. v: another allowance. */
+  Y.purse = function (w, v) { var q = W.mine(w); return Math.max(0, Math.min(v === undefined ? q.fees : v, Y.can(w, q.id))); };
 
   /* ---------- Every Monday ---------- */
 

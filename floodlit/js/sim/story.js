@@ -275,9 +275,10 @@
 
   /* Put a chance on the table. By hand, it waits; otherwise it is settled. */
   S.offer = function (t, kind, p, shoot) {
-    var r = this.rng, want = STARTS[kind], tk = this.sides[t].tac.takers || {}, named = this.sides[t].men[tk[kind]], by;
-    if (named) by = named;
-    else if (kind === 'penalty') by = this.best(t, function (d) { return d.attrs.shooting; }, shoot ? this.kicks[t].slice(this.kicks[t].length - this.kicks[t].length % 11) : null);
+    var r = this.rng, want = STARTS[kind], tk = this.sides[t].tac.takers || {}, named = this.sides[t].men[tk[kind]], by, had = shoot ? this.kicks[t].slice(this.kicks[t].length - this.kicks[t].length % 11) : [];
+    // in a shoot-out nobody goes twice until everybody has been
+    if (named && had.indexOf(named.slot) < 0) by = named;
+    else if (kind === 'penalty') by = this.best(t, function (d) { return d.attrs.shooting; }, had);
     else if (kind === 'corner') by = this.best(t, function (d) { return d.attrs.passing; });
     else if (kind === 'freekick') by = this.best(t, function (d) { return d.attrs.shooting + d.attrs.passing; });
     else by = this.pick(t, function (m, slot) { var i = want.indexOf(slot[0]); return i < 0 ? 0 : 1 / (1 + i); });

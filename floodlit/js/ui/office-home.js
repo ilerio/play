@@ -38,7 +38,7 @@
   function answer(w, m) {
     var a = m.act, p, d, on = live(w, m);
     if (!a) return m.p && w.players[m.p] ? acts([el('button', { onclick: function () { O.player(m.p); } }, 'Open his page')]) : null;
-    if (a.k === 'goal') return m.done ? ended({ said: 'Your target: ' + m.said + '.' }) : el('div.bigopts', Y.goals(w).map(function (g) { return big(g.t, UI.money(g.b.fees) + ' for fees, and ' + UI.money(Math.max(g.b.bill, Y.wages(w, w.you.club))) + ' a week for wages. ' + (g.bold > 0 ? 'They will want to see it.' : g.bold < 0 ? 'Less money, less pressure.' : 'About what they expect.'), function () { K.pickGoal(w, m, g); onward(w); }); }));
+    if (a.k === 'goal') return m.done ? ended({ said: 'Your target: ' + m.said + '.' }) : el('div.bigopts', Y.goals(w).map(function (g) { return big(g.t, UI.money(Y.purse(w, g.b.fees)) + ' for fees, and ' + UI.money(Math.max(g.b.bill, Y.wages(w, w.you.club))) + ' a week for wages. ' + (g.bold > 0 ? 'They will want to see it.' : g.bold < 0 ? 'Less money, less pressure.' : 'About what they expect.'), function () { K.pickGoal(w, m, g); onward(w); }); }));
     if (a.k === 'spon') return m.done ? ended({ said: m.said + ' are on the shirts.' }) : el('div.bigopts', a.o.map(function (s, i) { return big(s.n + (s.same ? ', again' : ''), el('span.offer', el('b', UI.money(s.per) + ' a match'), ', about ' + UI.money(W.round(s.v)) + ' a season', el('span', O.extras(s))), function () { K.pickSponsor(w, m, i); onward(w); }); }));
     if (a.k === 'press') return on ? el('div.bigopts', N.ASK[a.q].a.map(function (q, i) { return big('\u201c' + q.t + '\u201d', el('span.fx', moves(N.effects(w, m, i)), N.risk(m, i) ? el('span', N.risk(m, i)) : null), function () { N.answer(w, m, i); O.fresh(); }); })) : ended(m, 'You let the question pass.');
     if (a.k === 'bid') {
@@ -117,7 +117,7 @@
     add('Injured', men.filter(function (p) { return p.inj; })); add('Banned', men.filter(function (p) { return p.ban && !p.inj; }));
     add('Tired', men.filter(function (p) { return p.cond < 66 && !p.inj && p.role < 3; })); add('Want to leave', men.filter(function (p) { return p.want; })); add('Promised games', men.filter(function (p) { return p.vow && p.vow.k === 'play'; }));
     add('Contract nearly up', men.filter(function (p) { return !p.loan && p.until === W.season(w) && W.sday(w) > 150; }));
-    if (q.cash < 0) l.push(el('li', el('span', 'Money'), q.cash < -Y.credit(w, c) ? el('span.bad', 'The club is ' + UI.money(-q.cash) + ' in debt, more than the bank allows.') : el('span', 'The club is ' + UI.money(-q.cash) + ' in the red. The bank allows ' + UI.money(Y.credit(w, c)) + '.')));
+    if (q.cash < 0) l.push(el('li', el('span', 'Money'), el('span' + (q.cash < -Y.credit(w, c) ? '.bad' : ''), O.funds(w) + '.')));
     w.deals.forEach(function (d) { var p = w.players[d.p]; if (p && d.st === 'sent') l.push(el('li', el('span', 'Waiting to hear'), el('span', W.name(w, d.sell) + ' about ', O.man(p, p.l)))); });
     q.works.forEach(function (x) { l.push(el('li', el('span', 'Building'), el('span', Y.WORKS.filter(function (z) { return z.k === x.k; })[0].t + ', ' + UI.count(x.left, 'week') + ' to go'))); });
     return O.panel('Keep an eye on', l.length ? el('ul.notes', l) : el('p.dim', 'All quiet. Everybody is fit and nobody is moaning.'));

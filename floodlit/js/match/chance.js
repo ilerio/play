@@ -201,6 +201,9 @@
     shape(m, m.teams[0].players[10], x - 6, y * 0.6);
     m.ball.x = x; m.ball.y = y;
     m.setRestart(type, 0, x, y);
+    // the man the words have named is the one who takes it. Late in a shoot-out it can be the keeper
+    var by = m.teams[0].players[m.chance.by];
+    if (by && !by.out && (!by.gk || m.chance.once)) m.restart.taker = by;
     m.restart.out = DT;
   }
 

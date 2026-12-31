@@ -160,7 +160,7 @@
       ['Pass or shoot: aim, then let go', 'Hold and pull back'], ['Hit it harder, or further', 'Pull further'], ['Lift a short ball, or keep a long one down', '\u201cLift it\u201d']]],
     ['As the ball comes to him', [
       ['Run on with it', 'Flick'], ['Sprint on with it', 'Same flick twice'], ['Hit it first time', 'Hold and pull back'], ['Shoot first time', 'Tap twice'], ['Go up for a high one and head it that way', 'Flick'], ['Bicycle kick, at a high one near goal', '\u201cBicycle kick\u201d'], ['Do nothing, and he kills it and waits', '']]],
-    ['Without it', [['Your men chase by themselves', ''], ['Slide in, that way', 'Drag'], ['Tackle: he goes to the ball first if he has to', 'Tap'], ['Slide in for the ball', '\u201cSlide\u201d']]],
+    ['Without it', [['Your men chase by themselves', ''], ['Slide in, that way', 'Drag'], ['Tackle: he goes to the ball first if he has to', 'Tap'], ['Slide in for the ball', '\u201cSlide\u201d'], ['Their penalty: which way your keeper dives', 'Tap an arrow']]],
     ['Between attacks', [['Change the team', 'Team'], ['Jump to your next attack', 'Next attack'], ['See it from nearer, or further off', 'Zoom in'], ['Stop the match', 'Pause']]]
   ];
   Menus.controls = function () {

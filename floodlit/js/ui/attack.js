@@ -74,7 +74,7 @@
       if (n > 6) this.acc = 0;
     }
     if (m.chance.over && !this.result) this.finish();
-    extra = { arrows: true, clock: this.t, aim: this.live && !m.chance.over ? a.view(m) : null, run: this.live && !m.chance.over ? a.running(m) : null, slip: this.live && !m.chance.over && !a.on ? FL.Actions.slipMan(m, m.ctrl[0]) : null, names: m.restart || m.chance.over || (this.hold <= 0 && this.t - this.went > 1.6) ? null : this.names, guess: this.guess, flags: this.live };
+    extra = { arrows: true, clock: this.t, aim: this.live && !m.chance.over ? a.view(m) : null, run: this.live && !m.chance.over ? a.running(m) : null, slip: this.live && !m.chance.over && !a.on ? FL.Actions.slipMan(m, m.ctrl[0]) : null, names: m.restart || m.chance.over || (this.hold <= 0 && this.t - this.went > 1.6) ? null : this.names, dive: !this.live && !m.chance.over && m.restart && m.restart.type === 'penalty' ? this.guess || 0 : null, flags: this.live };
     if (extra.slip) this.slipAt = this.t;
     FL.Hud.tip = this.tip(); this.thumb();
     this.r.draw(m, Math.min(1, this.acc / DT), dt, true, extra);
@@ -141,7 +141,8 @@
   /* Their penalty: pick which way your keeper goes. */
   K.dive = function () {
     var m = this.m, inp = this.app.input, s = 0, i, q = inp.take(), g;
-    if (!m.restart || m.restart.type !== 'penalty') return;
+    // a press left over from the kick before does not count
+    if (!m.restart || m.restart.type !== 'penalty' || this.t <= 0.35) return;
     for (i = 0; i < q.length; i++) if (q[i].down && q[i].src === 'mouse') { g = this.r.isoAt(inp.mouse.x, inp.mouse.y); s = g[0] / FL.ISO.A - F.HL < 0 ? -1 : 1; }
     if (s) { this.guess = s; m.guess = s; this.guessAt = this.n; }
   };
@@ -172,7 +173,7 @@
     off: 'Drag anywhere and he slides in that way|Tap and he goes and tackles',
     dead: 'Hold and pull back to aim, let go to play it',
     set: 'Hold and pull back, away from the goal, to aim|Further is harder. Tap twice for a quick shot',
-    dive: 'Touch the side to dive'
+    dive: 'Touch an arrow to pick which way he dives'
   };
 
   /* ---------- Shown again ---------- */

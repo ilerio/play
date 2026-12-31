@@ -145,7 +145,7 @@
     return el('header.topbar',
       el('button.badge', { style: c >= 0 ? 'background:' + k.kit.shirt + ';color:' + shade(k.kit.shirt) : '', onclick: function () { O.go(c >= 0 ? 'club' : 'home'); }, 'data-key': 'badge' }, c >= 0 ? FL.crest(k, 44) : null, el('span', el('strong', c >= 0 ? k.name : w.you.f + ' ' + w.you.l), el('small', c >= 0 ? O.where(c) : 'Out of work'))),
       el('div.when', O.clock(), el('small', O.ahead())),
-      c >= 0 ? el('dl.purse', el('div', el('dt', 'To spend on fees'), el('dd', UI.money(q.fees))), el('div', el('dt', 'Wages a week'), el('dd' + (bill > q.bill ? '.bad' : ''), UI.money(bill), el('small', ' of ' + UI.money(q.bill)))), el('div', el('dt', 'In the bank'), el('dd' + (q.cash < -Y.credit(w, c) ? '.bad' : ''), UI.money(q.cash)))) : el('div.purse'),
+      c >= 0 ? el('dl.purse', el('div', el('dt', 'To spend on fees'), el('dd', UI.money(Y.purse(w)))), el('div', el('dt', 'Wages a week'), el('dd' + (bill > q.bill ? '.bad' : ''), UI.money(bill), el('small', ' of ' + UI.money(q.bill)))), el('div', el('dt', 'In the bank'), el('dd' + (q.cash < -Y.credit(w, c) ? '.bad' : ''), UI.money(q.cash), el('small', ' lends ' + UI.money(Y.credit(w, c)))))) : el('div.purse'),
       UI.narrow() ? null : go(''));
   }
   /* On with the calendar. On a phone it has a line of its own and says what is next. */

@@ -164,12 +164,12 @@
   };
 
   /* Would the board let you? '' or why not. */
-  M.tooDear = function (w, o) { var q = W.mine(w), v = o.loan ? 0 : o.fee * (o.now === undefined ? 1 : o.now); return v > q.fees ? 'You only have ' + M.cash(q.fees) + ' to spend on fees.' : v && q.cash - v < -FL.Money.credit(w, q.id) ? 'That would take the club further into debt than the bank allows.' : ''; };
+  M.tooDear = function (w, o) { var v = o.loan ? 0 : o.fee * (o.now === undefined ? 1 : o.now), have = FL.Money.purse(w); return v <= have ? '' : 'You ' + (have ? 'only have ' + M.cash(have) : 'have nothing') + ' to spend on fees.' + (have < W.mine(w).fees ? ' The bank will not lend the club more.' : ''); };
   /* The same for a contract: t as in judge. */
   M.tooMuch = function (w, p, t) {
     var q = W.mine(w), mine = W.owner(p) === q.id, paid = M.paid(w, q.id) - (mine ? p.wage : 0);
     if (paid + t.wage > q.bill && !(mine && t.wage <= p.wage)) return 'That is over your wage budget. You have ' + M.cash(Math.max(0, q.bill - paid)) + ' a week for him.';
-    if (t.bonus && t.bonus > q.cash + FL.Money.credit(w, q.id)) return 'The club cannot find that much for a signing bonus.';
+    if (t.bonus && t.bonus > FL.Money.can(w, q.id)) return 'The club cannot find that much for a signing bonus.';
     return '';
   };
 

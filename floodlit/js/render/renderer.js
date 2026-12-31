@@ -286,8 +286,8 @@
   /* ---------- One frame ---------- */
 
   /* extra: aim (from the aimer), names (men to label), arrows, clock (real
-     seconds, for things that move while play is frozen), guess (which way your
-     keeper will go), replay. */
+     seconds, for things that move while play is frozen), dive (their penalty:
+     which way your keeper will go, -1 or 1, or 0 while you have not said), replay. */
   R.draw = function (m, alpha, dt, ui, extra) {
     var c = this.ctx, st = this.stadium, b = m.ball, i, p, self = this;
     this.extra = extra = extra || {};
@@ -380,7 +380,7 @@
     var told = !extra.replay && m.isHuman(0) && this.drawIntent(m, extra);
     var named = extra.names || [];
     named.forEach(function (q) { if (q && q.rx !== undefined && !q.out && !(told && q === m.ctrl[0]) && !(extra.aim && extra.aim.plan && extra.aim.plan.to === q)) self.label(q, m.ctrl[0] === q ? '#ffe14a' : '#e8eef8'); });
-    if (extra.guess) this.drawGuess(m, extra.guess);
+    if (typeof extra.dive === 'number') this.drawDive(m, extra.dive, extra.clock || 0);
 
     c.globalCompositeOperation = 'lighter';
     for (i = 0; i < st.glow.length; i++) this.lay(st.glow[i]);
@@ -517,18 +517,20 @@
     return Math.round(5 * Math.sin(Math.min(1, k / 0.25) * Math.PI));
   };
 
-  /* A fat arrow pointing along (dx, dy) on the screen, one of 24 ways. */
-  R.arrow = function (dx, dy) {
-    var q = ((Math.round(Math.atan2(dy, dx) / FL.TAU * 24) % 24) + 24) % 24, key = 'arrow' + q, s = this.marks[key];
+  /* A fat arrow pointing along (dx, dy) on the screen, one of 24 ways. big:
+     how many times the usual size, turned more finely. */
+  R.arrow = function (dx, dy, big, color) {
+    big = big || 1; color = color || '#ffe14a';
+    var of = big > 1 ? 96 : 24, q = ((Math.round(Math.atan2(dy, dx) / FL.TAU * of) % of) + of) % of, key = 'arrow' + q + '/' + big + color, s = this.marks[key];
     if (s) return s;
-    var n = 23, c = canvas(n, n), x = c.getContext('2d'), a = q / 24 * FL.TAU, cs = Math.cos(a), sn = Math.sin(a), dots = [], px, py, u, v;
+    var r = Math.ceil(11 * big), n = r * 2 + 1, c = canvas(n, n), x = c.getContext('2d'), a = q / of * FL.TAU, cs = Math.cos(a), sn = Math.sin(a), dots = [], px, py, u, v;
     for (py = 0; py < n; py++) for (px = 0; px < n; px++) {
-      u = (px - 11) * cs + (py - 11) * sn; v = Math.abs((py - 11) * cs - (px - 11) * sn);
+      u = ((px - r) * cs + (py - r) * sn) / big; v = Math.abs((py - r) * cs - (px - r) * sn) / big;
       if ((u > -8.5 && u <= 1 && v < 2.1) || (u > 0 && u < 9 && v < (9 - u) * 0.8)) dots.push([px, py]);
     }
     x.fillStyle = '#0b1220'; dots.forEach(function (p) { x.fillRect(p[0] - 1, p[1], 3, 1); x.fillRect(p[0], p[1] - 1, 1, 3); });
-    x.fillStyle = '#ffe14a'; dots.forEach(function (p) { x.fillRect(p[0], p[1], 1, 1); });
-    return (this.marks[key] = { img: c, x: -11, y: -11, dx: cs, dy: sn });
+    x.fillStyle = color; dots.forEach(function (p) { x.fillRect(p[0], p[1], 1, 1); });
+    return (this.marks[key] = { img: c, x: -r, y: -r, dx: cs, dy: sn });
   };
 
   /* A name over somebody's head. */
@@ -615,10 +617,17 @@
     }
   };
 
-  /* Which way your keeper is going to go. */
-  R.drawGuess = function (m, s) {
-    var c = this.ctx, i, y;
-    for (i = 0; i < 3; i++) { y = s * (1 + i * 1.1); c.fillStyle = '#0b1220'; c.fillRect(this.X(F.HL, y) - 3, this.Y(F.HL, y, 0.9) - 3, 7, 7); c.fillStyle = '#ffe14a'; c.fillRect(this.X(F.HL, y) - 2, this.Y(F.HL, y, 0.9) - 2, 5, 5); }
+  /* Their penalty: an arrow on either side of your keeper, along his line, for
+     the two ways he can go. The one you pick jumps up in yellow and the other
+     fades, and you can change your mind until the ball is struck. */
+  R.drawDive = function (m, way, now) {
+    var c = this.ctx, n = Math.floor(now * 8) % 3, up = way ? this.hop(m.teams[1].players[0], 'dive' + way, now) : 0, s, a, on;
+    for (s = -1; s <= 1; s += 2) {
+      on = s === way; a = this.arrow(s * 2, s, 1.6, on ? '#ffe14a' : '#ffffff');
+      c.globalAlpha = way && !on ? 0.3 : 1;
+      c.drawImage(a.img, this.X(F.HL, s * 2.7) + a.x + Math.round(a.dx * (way && !on ? 0 : n)), this.Y(F.HL, s * 2.7, 1.1) + a.y + Math.round(a.dy * (way && !on ? 0 : n)) - (on ? up : 0));
+    }
+    c.globalAlpha = 1;
   };
 
   /* Stepped diagonal wipe used when play cuts to a kick-off. */

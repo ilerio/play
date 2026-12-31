@@ -39,7 +39,7 @@
   function luck(s, land) { return land.star * (0.7 + 0.15 * s.sk); }
   /* The chance that a whole trip turns up a star. */
   V.odds = function (s, land, weeks) { return 1 - Math.pow(1 - luck(s, land), Math.floor(weeks / V.EVERY)); };
-  function poor(w, v) { return W.mine(w).cash + Y.credit(w, w.you.club) < v; }
+  function poor(w, v) { return Y.can(w, w.you.club) < v; }
   V.poor = poor;
 
   /* Returns what is in the way, or '' if he has gone. */

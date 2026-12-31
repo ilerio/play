@@ -11,7 +11,7 @@
   O.bid = function (p, loan) {
     var w = O.w, d = M.live(w, p), v = W.value(w, p), o = { fee: d && d.want ? d.want : W.round(v), pay: 0, on: 0, share: d && d.loan ? d.share : 1 }, own = W.owner(p), room = W.mine(w).bill - Y.wages(w, you()), box;
     function offer() { return loan ? { loan: 1, share: o.share } : { fee: o.fee, now: PAY[o.pay].now, yrs: PAY[o.pay].yrs, on: o.on }; }
-    function note() { var n = box.querySelector('.room'), cost = o.fee * PAY[o.pay].now, left = W.mine(w).fees - cost; if (n) { n.className = 'room ' + (left < 0 ? 'bad' : 'dim'); n.textContent = left < 0 ? 'That is ' + UI.money(-left) + ' more than you have to spend.' : UI.money(cost) + ' now. You would have ' + UI.money(left) + ' left for fees.'; } }
+    function note() { var n = box.querySelector('.room'), cost = o.fee * PAY[o.pay].now, left = Y.purse(w) - cost, debt = cost - W.mine(w).cash; if (n) { n.className = 'room ' + (left < 0 ? 'bad' : 'dim'); n.textContent = left < 0 ? 'That is ' + UI.money(-left) + ' more than you have to spend.' : UI.money(cost) + ' now. You would have ' + UI.money(left) + ' left for fees.' + (debt > 0 ? ' The club would be ' + UI.money(debt) + ' in the red.' : ''); } }
     box = O.sheet(loan ? 'Borrow ' + p.l : 'Make an offer for ' + p.l, function () {
       return [el('p', loan ? W.name(w, own) + ' keep his contract, and he plays for you until the end of June. He earns ' + UI.money(p.wage) + ' a week.' : W.name(w, own) + ' have him under contract until ' + W.expiry(p.until) + '. He is worth about ' + UI.money(v) + '.' + (d && d.st === 'counter' ? ' They want ' + UI.money(d.want) + '.' : '')), loan || p.wage <= room ? null : el('p.warn', 'He earns ' + UI.money(p.wage) + ' a week, and you have ' + (room > 0 ? 'only ' + UI.money(room) : 'nothing') + ' left for wages. You may need to move money from fees, or let somebody go.'),
         el('div.options', loan ? UI.choice({ label: 'You pay', list: [0.25, 0.5, 0.75, 1].map(function (s) { return { v: s, t: s * 100 + '% of his wages' }; }), get: function () { return o.share; }, set: function (x) { o.share = x; } }) : [
@@ -62,9 +62,10 @@
     bar.classList.add('trade'); return bar;
   };
   O.page('market', 'Transfers', function (w, see) {
-    var tab = see.tab || 'find', open = C.window(w), left = C.shuts(w), spare = you() >= 0 ? W.mine(w).bill - Y.wages(w, you()) : 0;
+    var tab = see.tab || 'find', open = C.window(w), left = C.shuts(w), spare = you() >= 0 ? W.mine(w).bill - Y.wages(w, you()) : 0, lent = you() >= 0 && O.lent(w, W.mine(w).fees);
     return el('div', el('div.head', el('h1', 'Transfers'), el('p' + (open ? '.lampy' : '.dim'), open ? left ? 'The window is open for ' + UI.count(left, 'more day') + '.' : 'Deadline day. The window shuts tonight.' : UI.both('The window opens in ' + UI.count(C.opens(w), 'day') + '. You can still sign men without a club.', 'Window opens in ' + UI.count(C.opens(w), 'day')))),
-      you() >= 0 ? el('div.tospend', el('p', el('b' + (W.mine(w).fees < 0 ? '.bad' : ''), UI.money(W.mine(w).fees)), UI.both(' for fees, ', ' fees, '), el('b' + (spare < 0 ? '.bad' : ''), UI.money(spare)), UI.both(' a week for wages', ' a week wages')), el('button.small', { onclick: O.moveMoney, 'data-key': 'movemoney' }, UI.both('Move money', 'Move'))) : null,
+      you() >= 0 ? el('div.tospend', el('p', el('b', UI.money(Y.purse(w))), UI.both(' for fees, ', ' fees, '), el('b' + (spare < 0 ? '.bad' : ''), UI.money(spare)), UI.both(' a week for wages', ' a week wages')), el('button.small', { onclick: O.moveMoney, 'data-key': 'movemoney' }, UI.both('Move money', 'Move'))) : null,
+      lent ? el('p.dim.lent', UI.both(lent.full, lent.held ? lent.full : lent.brief)) : null,
       UI.narrow() ? null : O.trade(), { find: find, short: short, deals: deals, scouts: scouts }[tab](w, see));
   });
 
@@ -82,7 +83,7 @@
       if (q.age && W.age(w, p) > q.age) return false;
       if (q.at === 'list' ? !p.list : q.at === 'away' ? p.club < 32 : q.at && !M.inRegion(w, p, q.at)) return false;
       if (q.n && (p.f + ' ' + p.l).toLowerCase().indexOf(q.n.toLowerCase()) < 0) return false;
-      return !q.can || (M.interest(w, p, you()).ok && (p.club < 0 || W.value(w, p) * (p.list ? 0.7 : 0.9) <= Math.max(me.fees, 60000)));
+      return !q.can || (M.interest(w, p, you()).ok && (p.club < 0 || W.value(w, p) * (p.list ? 0.7 : 0.9) <= Math.max(Y.purse(w), 60000)));
     });
     box = el('input', { type: 'search', placeholder: 'Name', value: q.n, 'aria-label': 'Search by name', 'data-key': 'search', oninput: function () { q.n = box.value; see.q = q; clearTimeout(box.t); box.t = setTimeout(function () { var at = box.selectionStart; O.set('q', q); var n = O.node.querySelector('[data-key="search"]'); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 220); } });
     var where = UI.select([{ v: '', t: 'Anywhere' }, { v: 'list', t: 'For sale or loan' }, { v: 'free', t: 'Without a club' }, { v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, C.divs(w).length > 2 ? { v: 'L2', t: 'Third Division' } : null, { v: 'away', t: 'Abroad' }].filter(Boolean), q.at, function (v) { set('at', v); }, 'Where'),

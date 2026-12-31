@@ -63,7 +63,7 @@ button.small:disabled, .bigopt:disabled { opacity: .45; }
 .slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 38px; margin-top: -13px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 10px, #7a5b12 10px 12px, transparent 12px 18px, #7a5b12 18px 20px, transparent 20px), var(--lamp); }
 .slider::-moz-range-thumb { width: 30px; height: 38px; border: 0; border-radius: 0; background: linear-gradient(90deg, transparent 10px, #7a5b12 10px 12px, transparent 12px 18px, #7a5b12 18px 20px, transparent 20px), var(--lamp); }
 .slider:disabled { opacity: .4; cursor: default; }
-.budgets { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 12px 0 10px; } .budgets > div { display: grid; } .budgets > div:nth-child(2) { text-align: right; } .budgets > .slider, .budgets > p { grid-column: 1 / -1; margin: 0; }
+.budgets { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 12px 0 10px; } .budgets > div { display: grid; } .budgets > div:nth-child(2) { text-align: right; } .budgets > .slider, .budgets > .hold { grid-column: 1 / -1; } .budgets .hold > div { grid-area: 1 / 1; } .budgets .hold p { margin: 0; }
 .budgets span { color: var(--dim); font-size: 14px; } .budgets b { font-size: 19px; font-variant-numeric: tabular-nums; } .budgets small.good { color: var(--good); } .budgets small.bad { color: var(--bad); }
 .none { padding: 14px 4px; }
 .lampy { color: var(--lamp); }
@@ -330,7 +330,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .phone .filters { flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-bottom: 8px; } .phone .filters > select, .phone .filters > input { flex: 1 1 0; min-width: 0; width: 0; min-height: 42px; } .phone .filters > .tick { align-self: center; flex: 1.2 1 0; font-size: 14px; line-height: 1.2; }
 .filters .more { flex: none; margin: 0; min-height: 42px; padding: 4px 12px; border: 0; background: var(--press); font-weight: 550; } .filters .more.on { box-shadow: inset 0 -3px 0 var(--lamp); }
 .phone .page > div > .pick { width: 100%; min-height: 42px; margin-bottom: 10px; }
-.phone .tospend { justify-content: space-between; margin-bottom: 8px; }
+.phone .tospend { justify-content: space-between; margin-bottom: 8px; } .lent { margin: -8px 0 14px; } .phone .lent { margin: 0 0 8px; }
 /* five of them on one line of a phone, with their numbers */
 .phone .trade { justify-content: space-between; gap: 0; } .phone .trade button { flex: none; padding: 4px 6px; font-size: 15px; white-space: nowrap; } .phone .trade b { margin-left: 4px; }
  .phone .page > div > .tabs { margin-bottom: 10px; }

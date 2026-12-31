@@ -2,6 +2,7 @@
 
    Between your attacks the match is told in words over a view of the whole
    ground. When one of your attacks comes along you play it (ui/attack.js).
+   Only a shoot-out has nothing in between.
    What happens on the pitch goes back into the story, so the score is the
    sum of both. */
 (function (root) {
@@ -148,11 +149,22 @@
     });
     this.app.input.enabled = true; this.paintBar();
   };
+  /* A shoot-out goes straight from one penalty to the next, and from the last
+     one to the full-time sheet. Nobody else is playing, so there is nothing to
+     go back to in between. */
+  M.nextKick = function () {
+    var it;
+    this.changes();
+    while ((it = this.story.next()) && it.type === 'text') this.tell(it);
+    if (it && it.type === 'chance') { this.play(it); return; }
+    this.phase = 'words'; this.attack = null; this.cast(); this.wide(); this.r.wipe = 0; Hud.banner = null; this.full();
+  };
   M.backToWords = function () {
     var l = this.last, a = this.amb;
+    if (l.so) { this.nextKick(); return; }
     this.phase = 'words'; this.attack = null;
     this.changes(); this.cast();
-    if (l.goal && !l.so) a = this.amb.kickOff(l.team === this.you ? 1 : 0); else this.amb.flow(l.team === this.you ? 1 : 0, -1);
+    if (l.goal) a = this.amb.kickOff(l.team === this.you ? 1 : 0); else this.amb.flow(l.team === this.you ? 1 : 0, -1);
     this.amb.m.events.length = 0;
     this.wide(); this.r.wipe = 1; this.timer = 0; this.acc = 0; Hud.banner = null; this.paintBar();
   };
