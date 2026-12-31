@@ -52,7 +52,7 @@
   O.page('matches', 'Matches', function (w, see) {
     var c = w.you.club, tab = see.tab || (c >= 0 ? 'mine' : 'L0'), T = [{ v: 'mine', t: 'Your matches' }].concat(leagues(w), [{ v: 'CUP', t: 'Copper Cup' }, { v: 'MER', t: 'Meridian Cup' }, { v: 'top', t: 'Scorers' }]);
     if (c < 0) T.shift();
-    return el('div', el('div.head', el('h1', 'Matches')), UI.pick(T, tab, function (v) { O.set('tab', v); }, 'Competition'), tab === 'mine' ? fixtures(w, c) : tab === 'CUP' ? cup(w) : tab === 'MER' ? mer(w) : tab === 'top' ? scorers(w, see) : O.standings(C.table(w, tab), +tab.charAt(1)));
+    return el('div', UI.pick(T, tab, function (v) { O.set('tab', v); }, 'Competition'), tab === 'mine' ? fixtures(w, c) : tab === 'CUP' ? cup(w) : tab === 'MER' ? mer(w) : tab === 'top' ? scorers(w, see) : O.standings(C.table(w, tab), +tab.charAt(1)));
   }, false);
 
   /* ---------- Any club ---------- */

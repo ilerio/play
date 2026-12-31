@@ -35,12 +35,15 @@
     club: { k: 'club', t: 'Club', v: function (p) { return p.club < 0 ? '' : W.name(O.w, p.club); }, c: function (p) { return O.team(p.club); } },
     nat: { k: 'nat', t: 'From', v: function (p) { return p.nat; } }
   };
+  /* How much his rating has changed since 1 July. */
+  function change(p) { var v = Math.round((p.r - (p.r0 || p.r)) * 10) / 10; return el('span.' + (v > 0.05 ? 'good' : v < -0.05 ? 'bad' : 'dim'), v > 0.05 ? '+' + v.toFixed(1) : v < -0.05 ? '\u2212' + (-v).toFixed(1) : '\u2013'); }
+  COL.diff = { k: 'diff', t: 'Change', say: 'How much his rating has changed since 1 July', num: true, v: function (p) { return p.r - (p.r0 || p.r); }, c: change };
   FL.ATTRS.forEach(function (a) { COL[a] = { k: a, t: LABEL[a].slice(0, a === 'positioning' ? 8 : 9), say: LABEL[a], num: true, v: function (p) { return mid(M.range(O.w, p, a)); }, c: function (p) { var q = M.range(O.w, p, a); return el('span.' + (FL.NEEDS[p.pos][a] ? shade(mid(q)) : 'low'), O.span(q)); } }; });
   function shade(v) { return v >= 76 ? 'good' : v < 45 ? 'low' : 'mid'; }
 
   /* ---------- Squad ---------- */
 
-  var VIEWS = [{ v: 'now', t: 'Right now', c: 'num name pos age r hope cond form mor role' }, { v: 'season', t: 'This season', c: 'name pos age ap go as avg cs mm card share' }, { v: 'deal', t: 'Contracts', c: 'name pos age r wage until value' }, { v: 'attr', t: 'Attributes', c: 'name pos age r pace stamina strength passing shooting dribbling tackling positioning heading keeping' }];
+  var VIEWS = [{ v: 'now', t: 'Right now', c: 'num name pos age r hope cond form mor role' }, { v: 'season', t: 'This season', c: 'name pos age r diff ap go as avg cs mm card share' }, { v: 'deal', t: 'Contracts', c: 'name pos age r wage until value' }, { v: 'attr', t: 'Attributes', c: 'name pos age r pace stamina strength passing shooting dribbling tackling positioning heading keeping' }];
   O.page('squad', 'Squad', function (w, see) {
     var c = you(), men = W.squad(w, c), away = W.away(w, c), v = VIEWS.filter(function (q) { return q.v === (see.v || 'now'); })[0], l = men.filter(function (p) { return !see.pos || p.pos === see.pos; }), cols = v.c.split(' ').map(function (k) { return COL[k]; });
     var pos = O.POS.map(function (x) { return { v: x.v, t: x.t, n: x.v ? men.filter(function (p) { return p.pos === x.v; }).length : men.length }; });
@@ -137,17 +140,11 @@
       return [el('div.playerhead', O.face(p, kit, 88), el('div', el('h2', W.full(p), O.flag(p)), el('p', FL.POS_NAME[p.pos] + (p.alt ? ', can play ' + FL.POS_NAME[p.alt].toLowerCase() : '') + '. ', c >= 0 ? O.team(c) : 'No club', p.loan ? [' on loan from ', O.team(p.loan.from)] : null), el('p.dim', W.age(w, p) + ' years old, from ' + p.nat + (p.num && c >= 0 && !p.kid ? '. Number ' + p.num : '') + '. ' + (know > 40 ? W.character(p) + '.' : '') + (p.home !== undefined && p.home === you() && !p.kid ? ' Came through your academy.' : ''))),
         el('div.bigrate', el('span', 'Rating'), O.rating(p)), el('div.bigrate', el('span', 'Could reach'), el('b', O.hope(p)))),
         el('div.cols.three', el('div', el('h3', mine ? 'What he can do' : know >= 80 ? 'What he can do' : 'What we think he can do'), attrs(w, p), mine ? null : el('p.dim', M.watcher(w, p) ? 'Your scouts are watching him. Full report about ' + W.when(M.report(w, p)) + '.' : know >= M.FULL ? 'You know all there is to know about him.' : know >= 80 ? 'You know this man well.' : know > 50 ? 'Your scouts have seen him. Press \u201cWatch him\u201d for a closer look.' : 'You have not seen much of him. Press \u201cWatch him\u201d to narrow the ranges.')),
-          el('div', el('h3', 'This season'), O.facts([['Played', COL.ap.c(p)], p.pos === 'GK' ? ['Clean sheets', st.cs] : ['Goals', st.go], p.pos === 'GK' ? null : ['Assists', st.as], ['Average mark', COL.avg.c(p)], ['Last five', st.l5.length ? el('span.marks5', st.l5.map(function (v) { return el('i.' + UI.tone(v, 7, 5.9), v.toFixed(1)); })) : '\u2013'], ['Legs', O.legs(p)]]), past(p)),
+          el('div', el('h3', 'This season'), O.facts([['Played', COL.ap.c(p)], p.pos === 'GK' ? ['Clean sheets', st.cs] : ['Goals', st.go], p.pos === 'GK' ? null : ['Assists', st.as], ['Average mark', COL.avg.c(p)], ['Last five', st.l5.length ? el('span.marks5', st.l5.map(function (v) { return el('i.' + UI.tone(v, 7, 5.9), v.toFixed(1)); })) : '\u2013'], ['Legs', O.legs(p)], mine ? ['Rating since July', change(p)] : null]), past(p)),
           el('div', el('h3', c < 0 ? 'Wants' : 'Contract'), O.facts([c < 0 ? null : ['Wage', UI.money(p.wage) + ' a week'], c < 0 ? null : ['Until', W.expiry(p.until)], mine && !p.kid ? ['Expects to be', P.ROLES[p.role].t] : null, p.rel ? ['Release clause', UI.money(p.rel)] : null, ['Worth about', UI.money(W.value(w, p))], better ? ['In your squad', 'Your ' + (better === 1 ? '' : UI.nth(better) + ' ') + 'best ' + FL.POS_NAME[p.pos].toLowerCase()] : null, !mine && you() >= 0 && !p.kid ? ['Joining you', M.interest(w, p, you()).t] : null]),
-            mine && !p.kid ? [el('h3', 'Mood: ', O.mood(p)), el('ul.why', why.slice(0, 6).map(function (q) { return el('li.' + (q.v > 0 ? 'good' : 'bad'), q.t); }), !why.length ? el('li.dim', 'Nothing on his mind.') : null), p.vow ? el('p.warn', P.vowText(p)) : null, train(w, p)] : null, p.kid ? el('p.dim', 'In the academy until he turns 19.') : null, mine && p.kid ? train(w, p) : null))];
+            mine && !p.kid ? [el('h3', 'Mood: ', O.mood(p)), el('ul.why', why.slice(0, 6).map(function (q) { return el('li.' + (q.v > 0 ? 'good' : 'bad'), q.t); }), !why.length ? el('li.dim', 'Nothing on his mind.') : null), p.vow ? el('p.warn', P.vowText(p)) : null] : null, p.kid ? el('p.dim', 'In the academy until he turns 19.') : null))];
     }, function () { return p && w.players[id] ? buttons(w, p) : [O.back()]; }, '.wide.player');
   };
-
-  function train(w, p) {
-    return el('div.options', UI.choice({ label: 'Extra training', list: [{ v: '', t: 'None' }].concat(FL.ATTRS.filter(function (k) { return k !== 'keeping' || p.pos === 'GK'; }).map(function (k) { return { v: k, t: LABEL[k] }; })), get: function () { return p.foc; }, set: function (v) { p.foc = v; O.keep(); } }), p.pos === 'GK' ? null : UI.choice({ label: 'Learn a position', list: O.learn(p), get: function () { return p.learn ? p.learn.pos : ''; }, set: function (v) { O.teach(p, v); } }));
-  }
-  O.learn = function (p) { return [{ v: '', t: 'None' }].concat(FL.POSITIONS.filter(function (q) { return q !== 'GK' && q !== p.pos && q !== p.alt; }).map(function (q) { return { v: q, t: FL.POS_NAME[q] + (p.learn && p.learn.pos === q ? ', ' + p.learn.n + ' weeks' : '') }; })); };
-  O.teach = function (p, v) { p.learn = v ? { pos: v, n: Math.round(14 + (1 - FL.fits(p.pos, v)) * 90) } : null; O.keep(); };
 
   /* Have the scouts watch one man, as long as it takes. If their hands are full
      you say who they should leave. */

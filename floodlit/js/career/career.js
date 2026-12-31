@@ -144,7 +144,6 @@
       else if (q.k === 'want') Object.assign(m, { k: 'mood', h: p.l + ' wants to leave', t: n + ' has asked for a move. ' + (p.want ? p.want + '.' : ''), act: { k: 'talk', id: p.id }, stop: 1 });
       else if (q.k === 'moan') Object.assign(m, { k: 'mood', h: p.l + ' is unhappy', t: moan(w, p) });
       else if (q.k === 'calm') Object.assign(m, { k: 'mood', h: p.l + ' wants to stay after all', t: 'Things look better to ' + n + ' now. He has dropped his request to leave.' });
-      else if (q.k === 'learnt') Object.assign(m, { k: 'train', h: p.l + ' has learnt a new position', t: n + ' can now play as a ' + FL.POS_NAME[p.alt].toLowerCase() + ' too.' });
       else return;
       N.put(w, m);
     });
@@ -235,12 +234,12 @@
     });
     left = C.shuts(w);
     if (you >= 0 && left === 0) N.put(w, { k: 'move', h: 'Deadline day', t: 'The window shuts tonight.', stop: 1, act: { k: 'go', to: 'market' } });
-    if (you >= 0 && s === C.WINTER[0]) { var out = W.squad(w, you).filter(function (p) { return !p.loan && p.until === W.season(w); }); N.put(w, { k: 'move', h: 'The January window is open', t: 'It shuts on ' + W.when(w.day + left) + '.' + (out.length ? ' ' + FL.count(out.length, 'contract') + ' at your club ' + (out.length === 1 ? 'runs' : 'run') + ' out in June: ' + out.map(function (p) { return p.l; }).join(', ') + '.' : ''), stop: 1, act: { k: 'go', to: 'market' } }); }
+    if (you >= 0 && s === C.WINTER[0]) { ends(w); N.put(w, { k: 'move', h: 'The January window is open', t: 'It shuts on ' + W.when(w.day + left) + '.', stop: 1, act: { k: 'go', to: 'market' } }); }
 
     if (s === C.INTAKE) { var kids = P.intake(w); if (you >= 0) { kids = kids.map(function (id) { return w.players[id]; }).sort(function (a, b) { return b.pot - a.pot; }); N.put(w, { k: 'youth', h: kids[0].gem ? 'The academy has found a star' : 'This year\u2019s academy intake is here', t: FL.count(kids.length, 'youngster') + ' joined today. ' + (kids[0].gem ? W.full(kids[0]) + ', a ' + W.age(w, kids[0]) + '-year-old ' + FL.POS_NAME[kids[0].pos].toLowerCase() + ', is one of the best boys the coaches have ever seen. Give him a contract when he is ready, and give him games: that is how he gets there.' : view(w, kids[0])), stop: 1, act: { k: 'go', to: 'academy' } }); } }
     if (s === C.REVIEW) K.review(w);
 
-    if (you >= 0 && s === 305) { var ends = W.squad(w, you).filter(function (p) { return !p.loan && p.until === W.season(w); }); if (ends.length) N.put(w, { k: 'move', h: FL.count(ends.length, 'contract') + (ends.length === 1 ? ' runs' : ' run') + ' out on 30 June', t: 'They will leave for nothing unless you give them a new contract: ' + ends.map(function (p) { return p.l; }).join(', ') + '.', stop: 1, act: { k: 'go', to: 'squad' } }); }
+    if (you >= 0 && s === 305) ends(w, 1);
     if (you >= 0 && s >= C.LEAGUE[0] - 1 && (W.squad(w, you).length < M.MIN || !M.line(w, you, 'GK').length) || you >= 0 && s === C.LEAGUE[0] - 1) K.short(w);
 
     // word about the men your scouts are watching
@@ -251,10 +250,15 @@
 
     return w.news.some(function (m) { return m.i >= before && m.stop; }) ? { k: 'news' } : null;
   };
+  /* Contracts that end in June: once in January, and again a month before. */
+  function ends(w, stop) {
+    var l = M.ending(w); if (!l.length) return;
+    N.done(w, 'ends'); N.put(w, { k: 'move', h: FL.count(l.length, 'contract') + (l.length === 1 ? ' ends' : ' end') + ' in June', t: 'They leave for nothing on 30 June unless they sign again: ' + l.map(function (p) { return p.l; }).join(', ') + '.', p: l[0].id, stop: stop, act: { k: 'ends' } });
+  }
   /* What a youth scout writes home, and what becomes of the boys he found. */
   function letter(w, q) {
     var V = FL.Youth, p = q.f && q.f.p, go = { k: 'go', to: 'academy' };
-    if (q.k === 'found') N.put(w, { k: 'youth', h: 'Your scout in ' + q.land.t + ' has found ' + (q.l.length > 1 ? FL.count(q.l.length, 'boy') : 'a boy'), t: q.l.map(function (f) { return V.say(w, f); }).join(' ') + ' Sign him now, or wait for closer numbers and risk losing him.'.replace(/him/g, q.l.length > 1 ? 'them' : 'him'), stop: 1, act: go });
+    if (q.k === 'found') { N.done(w, 'boys'); N.put(w, { k: 'youth', h: 'Your scout in ' + q.land.t + ' has found ' + (q.l.length > 1 ? FL.count(q.l.length, 'boy') : 'a boy'), t: q.l.map(function (f) { return V.say(w, f); }).join(' ') + ' Sign him now, or wait for closer numbers and risk losing him.'.replace(/him/g, q.l.length > 1 ? 'them' : 'him'), stop: 1, act: { k: 'boys' } }); }
     else if (q.k === 'none') N.put(w, { k: 'youth', h: 'No boys from ' + q.land.t + ' this time', t: 'Your scout has seen a lot of football and nobody worth your while. He keeps looking.', act: go });
     else if (q.k === 'home') N.put(w, { k: 'youth', h: 'Your scout is back from ' + q.land.t, t: (q.n ? 'He found ' + FL.count(q.n, 'boy') + ' for you.' : 'He found nobody this time.') + ' You can send him out again, there or somewhere else.', stop: 1, act: go });
     // nobody minds losing a boy who would not have made it

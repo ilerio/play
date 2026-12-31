@@ -1,26 +1,32 @@
-/* The desk: messages and what to do about them, what is coming up, match
-   day, match reports and the season in review. */
+/* Home: the next match, what there is to do, and a line for everything else.
+   Also the news, match day, match reports and the season in review. */
 (function (root) {
   'use strict';
-  var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, O = FL.Office;
+  var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, V = FL.Youth, O = FL.Office;
   var KIND = { board: 'Board', match: 'Match', move: 'Transfers', mood: 'Players', injury: 'Medical', train: 'Training', youth: 'Academy', money: 'Money', scout: 'Scouting', draw: 'Cup', award: 'Honours', job: 'Jobs', league: 'League' };
   var GO = { market: 'Open transfers', squad: 'Open the squad', academy: 'See the academy', club: 'Open the club page' };
 
+  /* Put one message in front of you: a card of its own on Home. */
   O.read = function (i) { var m = N.find(O.w, i); if (m) m.read = 1; O.go('home', { m: i }); O.sight(); if (m && m.must && !m.done) reach(); };
-  /* On a phone the messages are some way down the page: bring the open one up. */
-  O.sight = function () { var n = O.node && O.node.querySelector('.mail.open'); if (n) n.scrollIntoView({ block: 'nearest' }); };
+  /* On a phone it can be some way down the page: bring it up. */
+  O.sight = function () { var n = O.node && O.node.querySelector('.todo.open'); if (n) n.scrollIntoView({ block: 'nearest' }); };
   /* With the keys or a pad, the answers are where you want to be next. */
-  function reach() { UI.focus(O.node.querySelector(O.opened() ? '.go' : '.mail.open .mailbody button:not([disabled])')); }
+  function reach() { UI.focus(O.node.querySelector(O.opened() ? '.go' : '.todo.open button:not([disabled])')); }
 
-  /* ---------- Messages ---------- */
+  /* ---------- What is waiting for an answer ---------- */
 
+  function season(w, d) { return Math.floor(d / W.YEAR) === W.season(w); }
+  function boy(w, p) { return !!p && !!p.kid && p.club === w.you.club; }
   function live(w, m) {
     if (!m.act || m.done) return false;
-    var a = m.act, d;
+    var a = m.act, d, p = w.players[a.id];
     if (m.must) return true;
     if (a.k === 'bid') { d = M.deal(w, a.id); return !!d && d.st === 'in'; }
     if (a.k === 'job') return w.day <= a.till;
-    if (a.k === 'talk') return !!w.players[a.id] && w.players[a.id].club === w.you.club && !!w.players[a.id].want && P.canTalk(w, w.players[a.id]) && w.day - m.d < 21;
+    if (a.k === 'talk') return !!p && p.club === w.you.club && !!p.want && P.canTalk(w, p) && w.day - m.d < 21;
+    if (a.k === 'player') return boy(w, p) && P.ready(w, p);
+    if (a.k === 'ends') return w.you.club >= 0 && season(w, m.d) && M.ending(w).length > 0;
+    if (a.k === 'boys') return w.you.club >= 0 && V.finds(w).length > 0;
     return false;
   }
   O.waiting = live;
@@ -29,15 +35,18 @@
 
   function big(t, say, fn, off) { return el('button.bigopt', { onclick: fn, disabled: off, 'data-key': 'opt-' + t }, el('strong', t), say ? el('span', say) : null); }
   function acts(list) { return el('div.actions', list); }
-  function ended(m, text) { return [m.said ? el('p.said', m.said) : null, !m.said && text ? el('p.dim', text) : null]; }
+  function btn(t, fn, main, small, off) { return el('button' + (main ? '.primary' : ''), { onclick: fn, disabled: !!off, 'data-key': 'do-' + t }, t, small ? el('small', small) : null); }
+  function over(m, text) { m.done = 1; m.said = text; O.fresh(); }
+  function ended(m, text) { return !m.said && text ? el('p.dim', text) : null; }
+  function low(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
 
   /* The card a season opens with. A target and a sponsor are picked already,
      so one press is enough: the button that moves the calendar on does it. */
-  function picks(w, m, goals) { var see = O.see.home; return see.pick && see.pick.m === m.i ? see.pick : (see.pick = { m: m.i, g: Math.max(0, goals.findIndex(function (g) { return !g.bold; })), s: 0 }); }
+  function picks(w, m, goals) { var see = O.see.home || (O.see.home = {}); return see.pick && see.pick.m === m.i ? see.pick : (see.pick = { m: m.i, g: Math.max(0, goals.findIndex(function (g) { return !g.bold; })), s: 0 }); }
   /* Is that card in front of you? Then this is it. */
-  O.opened = function () { var m = N.must(O.w)[0]; return m && m.act.k === 'start' && O.at === 'home' && O.see.home && O.see.home.m === m.i ? m : null; };
+  O.opened = function () { var m = N.must(O.w)[0]; return m && m.act.k === 'start' && O.at === 'home' ? m : null; };
   O.startWord = function () { return W.sday(O.w) < C.LEAGUE[0] ? 'Start the season' : 'Start work'; };
-  O.start = function (m) { var w = O.w, goals = Y.goals(w), p = picks(w, m, goals); K.start(w, m, goals[p.g], p.s); onward(w); };
+  O.start = function (m) { var w = O.w, goals = Y.goals(w), p = picks(w, m, goals); K.start(w, m, goals[p.g], p.s); UI.toast(m.said); onward(w); };
   function opening(w, m) {
     var a = m.act, goals = a.goal ? Y.goals(w) : [], pick = picks(w, m, goals);
     function rows(label, key, list) {
@@ -50,25 +59,6 @@
       rows('On the shirts', 's', (a.o || []).map(function (s) { return { t: s.n + (s.same ? ', again' : ''), n: UI.money(s.per) + ' a match', say: O.extras(s) }; })),
       UI.narrow() ? null : acts([el('button.primary', { onclick: function () { O.start(m); }, 'data-key': 'start' }, O.startWord())])];
   }
-
-  function answer(w, m) {
-    var a = m.act, p, d, on = live(w, m);
-    if (!a) return m.p && w.players[m.p] ? acts([el('button', { onclick: function () { O.player(m.p); } }, 'Open his page')]) : null;
-    if (a.k === 'start') return m.done ? ended(m) : opening(w, m);
-    if (a.k === 'bid') {
-      d = M.deal(w, a.id); p = w.players[m.p];
-      if (!on || !p) return ended(m, 'This offer has lapsed.');
-      return [who(w, p, d), acts([el('button.primary', { onclick: function () { reply(w, m, d, 'yes'); } }, 'Accept'), d.loan ? null : el('button', { onclick: function () { haggle(w, m, d, p); } }, 'Ask for more'), el('button', { onclick: function () { reply(w, m, d, 'no'); } }, 'Turn it down'), el('button', { onclick: function () { O.player(p.id); } }, 'Open his page')])];
-    }
-    if (a.k === 'talk') { p = w.players[a.id]; return !p || p.club !== w.you.club ? null : acts([on ? el('button.primary', { onclick: function () { O.talk(p.id, m); } }, 'Talk to him') : null, el('button', { onclick: function () { O.player(p.id); } }, 'Open his page')]); }
-    if (a.k === 'player') return w.players[a.id] ? acts([m.k === 'scout' && w.you.club >= 0 && !O.own(w.players[a.id]) ? el('button.primary', { onclick: function () { O.buy(w.players[a.id]); }, 'data-key': 'price' }, 'See what he costs') : null, el('button', { onclick: function () { O.player(a.id); } }, 'Open his page')]) : el('p.dim', 'He is no longer around.');
-    if (a.k === 'go') return acts([el('button', { onclick: function () { O.go(a.to); } }, GO[a.to] || 'Open')]);
-    if (a.k === 'job') return on ? acts([el('button.primary', { onclick: function () { leave(w, a.id); } }, 'Take the job'), el('button', { onclick: function () { O.club(a.id); } }, 'Look at the club'), el('button', { onclick: function () { m.done = 1; m.said = 'You are staying where you are.'; O.fresh(); } }, 'Stay')]) : ended(m, a.took === a.id ? 'You took the job.' : 'They have found somebody else.');
-    if (a.k === 'jobs') return m.done ? ended(m, a.took !== undefined ? 'You went to ' + W.name(w, a.took) + '.' : 'You waited to see what else came up.') : [el('div.bigopts', a.o.map(function (c) { var q = w.clubs[c]; return big(W.name(w, c), O.where(c) + '. Expected: ' + Y.nth(Y.rank(w, c)) + '. ' + (q.cash < 0 ? 'In debt.' : UI.money(q.cash) + ' in the bank.'), function () { K.take(w, c); O.fresh(); }); })), acts([el('button', { onclick: function () { K.wait(w, m); O.fresh(); } }, 'Wait and see')])];
-    if (a.k === 'season') return acts([el('button.primary', { onclick: function () { O.season(a.s); } }, 'See the whole season')]);
-    if (a.k === 'result') { d = C.find(w, a.id); return d && d.s ? acts([el('button', { onclick: function () { O.report(d); } }, 'Match report')]) : null; }
-    return null;
-  }
   /* What a sponsor pays on top, and for how long. */
   O.extras = function (s) {
     var l = [];
@@ -77,8 +67,59 @@
     if (s.now) l.push(UI.money(s.now) + ' to spend today' + (s.same ? ', for staying with them' : ''));
     return (l.length ? 'And ' + l.join(', and ') + '. ' : 'The same whether you win or lose. ') + (s.yrs > 1 ? 'For ' + s.yrs + ' years.' : 'For one year.');
   };
-  function who(w, p, d) { return O.facts([['Rating', O.rating(p)], ['Age', W.age(w, p)], ['Worth about', UI.money(W.value(w, p))], ['Contract', 'to ' + W.expiry(p.until)], ['Yours for his position', M.line(w, w.you.club, p.pos).length], p.want ? ['Mood', el('span.bad', 'Wants to leave')] : ['Mood', O.mood(p)], ['If he goes', 'You have ' + UI.money(M.after(w, p, d)) + ' to spend']]); }
-  function reply(w, m, d, what, price) { var r = M.reply(w, d, what, price); if (d.st !== 'in') m.done = 1; m.said = r.t; UI.toast(r.t); O.fresh(); }
+
+  /* A message in two parts, the same on its card and in the news: what it
+     says, and the answers. */
+  function heading(w, m) {
+    var d = m.act && m.act.k === 'bid' && M.deal(w, m.act.id), p = d && w.players[d.p], n = m.act && m.act.k === 'ends' && live(w, m) && M.ending(w).length;
+    return p && d.st === 'in' ? W.name(w, d.buy) + (d.loan ? ' want ' + p.l + ' on loan' : ' bid ' + UI.money(d.fee) + ' for ' + p.l) : n ? UI.count(n, 'contract') + (n > 1 ? ' end' : ' ends') + ' in June' : m.h;
+  }
+  function says(w, m) {
+    var a = m.act || {}, d, p, n, l, x;
+    if (live(w, m)) {
+      if (a.k === 'bid') {
+        d = M.deal(w, a.id); p = w.players[d.p]; n = M.line(w, w.you.club, p.pos).length - 1;
+        return [el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', rated ', O.rating(p), p.want ? '. He wants to leave.' : '.', d.loan ? ' They would play him, and pay ' + d.share * 100 + '% of his wages until June.' : ' Worth about ' + UI.money(W.value(w, p)) + '. Answer by ' + W.when(d.due) + '.'),
+          el('p', 'If he goes you have ' + UI.money(M.after(w, p, d)) + ' to spend and ' + (n > 0 ? n + ' other ' : 'no other ') + FL.POS_NAME[p.pos].toLowerCase() + (n === 1 ? '' : 's') + '.')];
+      }
+      if (a.k === 'ends') {
+        l = M.ending(w); x = M.again(w);
+        return [el('p', l.slice(0, 4).map(function (q, i) { return [i ? ', ' : '', O.man(q, q.l)]; }), l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '', '. They leave for nothing on 30 June unless they sign again.'), l.length > 1 && x.all > Y.pot(w) ? el('p', 'All of them would cost ' + UI.money(x.all) + '. You have ' + UI.money(Y.pot(w)) + '.') : null];
+      }
+      if (a.k === 'player') { p = w.players[a.id]; return el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', rated ', O.rating(p), ', could reach ', O.hope(p), '. With a contract and some games he will improve faster.'); }
+    }
+    return el('p', m.t);
+  }
+  function answer(w, m) {
+    var a = m.act, p, d, x, on = live(w, m);
+    if (!a) return m.p && w.players[m.p] ? acts([btn('His page', function () { O.player(m.p); })]) : null;
+    if (a.k === 'start') return m.done ? ended(m) : opening(w, m);
+    if (a.k === 'bid') {
+      d = M.deal(w, a.id); p = d && w.players[d.p];
+      if (!on || !p) return ended(m, 'This offer has lapsed.');
+      return acts([btn(d.loan ? 'Lend him' : 'Sell', function () { reply(w, m, d, 'yes'); }, true), d.loan ? null : btn('Ask for more', function () { haggle(w, m, d, p); }), btn('No', function () { reply(w, m, d, 'no'); })]);
+    }
+    if (a.k === 'talk') { p = w.players[a.id]; return !on ? (p && p.club === w.you.club ? acts([btn('His page', function () { O.player(p.id); })]) : null) : acts([btn('Talk to him', function () { O.talk(p.id, m); }, true), btn('Not now', function () { over(m, 'You left it.'); })]); }
+    if (a.k === 'ends') {
+      if (!on) return null;
+      x = M.again(w);
+      return acts([M.ending(w).length > 1 ? btn('Keep them all', function () { keepAll(w, m); }, true, price(x.all), x.all > Y.pot(w) && x.all > 0) : null, btn(M.ending(w).length > 1 ? 'One by one' : 'See what he wants', O.ends, M.ending(w).length < 2), btn('Not now', function () { over(m, 'You left it.'); })]);
+    }
+    if (a.k === 'boys') return on ? acts([btn('See them', function () { O.go('academy'); }, true)]) : ended(m, 'Nobody is waiting any more.');
+    if (a.k === 'player') {
+      p = w.players[a.id]; if (!p) return el('p.dim', 'He is no longer around.');
+      if (on) return acts([btn('Give him a contract', function () { O.signBoy(p); }, true, UI.money((P.firstWage(w, p) - p.wage) * 52)), btn('Not yet', function () { over(m, 'He stays in the academy for now.'); })]);
+      return acts([m.k === 'scout' && w.you.club >= 0 && !O.own(p) ? el('button.primary', { onclick: function () { O.buy(p); }, 'data-key': 'price' }, 'See what he costs') : null, btn('His page', function () { O.player(a.id); })]);
+    }
+    if (a.k === 'go') return acts([btn(GO[a.to] || 'Open', function () { O.go(a.to); })]);
+    if (a.k === 'job') return on ? acts([btn('Take the job', function () { leave(w, a.id); }, true), btn('See the club', function () { O.club(a.id); }), btn('Stay', function () { over(m, 'You are staying where you are.'); })]) : ended(m, a.took === a.id ? 'You took the job.' : 'They have found somebody else.');
+    if (a.k === 'jobs') return m.done ? ended(m, a.took !== undefined ? 'You went to ' + W.name(w, a.took) + '.' : 'You waited to see what else came up.') : [el('div.bigopts', a.o.map(function (c) { var q = w.clubs[c]; return big(W.name(w, c), O.where(c) + '. Expected: ' + Y.nth(Y.rank(w, c)) + '. ' + (q.cash < 0 ? 'In debt.' : UI.money(q.cash) + ' in the bank.'), function () { K.take(w, c); O.fresh(); }); })), acts([btn('Wait and see', function () { K.wait(w, m); O.fresh(); })])];
+    if (a.k === 'season') return acts([btn('See the whole season', function () { O.season(a.s); }, true)]);
+    if (a.k === 'result') { d = C.find(w, a.id); return d && d.s ? acts([btn('Match report', function () { O.report(d); })]) : null; }
+    return null;
+  }
+  function price(v) { return v > 0 ? UI.money(v) : 'Costs nothing more'; }
+  function reply(w, m, d, what, v) { var r = M.reply(w, d, what, v); if (d.st !== 'in') m.done = 1; m.said = r.t; UI.toast(r.t); O.fresh(); }
   function haggle(w, m, d, p) {
     var v = Math.round(d.fee * 1.15), box;
     box = O.sheet('Ask for more', function () { return [el('p', W.name(w, d.buy) + ' offer ' + UI.money(d.fee) + ' for ' + W.full(p) + '. He is worth about ' + UI.money(W.value(w, p)) + '. Ask for too much and they will walk away.'), UI.dial({ label: 'You want', get: function () { return v; }, set: function (n) { v = n; }, step: O.step, show: UI.money })]; }, [el('button.primary', { onclick: function () { UI.close(); reply(w, m, d, 'more', v); }, 'data-first': true }, 'Ask'), el('button', { onclick: O.shut, 'data-back': true }, 'Leave it')]);
@@ -88,54 +129,80 @@
   O.step = function (v, n) { var s = v < 1000 ? 50 : v < 10000 ? 100 : v < 50000 ? 1000 : v < 200000 ? 5000 : v < 1e6 ? 25000 : v < 5e6 ? 100000 : v < 2e7 ? 500000 : 1e6; return Math.max(0, Math.round((v + (n < 0 ? -0.001 : 0.001)) / s) * s + n * s); };
   function leave(w, c) { UI.ask({ title: 'Leave for ' + W.name(w, c) + '?', text: 'You start there today. Your players, scouts and plans here stay behind.', options: [{ t: 'Stay', v: false, back: true }, { t: 'Take the job', v: true, primary: true }] }, function (y) { if (y) { K.take(w, c); O.at = 'home'; O.fresh(); } }); }
 
-  function mail(w, m, see) {
-    var open = see.m === m.i, due = live(w, m);
-    return el('article.mail' + (open ? '.open' : '') + (m.read ? '' : '.new') + (due ? '.due' : ''),
-      el('button.mailhead', { onclick: function () { m.read = 1; O.set('m', open ? 0 : m.i); }, 'aria-expanded': open ? 'true' : 'false', 'data-key': 'mail' + m.i }, el('span.kind', KIND[m.k] || ''), el('strong', m.h), due ? el('i.flag', m.must ? 'Needs an answer' : 'Waiting') : null, el('time', W.when(m.d))),
-      open ? el('div.mailbody', el('p', m.t), answer(w, m)) : null);
+  /* Contracts that end in June: all of them again in one press, or one by one. */
+  function keepAll(w, m) {
+    var l = M.again(w).men, n = l.filter(function (p) { return !M.sign(w, p); }).length;
+    m.said = UI.count(n, 'man', 'men') + ' signed again.'; if (!M.ending(w).length) m.done = 1;
+    UI.toast(n === 1 ? l[0].l + ' has signed again.' : (n === 2 ? 'Both' : 'All ' + n) + ' have signed again.'); O.fresh();
   }
+  O.ends = function () {
+    O.sheet('Contracts that end in June', function () {
+      var w = O.w, l = M.ending(w), have = Y.pot(w);
+      return [el('p.tospend', el('b', UI.money(have)), ' to spend'), l.length ? el('div.rows', l.map(function (p) {
+        var x = M.price(w, p), no = M.wont(w, p);
+        return el('div.row', O.face(p, W.club(w, w.you.club)[p.pos === 'GK' ? 'keeper' : 'kit'], 48), el('div', el('strong', O.man(p)), el('small.dim', no || FL.POS_NAME[p.pos] + ', ' + W.age(w, p))), O.rating(p),
+          el('button.small', { disabled: !!no || (x.all > 0 && x.all > have), 'data-key': 'keep' + p.id, onclick: function () { var e = M.sign(w, p); UI.toast(e || p.l + ' has signed until ' + W.expiry(p.until) + '.'); O.fresh(); } }, 'Keep him', el('small', x.all > 0 ? UI.money(x.all) : 'Costs nothing')));
+      })) : el('p.dim', 'Everybody has signed again.')];
+    }, [O.back('Done')]);
+  };
 
-  /* What is waiting for an answer comes first, and is what the page opens on.
-     A message you have open stays there after you have answered it, until you
-     close it or open another, so that you can read the reply. */
-  function inbox(w, see) {
-    var all = w.news.slice().reverse(), todo = all.filter(function (m) { return live(w, m); }), every = see.only === 'all', n = see.n || (root.innerWidth < 940 ? 12 : 40), un = N.unread(w);
-    var l = every ? all : all.filter(function (m) { return m.i === see.m || todo.indexOf(m) >= 0; }), rest = every ? 0 : all.filter(function (m) { return !m.read && l.indexOf(m) < 0; }).length;
-    function show(v) { see.m = 0; see.n = 0; O.set('only', v); }
-    return O.panel('Messages', [l.length ? el('div.mails', l.slice(0, n).map(function (m) { return mail(w, m, see); })) : el('p.dim.none', every ? 'No messages yet.' : 'Nothing is waiting for you.'),
-      l.length > n ? el('button.more', { onclick: function () { O.set('n', n + 60); } }, 'Older messages') : null,
-      rest ? el('button.more', { onclick: function () { show('all'); } }, rest === 1 ? '1 new message needs no answer' : rest + ' new messages need no answer') : null],
-      UI.tabs([{ v: '', t: 'Waiting', n: todo.length || '' }, { v: 'all', t: 'All', n: un || '' }], every ? 'all' : '', show), 'desk');
+  /* ---------- Home ---------- */
+
+  /* Who or what it is about: press it for his page, or the club's. */
+  function pic(w, m) {
+    var a = m.act || {}, p = w.players[a.k === 'talk' || a.k === 'player' ? a.id : a.k === 'ends' && M.ending(w).length ? M.ending(w)[0].id : m.p], c;
+    if (p) { c = p.club >= 0 && W.club(w, p.club); return el('button.pic', { 'aria-label': W.full(p), 'data-key': 'pic' + m.i, onclick: function () { O.player(p.id); } }, O.face(p, c ? c[p.pos === 'GK' ? 'keeper' : 'kit'] : { shirt: '#5b6780' }, 56)); }
+    c = a.k === 'result' && C.find(w, a.id); c = c ? (c.h === w.you.club ? c.a : c.h) : m.c;
+    return c >= 0 && a.k !== 'start' ? el('button.pic', { 'aria-label': W.name(w, c), 'data-key': 'pic' + m.i, onclick: function () { O.club(c); } }, FL.crest(W.club(w, c), 44)) : null;
   }
-
-  /* ---------- What is coming ---------- */
+  function card(w, m, open) { return el('article.todo' + (open ? '.open' : '') + (m.must ? '.must' : ''), el('header', pic(w, m), el('div', el('strong', heading(w, m)), says(w, m))), answer(w, m)); }
 
   O.versus = function (f, size, runs) {
     var w = O.w, one = function (c) { return el('button.side', { onclick: O.open(function () { O.club(c); }), 'data-key': 'side' + c }, FL.crest(W.club(w, c), size || 40), el('strong', W.name(w, c)), el('small.dim', O.where(c, true)), runs && w.clubs[c].run.length ? O.chips(O.runOf(c)) : null); };
     return el('div.versus.big', one(f.h), f.s ? el('b', f.s[0] + '\u2013' + f.s[1]) : el('b.v', 'v'), one(f.a));
   };
   function nextMatch(w) {
-    var c = w.you.club, f = c >= 0 && C.next(w, c);
+    var c = w.you.club, f = c >= 0 && C.next(w, c), men = c >= 0 ? W.squad(w, c) : [];
+    function names(t, l) { return l.length ? el('p.dim.centre', t, l.slice(0, 4).map(function (p, i) { return [i ? ', ' : '', O.man(p, p.l)]; }), l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '') : null; }
     if (!f) return O.panel('Next match', el('p.dim', c < 0 ? 'You have no club at the moment.' : 'Nothing fixed until the new season\u2019s fixtures are out.'));
-    return O.panel('Next match', [el('p.comp', el('span', C.SHORT[f.c] + (C.roundName(f) ? ', ' + low(C.roundName(f)) : '')), el('span.dim', W.when(f.d))), O.versus(f, 40, true), f.n ? el('p.dim.centre', 'On neutral ground.') : null], f.d === w.day ? el('button.small.lamp', { onclick: O.matchday }, 'Match day') : el('button.small', { onclick: function () { O.go('tactics'); } }, 'Pick the team'), 'soon');
+    return O.panel('Next match', [el('p.comp', el('span', C.SHORT[f.c] + (C.roundName(f) ? ', ' + low(C.roundName(f)) : '')), el('span.dim', W.when(f.d))), O.versus(f, 40, true), f.n ? el('p.dim.centre', 'On neutral ground.') : null,
+      names('Out: ', men.filter(function (p) { return p.inj || p.ban; })), names('Promised games: ', men.filter(function (p) { return p.vow && p.vow.k === 'play' && !p.inj && !p.ban; }))],
+      el('button.small', { onclick: function () { O.go('tactics'); } }, 'Pick the team'), 'soon');
   }
-  function near(w) {
-    var c = w.you.club, d = c >= 0 ? w.clubs[c].div : 0, t = C.table(w, 'L' + d), i = c >= 0 ? t.findIndex(function (r) { return r.c === c; }) : 2, from = Math.max(0, Math.min(t.length - 5, i - 2));
-    return O.panel(C.SHORT['L' + d], el('table.grid.mini', el('thead', el('tr', el('th', ''), el('th', ''), el('th.num', 'Played'), el('th.num', { title: 'Goals for, less goals against' }, '+/\u2212'), el('th.num', 'Points'))), el('tbody', t.slice(from, from + 5).map(function (r, n) { return el('tr' + (r.c === c ? '.me' : ''), el('td.num.dim', from + n + 1), el('td', O.team(r.c)), el('td.num', r.p), el('td.num', O.plus(r.f - r.a)), el('td.num', el('b', r.pts))); }))), el('button.small', { onclick: function () { O.go('matches', { tab: 'L' + d }); } }, 'Full table'));
+  /* A line for each thing you may want to look at, and how it stands. */
+  function lines(w) {
+    var c = w.you.club, q = W.mine(w), f = c >= 0 && C.last(w, c, 1)[0], un = w.news.filter(function (m) { return !m.read && !live(w, m); }).length, my = f && f.h === c ? 0 : 1, r = f && (f.p ? (f.w === c ? 1 : -1) : f.s[my] - f.s[1 - my]);
+    return el('div.lines', O.line('Table', q && O.begun(q.div) ? UI.nth(C.place(w, c)) + ' of ' + C.size(w, q.div) : '', function () { O.go('matches', { tab: 'L' + (q ? q.div : 0) }); }, 'table'),
+      O.line('Matches', f ? el('b.' + (r > 0 ? 'good' : r < 0 ? 'bad' : 'dim'), (r > 0 ? 'Won ' : r < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : (f.h === c ? f.s : [f.s[1], f.s[0]]).join('\u2013'))) : '', function () { O.go('matches', { tab: c >= 0 ? 'mine' : 'CUP' }); }, 'matches'),
+      O.line('News', un ? el('b.lampy', un + ' new') : '', function () { O.go('news'); }, 'news'), O.youth(w));
   }
-  function notes(w) {
-    var c = w.you.club, q = W.mine(w), l = [], men, add = function (t, list, key) { if (list.length) l.push(el('li', el('span', t), el('span.names', list.slice(0, 5).map(function (p, i) { return [i ? ', ' : '', O.man(p, p.l)]; }), list.length > 5 ? ' and ' + (list.length - 5) + ' more' : ''))); };
-    if (!q) return null;
-    men = W.squad(w, c);
-    add('Injured', men.filter(function (p) { return p.inj; })); add('Banned', men.filter(function (p) { return p.ban && !p.inj; }));
-    add('Tired', men.filter(function (p) { return p.cond < 66 && !p.inj && p.role < 3; })); add('Want to leave', men.filter(function (p) { return p.want; })); add('Promised games', men.filter(function (p) { return p.vow && p.vow.k === 'play'; }));
-    add('Contract nearly up', men.filter(function (p) { return !p.loan && p.until === W.season(w) && W.sday(w) > 150; }));
-    if (q.cash < -Y.credit(w, c)) l.push(el('li', el('span', 'Money'), el('span.bad', 'The club owes ' + UI.money(-q.cash) + ', more than the bank allows.')));
-    q.works.forEach(function (x) { l.push(el('li', el('span', 'Building'), el('span', Y.WORKS.filter(function (z) { return z.k === x.k; })[0].t + ', ' + UI.count(x.left, 'week') + ' to go'))); });
-    return O.panel('Keep an eye on', l.length ? el('ul.notes', l) : el('p.dim', 'All quiet. Everybody is fit and nobody is moaning.'));
-  }
+  /* What the calendar stopped for comes first. Then two things to do at most:
+     the others wait their turn. Something that cannot wait stands alone. */
+  O.page('home', 'Home', function (w, see) {
+    var must = N.must(w)[0], now = see.m && N.find(w, see.m), l = w.news.filter(function (m) { return live(w, m); }).reverse(), rest;
+    if (now && now.done) now = null;
+    if (must) return el('div', el('h1', 'Home'), el('div.front', el('div', card(w, must, true)), lines(w)));
+    if (now && l.indexOf(now) >= 0) { l.splice(l.indexOf(now), 1); l.unshift(now); }
+    rest = l.length - 2;
+    return el('div', el('h1', 'Home'), el('div.front', el('div', now && l[0] !== now ? card(w, now, true) : null, nextMatch(w),
+      el('h2.gap', 'To do'), l.length ? l.slice(0, 2).map(function (m) { return card(w, m, m === now); }) : el('p.dim.none', 'Nothing is waiting for you.'), rest > 0 ? el('p.dim.centre', 'And ' + rest + ' more when ' + (l.length > 2 ? 'these are' : 'this is') + ' done.') : null), lines(w)));
+  }, false);
 
-  O.page('home', 'Home', function (w, see) { return el('div.split', inbox(w, see), el('div.sidecol', FL.grounds && w.you.club >= 0 ? el('div.view', FL.grounds(W.club(w, w.you.club), W.mine(w))) : null, nextMatch(w), O.youth(w), near(w), notes(w))); }, false);
+  /* ---------- News ---------- */
+
+  function mail(w, m, see) {
+    var open = see.m === m.i;
+    return el('article.mail' + (open ? '.open' : '') + (see.fresh.indexOf(m.i) >= 0 ? '.new' : ''),
+      el('button.mailhead', { onclick: function () { O.set('m', open ? 0 : m.i); }, 'aria-expanded': open ? 'true' : 'false', 'data-key': 'mail' + m.i }, el('span.kind', KIND[m.k] || ''), el('strong', heading(w, m)), live(w, m) ? el('i.flag', 'To do') : null, el('time', W.when(m.d))),
+      open ? el('div.mailbody', says(w, m), m.said ? el('p.said', m.said) : null, answer(w, m)) : null);
+  }
+  /* Everything that has been said, the newest first. Once you have been here
+     none of it is new any more. */
+  O.page('news', 'News', function (w, see) {
+    var all = w.news.slice().reverse(), n = see.n || 40;
+    if (O.shown !== 'news') { see.m = 0; see.n = 0; n = 40; see.fresh = all.filter(function (m) { return !m.read; }).map(function (m) { return m.i; }); all.forEach(function (m) { m.read = 1; }); O.keep(); }
+    return el('div', all.length ? el('div.mails', all.slice(0, n).map(function (m) { return mail(w, m, see); })) : el('p.dim.none', 'No news yet.'), all.length > n ? el('button.more', { onclick: function () { O.set('n', n + 60); } }, 'Older news') : null);
+  }, false);
 
   /* ---------- Match day ---------- */
 
@@ -188,5 +255,4 @@
           el('div', UI.tabs(y.t.map(function (t, i) { return { v: i, t: UI.both(C.SHORT['L' + i], C.SHORT['L' + i].split(' ')[0]) }; }), d, function (v) { tab.d = v; box.paint(); }), O.standings(y.t[d].map(function (r) { return { c: r[0], w: r[1], d: r[2], l: r[3], f: r[4], a: r[5], pts: r[6], p: r[1] + r[2] + r[3] }; }), d, y)))];
     }, [O.back()], '.wide');
   };
-  function low(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
 })(typeof window !== 'undefined' ? window : globalThis);

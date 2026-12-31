@@ -272,21 +272,18 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .verdict { color: var(--pale); font-weight: 650; } .verdict.star { color: var(--lamp); } .verdict.good { color: var(--good); } .verdict.mid { color: var(--mid); } .verdict.dim { color: var(--dim); }
 .boynums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin: 10px 0 6px; } .boynums span { color: var(--dim); font-size: 13px; } .boynums > div > span { display: block; } .boynums b, .boynums b span { font-size: 20px; }
 .reach { position: relative; height: 10px; background: var(--line); } .reach i { position: absolute; top: 0; bottom: 0; } .reach .now { left: 0; background: var(--pale); } .reach .could { background: repeating-linear-gradient(90deg, var(--good) 0 4px, transparent 4px 6px); } .gem .reach .could { background: repeating-linear-gradient(90deg, var(--lamp) 0 4px, transparent 4px 6px); }
-.prospect { display: flex; align-items: center; gap: 12px; width: 100%; padding: 4px 0; border: 0; background: none; text-align: left; } .prospect > span { display: grid; gap: 1px; min-width: 0; } .prospect small { color: var(--dim); font-size: 14px; }
 .scouting { margin-top: 14px; padding: 12px 16px 14px; background: var(--sheet); } .scouting > p { margin: 0; } .scouting > header { border-bottom: 0; margin-bottom: 0; }
 .trip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .trip > div { display: grid; gap: 1px; } .trip .bar { grid-column: 1 / -1; width: 100%; } .trip .dim { font-size: 15px; }
 .lands { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); } .lands .bigopt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; } .lands em { color: var(--lamp); font-style: normal; font-weight: 600; text-align: right; } .lands .odds { color: var(--pale); text-align: right; } .sendout p { margin: 10px 0 0; font-size: 15px; }
-.waiting { display: block; width: 100%; margin-bottom: 8px; padding: 9px 12px; border: 0; background: rgba(255, 216, 74, .16); color: var(--lamp); text-align: left; font-weight: 600; }
 @media (max-width: 1240px) { .purse { gap: 8px 20px; } .split { grid-template-columns: minmax(0, 1fr) 330px; } }
 @media (max-width: 1130px) {
   .page { padding: 20px 20px 50px; } .grid th, .grid td { padding-left: 6px; padding-right: 6px; } .grid td.name { min-width: 130px; }
-  .split { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; } .mailhead { grid-template-columns: minmax(0, 1fr) auto 78px; } .mailhead .kind { display: none; } .mailhead time { grid-column: 3; } .mailbody { padding-left: 14px; } .page.home .mini th:nth-child(3), .page.home .mini td:nth-child(3) { display: none; }
+  .split { grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; } .mailhead { grid-template-columns: minmax(0, 1fr) auto 78px; } .mailhead .kind { display: none; } .mailhead time { grid-column: 3; } .mailbody { padding-left: 14px; }
   .page.tactics .team { grid-template-columns: minmax(330px, 1.3fr) minmax(210px, 1fr); } .page.tactics .teamleft { grid-column: auto; } .page.tactics .plan { grid-column: 1 / -1; columns: 2; column-gap: 36px; } .page.tactics .plan > * { break-inside: avoid; } .page.tactics .plan > h3 { break-after: avoid; }
 }
 @media (max-width: 1040px) { .split.even, .cols.lean, .cols.lean.flip { grid-template-columns: minmax(0, 1fr); } .start { grid-template-columns: 1fr 1fr; } .start .clubinfo { grid-column: 1 / -1; } }
 @media (max-width: 940px) {
-  /* one column: what is next, then the messages, then the rest */
-  .split { grid-template-columns: minmax(0, 1fr); } .purse-first > .sidecol { order: -1; } .page.home .split > .sidecol { display: contents; } .page.home .desk { order: 1; } .page.home .sidecol > * { order: 2; } .page.home .sidecol > .soon { order: 0; }
+  .split { grid-template-columns: minmax(0, 1fr); } .purse-first > .sidecol { order: -1; }
 }
 @media (max-width: 860px) {
   .office { grid-template: "top" auto "rail" auto "page" minmax(0, 1fr) / minmax(0, 1fr); }
@@ -312,31 +309,46 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .brought > span { display: grid; gap: 1px; min-width: 0; } .brought strong { font-size: 17px; overflow: hidden; text-overflow: ellipsis; } .brought small { font-size: 14px; } .brought .much { text-align: right; justify-items: end; } .brought .much b { font-size: 20px; line-height: 1.25; } .brought .much small { font-size: 15px; }
 .others { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0 6px; } .others button { margin: 0; } .nobody { margin: 8px 0 4px; }
 .front h2.gap { margin: 8px 0 0; } .front > .lines { gap: 2px; }
-.line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; margin: 0; padding: 6px 14px; border: 0; background: var(--sheet); text-align: left; font-weight: 600; } .line:hover { background: var(--press); } .line > span:first-child { flex: 1; } .line .value { color: var(--dim); font-weight: 450; } .line .value b { font-weight: 600; } .line > b { color: var(--lamp); font-size: 20px; line-height: 1; }
-.from { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; } .from button { margin: 0; min-height: 40px; padding: 4px 14px 4px 10px; border: 0; background: var(--press); } .from h2 { margin: 0; font-size: 21px; }
+.line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; margin: 0; padding: 6px 14px; border: 0; background: var(--sheet); text-align: left; font-weight: 600; } .line:hover { background: var(--press); } .line > span:first-child { flex: 1; } .line .value { color: var(--dim); font-weight: 450; } .line .value b { font-weight: 600; } .line > b { color: var(--lamp); font-size: 20px; line-height: 1; } .line small { display: block; font-weight: 400; font-size: 14px; }
+/* Home: a card for each thing to do, with the answers on it */
+.lines { display: grid; gap: 2px; align-content: start; } .front > div > .panel, .front > .panel { padding: 12px 14px; background: var(--sheet); }
+.todo { padding: 12px 14px 14px; background: var(--sheet); } .todo.open { box-shadow: inset 3px 0 0 var(--lamp); } .todo.must { box-shadow: none; } .todo > header { display: flex; gap: 12px; align-items: flex-start; } .todo > header > div { flex: 1; min-width: 0; } .todo > header strong { display: block; font-size: 17px; line-height: 1.3; } .todo > header p { margin: 3px 0 0; font-size: 15px; color: var(--dim); } .todo > header p b { font-weight: 600; } .todo > header p span, .todo > header p b { white-space: nowrap; } .todo > header p .link { color: var(--pale); }
+.todo .pic { flex: none; padding: 0; border: 0; background: none; line-height: 0; } .todo > .actions { flex-wrap: nowrap; gap: 8px; margin-top: 12px; } .todo > .actions button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 4px 8px; line-height: 1.2; } .todo > .bigopts + .actions { margin-top: 8px; }
+.front .versus.big { margin: 4px 0 6px; } .front .panel p.centre { margin: 6px 0 0; font-size: 15px; } .front p.centre .link { color: var(--pale); } .front p.none { margin: 0; padding: 2px 0 6px; }
+.prospect { padding-top: 8px; padding-bottom: 8px; } .prospect > span:first-of-type { flex: 1; min-width: 0; }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .row:first-child { border-top: 0; } .row strong, .row small { display: block; } .row small { font-size: 14px; } .row button.small { min-height: 44px; min-width: 96px; }
+/* Club: five things to build */
+.ups { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .up { display: grid; gap: 5px; align-content: start; width: 100%; margin: 0; padding: 11px 13px 12px; border: 0; background: var(--sheet); text-align: left; font-weight: 400; } .up:hover { background: var(--press); } .up strong { font-size: 16px; } .up small { font-size: 14px; line-height: 1.3; } .up .cost { color: var(--dim); font-weight: 600; } .up.can .cost { color: var(--lamp); }
+.up.seats { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; } .up.seats .many, .up.seats .cost { text-align: right; }
+.pips { display: flex; gap: 2px; } .pips i { flex: 1; height: 8px; background: rgba(255, 255, 255, .14); } .pips .on { background: var(--good); } .pips .next { background: repeating-linear-gradient(90deg, var(--good) 0 2px, transparent 2px 4px); }
+.front .tospend { margin: 6px 0 2px; } .boardline span span { font-weight: 600; } .build .view { margin-bottom: 12px; } .build .bar { width: 100%; }
+.from { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; } .from button { margin: 0; min-height: 40px; padding: 4px 14px 4px 10px; border: 0; background: var(--press); } .from h1 { margin: 0; font-size: 21px; }
+@media (max-width: 640px), (max-height: 500px) { .front .view { display: none; } } @media (max-height: 500px) { .build .view { display: none; } }
 @media (max-width: 760px) { .front { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
-@media (max-height: 500px) { .page.market h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-height: 500px) { .page > div:not(.within) > h1, .page > div:not(.within) > .head > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* the menu says where you are */
+.page.home > div > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 640px) {
   .grid th, .grid td { padding-left: 5px; padding-right: 5px; }
   .grid td.name, .grid th.k-name { position: sticky; left: 0; z-index: 1; background: var(--ink); } .sheet .grid td.name, .sheet .grid th.k-name, .panel .grid td.name, .panel .grid th.k-name { background: var(--sheet); }
   .grid .legs .bar, [class*="t-top"] .flag, .t-squad .flag { display: none; }
   .grid small.under { display: block; font-weight: 400; color: var(--dim); }
   .t-find .k-pos, .t-find .k-age, .t-find .k-hope, .t-find .k-club, .t-find .k-until, .t-short .k-pos, .t-short .k-age, .t-short .k-hope, .t-short .k-club, .t-short .k-until { display: none; }
-  .v-now .k-num, .v-now .k-hope, .v-now .k-role, .v-season .k-pos, .v-season .k-cs, .v-season .k-mm, .v-season .k-card, .v-season .k-share, .v-deal .k-pos { display: none; }
+  .v-now .k-num, .v-now .k-hope, .v-now .k-role, .v-season .k-pos, .v-season .k-r, .v-season .k-cs, .v-season .k-mm, .v-season .k-card, .v-season .k-share, .v-deal .k-pos { display: none; }
   .tile { padding: 8px 10px; } .tile b { font-size: 18px; }
   .t-grads .k-pos { display: none; }
   [class*="t-top"] .k-pos, [class*="t-top"] .k-ap, .t-club .k-until, .t-club .k-age, .t-club .flag { display: none; }
   .fix .date { white-space: nowrap; } .fix .at { display: inline-block; width: 20px; } .fix .foe small { display: block; margin-left: 20px; } .fix .score { width: 60px; text-align: right; }
 }
 /* room for his age among the rest */
-@media (max-width: 400px) { .v-now th, .v-now td { padding-left: 3px; padding-right: 3px; } }
+@media (max-width: 400px) { .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 3px; padding-right: 3px; } }
 @media (max-width: 380px) { .grid th, .grid td { padding-left: 3px; padding-right: 3px; } .t-club .k-pos { display: none; } }
-@media (max-width: 380px) { .v-now th, .v-now td { padding-left: 2px; padding-right: 2px; } }
+@media (max-width: 380px) { .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 2px; padding-right: 2px; } }
 @media (max-width: 400px) { .v-now .k-name, .v-now .name { padding-left: 0; } .v-now .k-mor { padding-right: 0; } }
-@media (max-width: 900px) { .t-find .k-hope, .t-short .k-hope, .t-find .k-until, .t-short .k-until, .t-hist .k-b3, .t-hist .k-d { display: none; } }
+@media (max-width: 900px) { .v-season .k-mm, .t-find .k-hope, .t-short .k-hope, .t-find .k-until, .t-short .k-until, .t-hist .k-b3, .t-hist .k-d { display: none; } }
 
 /* A phone held upright (UI.narrow): the club and the date on top, on with the
-   calendar and five places at the bottom. The gap between those two is there
+   calendar and four places at the bottom. The gap between those two is there
    because a day that has gone cannot be had back. */
 .phone.office { grid-template: "top" auto "page" minmax(0, 1fr) "go" auto "rail" auto / minmax(0, 1fr); }
 .phone .badge { padding: 5px 14px 5px 10px; } .phone .badge small { display: block; line-height: 1.2; }
@@ -344,12 +356,12 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .phone .go { grid-area: go; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 48px; margin-bottom: 6px; } .phone .go small { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone .rail { overflow: visible; padding: 0 0 env(safe-area-inset-bottom); } .phone .rail button { flex: 1 1 0; min-width: 0; min-height: 52px; padding: 4px 2px; justify-content: center; gap: 5px; font-size: 15px; } .phone .rail button.on { box-shadow: inset 0 4px 0 var(--lamp); } .phone .rail button b { min-width: 20px; padding: 0 4px; font-size: 12px; line-height: 18px; }
 .phone .page { padding: 10px 14px 24px; } .phone .within > .tabs { margin-bottom: 12px; }
-.phone .page.squad h1, .phone .page.tactics h1, .phone .page.matches h1, .phone .page.market h1, .phone .page.training h1, .phone .page.academy h1, .phone .page.history h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.phone .page > div:not(.within) > h1, .phone .page > div:not(.within) > .head > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .phone .t-hist .k-b, .phone .t-hist .k-b3, .phone .t-hist .k-c, .phone .t-hist .k-d, .phone .t-hist .k-e { display: none; }
 .phone .filters { flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-bottom: 8px; } .phone .filters > select, .phone .filters > input { flex: 1 1 0; min-width: 0; width: 0; min-height: 42px; } .phone .filters > .tick { align-self: center; flex: 1.2 1 0; font-size: 14px; line-height: 1.2; }
 .filters .more { flex: none; margin: 0; min-height: 42px; padding: 4px 12px; border: 0; background: var(--press); font-weight: 550; } .filters .more.on { box-shadow: inset 0 -3px 0 var(--lamp); }
 .phone .page > div > .pick { width: 100%; min-height: 42px; margin-bottom: 10px; }
 .phone .tospend { margin-bottom: 8px; } .phone .page.market .tospend { justify-content: space-between; gap: 2px 10px; } .phone .page.market .tospend span + span { font-size: 15px; }
-.phone .from { margin-bottom: 8px; } .phone .from h2 { font-size: 18px; }
+.phone .from { margin-bottom: 8px; } .phone .from h1 { font-size: 18px; }
  .phone .page > div > .tabs { margin-bottom: 10px; }
 @media (max-width: 640px) and (max-height: 640px) { .phone .rail button { min-height: 44px; } .phone .go { min-height: 42px; } .phone .page { padding-top: 8px; } }

@@ -11,17 +11,15 @@
 
   /* ---------- Coming in ---------- */
 
-  Y.PRICES = [{ v: 0, t: 'Low', say: 'Fuller ground, happier fans.' }, { v: 1, t: 'Normal', say: 'What people expect.' }, { v: 2, t: 'High', say: 'More a head. Fans grumble.' }];
-  var PRICE = [0.78, 1, 1.24], PULL = [1.13, 1, 0.87];
-  /* The fewer home matches a season has, the dearer each one is, so that a
+  /* What a ticket costs: what people expect to pay for a club of that size. The fewer home matches a season has, the dearer each one is, so that a
      ground earns the same in a small division as in a big one. */
-  Y.ticket = function (w, c) { return Math.round((7.5 + Math.max(0, c.rep - 54) * 0.5) * (c.div < 0 ? 1 : 15 / home(w, c.div)) * PRICE[c.price] * 2) / 2; };
+  Y.ticket = function (w, c) { return Math.round((7.5 + Math.max(0, c.rep - 54) * 0.5) * (c.div < 0 ? 1 : 15 / home(w, c.div)) * 2) / 2; };
   /* League matches at home in a season. */
   function home(w, div) { return div < 0 ? 17 : C.size(w, div) - 1; }
 
   /* How many would turn up, before the walls get in the way. */
   Y.crowd = function (w, f, luck) {
-    var h = w.clubs[f.h], a = w.clubs[f.a], k = 7500 * exp((h.rep - 54) * 0.066) * 0.86 * Math.pow(clamp(h.mood, 15, 100) / 60, 0.4) * PULL[h.price];
+    var h = w.clubs[f.h], a = w.clubs[f.a], k = 7500 * exp((h.rep - 54) * 0.066) * 0.86 * Math.pow(clamp(h.mood, 15, 100) / 60, 0.4);
     k *= f.c === 'FR' ? 0.35 : f.c === 'CUP' ? 0.72 + 0.12 * f.rd : f.c === 'MER' ? 1.05 : [1.04, 0.98, 0.95][h.div];
     k *= clamp(1 + (a.rep - h.rep) * 0.007, 0.85, 1.22) * (W.derby(f.h, f.a) ? 1.2 : 1) * (1 + (luck || 0) * 0.05);
     return Math.max(300, Math.round(Math.min(h.fac.seats * (f.c === 'FR' ? 0.6 : 0.995), k)));
@@ -68,20 +66,20 @@
   /* ---------- Building ---------- */
 
   Y.WORKS = [
-    { k: 'seats', t: 'Stadium', say: 'More seats, if you can fill them.' }, { k: 'tr', t: 'Training ground', say: 'Everybody improves faster.' },
-    { k: 'yo', t: 'Academy', say: 'Better youngsters every March.' }, { k: 'md', t: 'Medical room', say: 'Shorter injuries, and fewer.' },
-    { k: 'sc', t: 'Scouts', say: 'More men, sooner, with closer numbers.' }
+    { k: 'seats', t: 'Stadium', say: 'More money every match.' }, { k: 'tr', t: 'Training ground', say: 'Everybody improves faster.' },
+    { k: 'yo', t: 'Academy', say: 'Better boys every March.' }, { k: 'md', t: 'Medical room', say: 'Fewer, shorter injuries.' },
+    { k: 'sc', t: 'Scouts', say: 'More and better finds.' }
   ];
   /* The next step up: { to, cost, weeks } or null at the top. */
   Y.upgrade = function (q, k) {
     if (k === 'seats') { var add = q.fac.seats < 12000 ? 2000 : q.fac.seats < 25000 ? 3500 : 5000; return q.fac.seats >= 80000 ? null : { to: q.fac.seats + add, cost: W.round(add * (190 + q.fac.seats * 0.012)), weeks: 14 + Math.round(add / 500) }; }
     var n = q.fac[k]; return n >= 10 ? null : { to: n + 1, cost: W.round((k === 'md' || k === 'sc' ? 130000 : 190000) * Math.pow(1.42, n)), weeks: 8 + n * 2 };
   };
+  /* Why nothing can be started there now, or ''. */
+  Y.busy = function (q, k) { return !Y.upgrade(q, k) ? 'There is nothing left to build.' : q.works.some(function (x) { return x.k === k; }) ? 'The builders are already on it.' : q.works.length >= 2 ? 'Only two jobs can be under way at once.' : ''; };
   Y.build = function (w, c, k) {
     var q = w.clubs[c], u = Y.upgrade(q, k), mine = c === w.you.club;
-    if (!u) return 'There is nothing left to build.';
-    if (q.works.some(function (x) { return x.k === k; })) return 'The builders are already on it.';
-    if (q.works.length >= 2) return 'Only two jobs can be under way at once.';
+    if (Y.busy(q, k)) return Y.busy(q, k);
     if ((mine ? Y.pot(w) : Y.can(w, c)) < u.cost) return 'The club does not have the money.';
     if (mine) Y.spend(w, 'works', u.cost); else Y.book(w, c, 'works', -u.cost);
     q.works.push({ k: k, to: u.to, left: u.weeks, of: u.weeks });
@@ -136,7 +134,7 @@
       if (q.div < 0) Y.book(w, q.id, 'gate', Math.min(q.fac.seats, 7500 * exp((q.rep - 54) * 0.066) * 0.86) * Y.ticket(w, q) * 17 / 52 + 3e6 / 52);
       q.works = q.works.filter(function (x) { if (--x.left > 0) return true; q.fac[x.k] = x.to; if (q.id === w.you.club) done.push(x); return false; });
       // fans drift back to an even temper, and prices nudge them
-      q.mood = Math.round(clamp(q.mood + (58 - q.mood) * 0.02 + [0.35, 0, -0.45][q.price], 5, 99) * 10) / 10;
+      q.mood = Math.round(clamp(q.mood + (58 - q.mood) * 0.02, 5, 99) * 10) / 10;
       // computer clubs put spare money into bricks
       if (q.id !== w.you.club && w.day % 28 === 0 && !q.works.length && q.cash > Y.expect(w, q.id) * 0.22) {
         var k = r.pick(['tr', 'yo', 'md', 'seats']), u = Y.upgrade(q, k), cap = clamp(2 + (q.rep - 52) / 3.1, 1, 10);
@@ -351,9 +349,9 @@
     var you = w.you, q = W.mine(w), sp = you.spells[you.spells.length - 1];
     if (!q) return;
     if (sp && sp.to === null) { sp.to = w.day; sp.why = why; }
-    q.price = 1; q.plan = 'even'; q.hard = 1; q.spon = null; q.boss = Object.assign(W.person0(W.rng(w)), {}); q.boss = { f: q.boss.first, l: q.boss.last, on: w.day, hot: 0 };
+    q.spon = null; q.boss = Object.assign(W.person0(W.rng(w)), {}); q.boss = { f: q.boss.first, l: q.boss.last, on: w.day, hot: 0 };
     var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees;
-    W.squad(w, q.id).forEach(function (p) { delete p.due; p.vow = null; p.foc = ''; p.learn = null; p.sulk = 0; p.lift = 0; });
+    W.squad(w, q.id).forEach(function (p) { delete p.due; p.vow = null; p.sulk = 0; p.lift = 0; });
     w.deals = []; you.club = -1; you.goal = null; you.know = {}; you.eyes = []; you.trips = []; FL.Market.seek(w); delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
   };
   Y.join = function (w, c) {
@@ -364,7 +362,7 @@
     you.spells.push({ c: c, from: w.day, to: null, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, cups: 0 });
     you.eyes = []; you.trips = []; FL.Market.seek(w);
     q.fac.sc = Math.max(q.fac.sc, W.sc(w, c));      // a club that has come up in the world has better ones by now
-    q.xi = []; q.bench = []; q.take = { corner: 0, freekick: 0, penalty: 0 }; q.tac = FL.Tactics.create(q.tac.formation); q.boss = { f: you.f, l: you.l, on: w.day, hot: 0 }; q.price = 1; q.plan = 'even'; q.hard = 1;
+    q.xi = []; q.bench = []; q.take = { corner: 0, freekick: 0, penalty: 0 }; q.tac = FL.Tactics.create(q.tac.formation); q.boss = { f: you.f, l: you.l, on: w.day, hot: 0 };
     W.squad(w, c).forEach(function (p) { p.list = 0; p.talk = -99; p.want = ''; });
     var l = W.squad(w, c).filter(function (p) { return !p.loan && W.age(w, p) > 24; }).sort(function (a, b) { return b.per.pro + b.per.loy + b.r * 0.4 - (a.per.pro + a.per.loy + a.r * 0.4); });
     q.cap = l[0] ? l[0].id : 0;

@@ -1,56 +1,51 @@
-/* The club itself (ground, board, money, name and colours), training, and
-   the history book. */
+/* The club on one page: the board on a line, five things to build, and a line
+   for the money, the history book, and the name and colours. */
 (function (root) {
   'use strict';
-  var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, O = FL.Office;
+  var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, M = FL.Market, Y = FL.Money, O = FL.Office;
   function you() { return O.w.you.club; }
   function low(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
   function thousands(n) { return n.toLocaleString('en-GB'); }
 
-  /* ---------- Training ---------- */
-
-  function change(p) { var v = Math.round((p.r - (p.r0 || p.r)) * 10) / 10; return el('span.' + (v > 0.05 ? 'good' : v < -0.05 ? 'bad' : 'dim'), v > 0.05 ? '+' + v.toFixed(1) : v < -0.05 ? '\u2212' + (-v).toFixed(1) : '\u2013'); }
-  var DIFF = { k: 'diff', t: 'This season', say: 'How much his rating has changed since 1 July', num: true, v: function (p) { return p.r - (p.r0 || p.r); }, c: change };
-  O.COL.diff = DIFF;
-
-  O.page('training', 'Training', function (w, see) {
-    var c = you(), q = W.mine(w), men = W.squad(w, c), extra = [{ v: '', t: 'None' }].concat(FL.ATTRS.map(function (k) { return { v: k, t: O.LABEL[k] }; }));
-    var head = el('div.head', el('h1', 'Training'));
-    return el('div', head, el('div.cols.wide', el('div.options', UI.choice({ label: 'What you work on', list: P.PLANS, get: function () { return q.plan; }, set: function (v) { q.plan = v; O.keep(); } }), UI.choice({ label: 'How hard', list: P.HARD, get: function () { return q.hard; }, set: function (v) { q.hard = v; O.keep(); } })),
-      el('p.dim', 'Players improve fastest when they are young, play often and have room to grow. From about 30 the legs go first. The training ground is level ' + q.fac.tr + ' of 10.')),
-      UI.table({ key: 'train', cols: [O.COL.name, O.COL.pos, O.COL.age, O.COL.r, DIFF, O.COL.hope, O.COL.cond,
-        { k: 'foc', t: 'Extra work', v: function (p) { return p.foc; }, c: function (p) { return UI.select(p.pos === 'GK' ? extra : extra.filter(function (x) { return x.v !== 'keeping'; }), p.foc, function (v) { p.foc = v; O.keep(); }, 'Extra work for ' + p.l); } },
-        { k: 'lea', t: 'New position', v: function (p) { return p.learn ? p.learn.pos : ''; }, c: function (p) { return p.pos === 'GK' ? '' : UI.select(O.learn(p), p.learn ? p.learn.pos : '', function (v) { O.teach(p, v); O.paint(); }, 'New position for ' + p.l); } }], rows: men, sort: 'pos', open: function (p) { O.player(p.id); } }));
-  });
-
   /* ---------- The club ---------- */
 
-  O.works = works;
   function eyes(to) { var a = M.HANDS(to - 1), b = M.HANDS(to); return b > a ? 'They would bring you ' + b + ' men at a time, not ' + a + '.' : 'They would see more men in a week, and know them better.'; }
-  function works(w, q, only) {
-    var have = Y.pot(w);
-    return el('div.cards.two', Y.WORKS.filter(function (x) { return !only || x.k === only; }).map(function (x) {
-      var u = Y.upgrade(q, x.k), on = q.works.filter(function (z) { return z.k === x.k; })[0], now = x.k === 'seats' ? thousands(q.fac.seats) + ' seats' : 'Level ' + q.fac[x.k] + ' of 10';
-      return el('section.card', el('header', el('strong', x.t), el('span', now)), el('p.dim', x.say), on ? [el('p', (x.k === 'sc' ? 'Taking on people for ' : 'Building ') + (x.k === 'seats' ? thousands(on.to) + ' seats' : 'level ' + on.to) + '. ' + UI.count(on.left, 'week') + ' to go.'), UI.bar((1 - on.left / on.of) * 100, 'mid')] : u ? el('div.actions', el('button.small', { onclick: function () {
-        UI.ask({ title: x.t, text: (x.k === 'seats' ? 'From ' + thousands(q.fac.seats) + ' seats to ' + thousands(u.to) : 'From level ' + q.fac[x.k] + ' to level ' + u.to) + ' for ' + UI.money(u.cost) + '. It takes ' + u.weeks + ' weeks.' + (x.k === 'sc' ? ' ' + eyes(u.to) : '') + '\nYou have ' + UI.money(have) + ' to spend' + (have < u.cost ? '. That is ' + UI.money(u.cost - have) + ' too little.' : ', and would have ' + UI.money(have - u.cost) + ' left.'), options: [{ t: 'Not now', v: 0, back: true }, { t: x.k === 'sc' ? 'Take them on' : 'Build it', v: 1, primary: true, off: have < u.cost }] }, function (y) { if (!y) return; var no = Y.build(w, q.id, x.k); if (no) UI.toast(no); O.fresh(); });
-      } }, only ? 'Build level ' + u.to : UI.money(u.cost) + ', ' + u.weeks + ' weeks', only ? el('small', UI.money(u.cost) + ', ' + u.weeks + ' weeks') : null)) : el('p.dim', 'As good as it gets.'));
-    }));
-  }
+  function doing(x, on) { return (x.k === 'sc' ? 'Taking on people for ' : 'Building ') + (x.k === 'seats' ? thousands(on.to) + ' seats' : 'level ' + on.to) + '. ' + UI.count(on.left, 'week') + ' to go.'; }
+  /* One thing to build: how good it is, and what the next step costs. */
+  O.upgrade = function (k) {
+    var w = O.w, q = W.mine(w), x = Y.WORKS.filter(function (z) { return z.k === k; })[0], u = Y.upgrade(q, k), on = q.works.filter(function (z) { return z.k === k; })[0], pips = [], i;
+    for (i = 1; i <= 10; i++) pips.push(el('i' + (i <= q.fac[k] ? '.on' : on && i === on.to ? '.next' : '')));
+    return el('button.up.' + k + (u && !on && u.cost <= Y.pot(w) ? '.can' : ''), { onclick: function () { O.build(k); }, 'data-key': 'up-' + k }, el('strong', x.t), k === 'seats' ? el('span.many', thousands(q.fac.seats) + ' seats') : el('span.pips', { role: 'img', 'aria-label': 'Level ' + q.fac[k] + ' of 10' }, pips),
+      el('small.dim', x.say), el('b.cost', on ? UI.count(on.left, 'week') + ' to go' : u ? UI.money(u.cost) : 'As good as it gets'));
+  };
+  O.build = function (k) {
+    var w = O.w, x = Y.WORKS.filter(function (z) { return z.k === k; })[0], q, u, on, have, no;
+    function look() { q = W.mine(w); u = Y.upgrade(q, k); on = q.works.filter(function (z) { return z.k === k; })[0]; have = Y.pot(w); no = Y.busy(q, k); }
+    O.sheet(x.t, function () {
+      look();
+      return [k === 'seats' ? el('div.view', FL.grounds(W.club(w, q.id), q, 2)) : null,
+        on ? el('div', el('p', doing(x, on)), UI.bar((1 - on.left / on.of) * 100, 'mid')) : !u ? el('p', 'As good as it gets.') : el('div',
+          el('p', (k === 'seats' ? 'From ' + thousands(q.fac.seats) + ' seats to ' + thousands(u.to) : 'From level ' + q.fac[k] + ' of 10 to level ' + u.to) + '. It takes ' + u.weeks + ' weeks.' + (k === 'sc' ? ' ' + eyes(u.to) : ' ' + x.say)),
+          no ? el('p.warn', no) : el('p.' + (have < u.cost ? 'bad' : 'dim'), 'It costs ' + UI.money(u.cost) + '. You have ' + UI.money(have) + ' to spend' + (have < u.cost ? '. That is ' + UI.money(u.cost - have) + ' too little.' : ', and would have ' + UI.money(have - u.cost) + ' left.')))];
+    }, function () {
+      look();
+      return [on || !u ? null : el('button.primary', { 'data-first': true, 'data-key': 'build', disabled: !!no || have < u.cost, onclick: function () { var e = Y.build(w, q.id, k); if (e) { UI.toast(e); return; } UI.close(); UI.toast(k === 'sc' ? 'They start in ' + UI.count(u.weeks, 'week') + '.' : 'The builders start today.'); O.fresh(); } }, k === 'sc' ? 'Take them on' : 'Build it', el('small', UI.money(u.cost))), O.back(on || !u ? 'Close' : 'Not now')];
+    }, '.build');
+  };
   function fans(v) { return v >= 78 ? 'Singing' : v >= 63 ? 'Happy' : v >= 48 ? 'Content' : v >= 34 ? 'Grumbling' : 'Angry'; }
 
-  function board(w, q) {
-    var g = w.you.goal, at = C.place(w, q.id), on = w.fx.some(function (f) { return f.c === 'L' + q.div && f.s; }), cup = C.cupRun(w, q.id), v = w.you.conf;
-    return O.panel('The board', [el('div.confidence', el('strong.' + UI.tone(v, 62, 30), Y.word(v)), UI.bar(v, UI.tone(v, 62, 30))), O.facts([['Your target', g ? g.t : 'Not set yet'], on && g ? ['Where you are', el('span.' + (at <= g.place ? 'good' : 'bad'), UI.nth(at))] : null, g ? ['In the cup', 'They would like ' + (g.cup > 2 ? 'the last eight' : g.cup > 1 ? 'the last sixteen' : 'a win or two') + (on ? '. ' + cup.t : '')] : null, ['The fans', el('span.' + UI.tone(q.mood, 63, 34), fans(q.mood))], ['Here since', W.when(w.you.since, true)]]),
-      el('p.dim', 'Results against expectation move them most. More debt than the bank allows worries them every week.')]);
-  }
-  function gate(w, q) {
-    var f = w.fx.filter(function (x) { return !x.s && x.h === q.id && !x.n && x.c !== 'FR'; })[0];
-    return O.panel('Tickets', [UI.choice({ label: 'Price', list: Y.PRICES.map(function (p) { var o = q.price, t; q.price = p.v; t = Y.ticket(w, q); q.price = o; return { v: p.v, t: p.t + ', \u00a3' + t.toFixed(2), say: p.say }; }), get: function () { return q.price; }, set: function (v) { q.price = v; O.fresh(); } }), f ? el('p.dim', 'About ' + thousands(Math.round(Y.crowd(w, f, 0) / 100) * 100) + ' expected for ' + W.name(w, f.a) + ' on ' + W.when(f.d) + ', in a ground that holds ' + thousands(q.fac.seats) + '.') : null]);
-  }
+  /* What they think of you, and what they asked for. */
+  O.board = function () {
+    O.sheet('The board', function () {
+      var w = O.w, q = W.mine(w), g = w.you.goal, at = C.place(w, q.id), on = O.begun(q.div), cup = C.cupRun(w, q.id), v = w.you.conf;
+      return [el('div.confidence', el('strong.' + UI.tone(v, 62, 30), Y.word(v)), UI.bar(v, UI.tone(v, 62, 30))), O.facts([['Your target', g ? g.t : 'Not set yet'], on && g ? ['Where you are', el('span.' + (at <= g.place ? 'good' : 'bad'), UI.nth(at))] : null, g ? ['In the cup', 'They would like ' + (g.cup > 2 ? 'the last eight' : g.cup > 1 ? 'the last sixteen' : 'a win or two') + (on ? '. ' + cup.t : '')] : null, ['The fans', el('span.' + UI.tone(q.mood, 63, 34), fans(q.mood))], ['Here since', W.when(w.you.since, true)]]),
+        el('p.dim', 'Results against expectation move them most. More debt than the bank allows worries them every week.')];
+    }, [O.back()]);
+  };
 
   /* Who is on the shirts and what they pay. */
   function shirts(q) {
-    var s = q.spon; if (!s) return O.panel('Shirt sponsor', el('p.dim', 'Nobody yet. Their offers are among your messages.'));
+    var s = q.spon; if (!s) return O.panel('Shirt sponsor', el('p.dim', 'Nobody yet. Their offers are on Home.'));
     return O.panel('Shirt sponsor', O.facts([['On the shirts', s.n], ['Every match', UI.money(s.per)], s.win ? ['Every win', '+' + UI.money(s.win) + ' to spend'] : null, s.end ? ['Finish ' + UI.nth(s.at) + (s.at > 1 ? ' or better' : ''), '+' + UI.money(s.end) + ' to spend'] : null, ['Until', s.yrs > 1 ? UI.count(s.yrs, 'season') + ' from now' : 'the end of this season']]));
   }
   function money(w, q) {
@@ -60,7 +55,7 @@
       el('div.sidecol', O.panel('What you can spend', [el('p.tospend', el('b', UI.money(Y.pot(w))), ' to spend'),
         el('p', 'It pays for players, contracts, buildings and scouting trips. A man costs his fee and a year of his wages.'), el('p.dim', 'The board decide it every July. Selling a man adds to it, and so can your sponsor.' + (held ? ' They would allow ' + UI.money(held) + ', but the club cannot pay that much today. It grows as money comes in.' : '')),
         O.facts([['In the bank', el('span' + (q.cash < -Y.credit(w, q.id) ? '.bad' : ''), UI.money(q.cash))], ['Wages', UI.money(bill) + ' a week']])]),
-        owe.length || due.length ? O.panel('Still to pay and be paid', el('ul.notes', owe.map(function (o) { return line(o, true); }), due.map(function (o) { return line(o, false); }))) : null, shirts(q), gate(w, q)));
+        owe.length || due.length ? O.panel('Still to pay and be paid', el('ul.notes', owe.map(function (o) { return line(o, true); }), due.map(function (o) { return line(o, false); }))) : null, shirts(q)));
   }
 
   var STYLES = [{ v: 'plain', t: 'Plain' }, { v: 'stripes', t: 'Stripes' }, { v: 'hoops', t: 'Hoops' }, { v: 'halves', t: 'Halves' }, { v: 'sash', t: 'Sash' }];
@@ -80,11 +75,17 @@
       } }, 'Save'), q.edit ? el('button', { onclick: function () { delete q.edit; O.fresh(); UI.toast('Back to how it was.'); } }, 'Put it back as it was') : null)]));
   }
 
-  O.page('club', 'Club', function (w, see) {
-    var q = W.mine(w), c = W.club(w, q.id), tab = see.tab || 'ground';
-    return el('div', el('div.head', el('h1', c.name), el('p.dim', c.nick + ', ' + c.ground)), UI.pick([{ v: 'ground', t: 'Ground and board' }, { v: 'money', t: 'Money' }, { v: 'name', t: 'Name and colours' }], tab, function (v) { O.set('tab', v); }),
-      tab === 'money' ? money(w, q) : tab === 'name' ? identity(w, q) : el('div.split.even', el('div', el('div.view.big', FL.grounds(c, q, 3)), el('h2.gap', 'Build'), works(w, q)), el('div.sidecol', board(w, q), gate(w, q), shirts(q))));
-  });
+  O.page('club', 'Club', function (w) {
+    var q = W.mine(w), c = q && W.club(w, q.id), g = w.you.goal, at, v = w.you.conf, past = O.line('History', '', function () { O.go('history'); }, 'history'), saves = O.line('Saves and options', '', O.menu, 'menu');
+    if (!q) return el('div', el('h1', 'Club'), el('div.front', el('div.lines', past, saves)));
+    at = C.place(w, q.id);
+    return el('div', el('div.head', el('h1', c.name), el('p.dim', c.nick + ', ' + c.ground)), el('div.front',
+      el('div', el('button.line.boardline', { onclick: O.board, 'data-key': 'line-board' }, el('span', 'The board: ', el('span.' + UI.tone(v, 62, 30), low(Y.word(v))), el('small.dim', (g ? g.t : 'No target yet') + (g && O.begun(q.div) ? '. You are ' + UI.nth(at) + '.' : '.'))), el('b', '\u203a')),
+        el('p.tospend', el('b', UI.money(Y.pot(w))), ' to spend'), el('div.ups', Y.WORKS.map(function (x) { return O.upgrade(x.k); }))),
+      el('div', el('div.view.wideonly', FL.grounds(c, q)), el('div.lines', O.line('Money and sponsor', q.cash < -Y.credit(w, q.id) ? el('b.bad', 'Too much debt') : '', function () { O.go('money'); }, 'money'), past, O.line('Name and colours', '', function () { O.go('identity'); }, 'identity'), saves))));
+  }, false);
+  O.page('money', 'Money and sponsor', function (w) { return money(w, W.mine(w)); });
+  O.page('identity', 'Name and colours', function (w) { return identity(w, W.mine(w)); });
 
   /* ---------- History ---------- */
 
@@ -113,6 +114,6 @@
   }
   O.page('history', 'History', function (w, see) {
     var tab = see.tab || 'you';
-    return el('div', el('div.head', el('h1', 'History')), UI.pick([{ v: 'you', t: 'You' }, { v: 'seasons', t: 'Seasons' }, { v: 'rec', t: 'Records' }], tab, function (v) { O.set('tab', v); }), tab === 'you' ? profile(w) : tab === 'seasons' ? seasons(w) : records(w));
+    return el('div', UI.pick([{ v: 'you', t: 'You' }, { v: 'seasons', t: 'Seasons' }, { v: 'rec', t: 'Records' }], tab, function (v) { O.set('tab', v); }), tab === 'you' ? profile(w) : tab === 'seasons' ? seasons(w) : records(w));
   }, false);
 })(typeof window !== 'undefined' ? window : globalThis);

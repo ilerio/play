@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 5;
+  W.VERSION = 6;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 
@@ -114,7 +114,7 @@
       id: w.nid++, f: n.first, l: n.last, nat: o.nation, born: w.day - o.age * W.YEAR - r.int(0, W.YEAR - 1), pos: o.pos, alt: r.chance(0.34) ? r.pick(ALT[o.pos]) : '', a: a, r: 0, pot: 0,
       look: FL.makeLook(r), per: { amb: r.int(1, 20), loy: r.int(1, 20), pro: clamp(Math.round(11 + r.gauss() * 4), 1, 20), tmp: r.int(1, 20) },
       club: o.club === undefined ? -1 : o.club, loan: null, wage: 0, until: 0, rel: 0, role: 2, mor: 60, form: 0, cond: 100, inj: null, ban: 0, yel: 0,
-      num: 0, play: 0.4, foc: '', learn: null, list: 0, want: '', vow: null, sulk: 0, lift: 0, talk: -99, sell: null, came: w.day, paid: 0, st: W.blank(), hist: []
+      num: 0, play: 0.4, list: 0, want: '', vow: null, sulk: 0, lift: 0, talk: -99, sell: null, came: w.day, paid: 0, st: W.blank(), hist: []
     };
     p.r0 = W.rate(p);          // where he stood on 1 July
     p.pot = Math.round(clamp(o.pot !== undefined ? Math.max(o.pot, p.r) : p.r + up, p.r, 97) * 10) / 10;
@@ -226,7 +226,7 @@
     for (i = 0; i < FL.CLUBS.length; i++) {
       c = FL.CLUBS[i]; n = W.person0(r);
       w.clubs.push({
-        id: i, div: c.division, rep: c.level, base: c.level, cash: 0, mood: 60, price: 1, tac: FL.Tactics.forStyle(c.style, c.formation), xi: [], bench: [], take: { corner: 0, freekick: 0, penalty: 0 }, cap: 0,
+        id: i, div: c.division, rep: c.level, base: c.level, cash: 0, mood: 60, tac: FL.Tactics.forStyle(c.style, c.formation), xi: [], bench: [], take: { corner: 0, freekick: 0, penalty: 0 }, cap: 0,
         fac: { seats: Math.round(7500 * Math.exp((c.level - 54) * 0.066) / 500) * 500, tr: clamp(Math.round(1 + (c.level - 52) / 3.6 + r.gauss() * 0.7), 1, 9), yo: clamp(Math.round(1 + (c.level - 52) / 3.8 + r.gauss() * 1.2), 1, 9), md: clamp(Math.round(1 + (c.level - 52) / 4 + r.gauss() * 0.8), 1, 9) },
         works: [], book: {}, last: null, spon: null, fees: 0, bill: 0, run: [], boss: { f: n.first, l: n.last, on: 0, hot: 0 }, plan: 'even', hard: 1
       });

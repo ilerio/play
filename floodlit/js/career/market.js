@@ -180,6 +180,15 @@
     return '';
   };
 
+  /* Your men whose contracts end this June, the best first. */
+  M.ending = function (w) { var s = W.season(w); return W.squad(w, w.you.club).filter(function (p) { return !p.loan && p.until === s; }).sort(function (a, b) { return b.r - a.r || a.id - b.id; }); };
+  /* All of them again: { men: who would sign, no: who would not, all: what it costs }. */
+  M.again = function (w) {
+    var x = { men: [], no: [], all: 0 };
+    M.ending(w).forEach(function (p) { if (M.wont(w, p)) x.no.push(p); else { x.men.push(p); x.all += M.price(w, p).all; } });
+    return x;
+  };
+
   /* Borrowing him until the end of June: { share: of his wages that you pay,
      all: what that comes to, no: why his club will not, or '' }. */
   M.loan = function (w, p) {

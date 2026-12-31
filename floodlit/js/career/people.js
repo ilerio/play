@@ -11,14 +11,6 @@
     { t: 'Key man', say: 'Plays whenever he is fit.', need: 0.80 }, { t: 'First team', say: 'Starts most weeks.', need: 0.60 }, { t: 'In and out', say: 'Shares a place.', need: 0.34 },
     { t: 'Cover', say: 'Steps in when needed.', need: 0.10 }, { t: 'For the future', say: 'Learning. No promises yet.', need: 0 }
   ];
-  P.PLANS = [
-    { v: 'even', t: 'Bit of everything', say: 'Everybody improves at what suits him.', up: {} },
-    { v: 'fit', t: 'Running', say: 'Pace, stamina and strength.', up: { pace: 2.4, stamina: 3, strength: 2.4 } },
-    { v: 'att', t: 'Attacking', say: 'Shooting, dribbling and passing.', up: { shooting: 2.4, dribbling: 2.4, passing: 1.8 } },
-    { v: 'def', t: 'Defending', say: 'Tackling, positioning and heading.', up: { tackling: 2.4, positioning: 2.4, heading: 2, keeping: 1.4 } },
-    { v: 'rest', t: 'Rest', say: 'Legs come back quicker. Nobody improves much.', up: {} }
-  ];
-  P.HARD = [{ v: 0, t: 'Light', say: 'Slower progress, fewer knocks.' }, { v: 1, t: 'Normal', say: 'A sensible week.' }, { v: 2, t: 'Hard', say: 'Faster progress, tired legs and more knocks.' }];
 
   /* ---------- Fit to play? ---------- */
 
@@ -34,14 +26,12 @@
   /* ---------- Every day ---------- */
 
   P.daily = function (w) {
-    var id, p, c, k, news = [];
+    var id, p, k, news = [];
     for (id in w.players) {
       p = w.players[id];
       if (p.inj && w.day >= p.inj.until) { if (p.club === w.you.club && !p.kid) news.push({ p: p, n: p.inj.n }); p.inj = null; p.cond = Math.min(p.cond, 74); }
       if (p.cond < 100) {
-        c = p.club >= 0 ? w.clubs[p.club] : null;
         k = 0.75 + 0.005 * p.a.stamina - (w.day - p.born > 32 * W.YEAR ? 0.12 : 0);
-        if (c) k *= c.plan === 'rest' ? 1.25 : c.hard === 2 ? 0.86 : c.hard === 0 ? 1.08 : 1;
         p.cond = Math.min(100, Math.round((p.cond + ((100 - p.cond) * 0.125 + 1.4) * k) * 10) / 10);
       }
     }
@@ -49,6 +39,9 @@
   };
 
   /* ---------- Training and growing ---------- */
+
+  /* The coaches see to the training. How good the training ground is, how much
+     a man plays and how old he is decide how fast he comes on. */
 
   // how fast a man fills out towards what he could be
   function pace(age) { return age < 19 ? 1.15 : age < 22 ? 1 : age < 24 ? 0.78 : age < 26 ? 0.5 : age < 28 ? 0.25 : 0.08; }
@@ -65,21 +58,14 @@
   }
 
   P.grow = function (w, p) {
-    var c = p.club >= 0 ? w.clubs[p.club] : null, age = (w.day - p.born) / W.YEAR, yrs = age - (p.pos === 'GK' ? 3 : 0), up = p.pot - p.r, d = 0, plan, parts, k, n;
+    var c = p.club >= 0 ? w.clubs[p.club] : null, age = (w.day - p.born) / W.YEAR, yrs = age - (p.pos === 'GK' ? 3 : 0), up = p.pot - p.r, d = 0, n;
     if (up > 0 && yrs < 31) {
       d = up * 0.0098 * pace(yrs) * (0.5 + 0.85 * Math.min(1, p.play)) * (c ? 0.80 + 0.042 * c.fac.tr : 0.5) * (0.68 + 0.03 * p.per.pro) * (p.kid && c ? 0.86 + 0.03 * c.fac.yo : 1);
-      if (c) d *= c.plan === 'rest' ? 0.25 : [0.78, 1, 1.18][c.hard];
       if (p.inj) d *= 0.25;
-      plan = null; if (c) for (k = 0; k < P.PLANS.length; k++) if (P.PLANS[k].v === c.plan) plan = P.PLANS[k];
-      parts = Object.assign({}, plan ? plan.up : null);
-      if (p.foc) { parts[p.foc] = (parts[p.foc] || 1) * 3.2; if (!FL.NEEDS[p.pos][p.foc]) d *= 0.88; }
-      if (p.learn) d *= 0.8;
-      shift(p, d, parts, true);
+      shift(p, d, {}, true);
     }
     n = Math.floor(yrs) - 30;
     if (n >= 0) shift(p, -SLIDE[Math.min(6, n)] * (1.28 - 0.022 * p.per.pro) * (0.85 + 0.0025 * p.r), AGEING, true);
-    if (p.learn && !p.inj && --p.learn.n <= 0) { p.alt = p.learn.pos; p.learn = null; return 'learnt'; }
-    return '';
   };
 
   /* ---------- Moods ---------- */
@@ -117,17 +103,16 @@
 
   /* Returns things worth telling you about your own men. */
   P.weekly = function (w) {
-    var r = W.rng(w), id, p, c, out = [], g;
+    var r = W.rng(w), id, p, c, out = [];
     for (id in w.players) {
       p = w.players[id]; c = p.club >= 0 ? w.clubs[p.club] : null;
-      g = P.grow(w, p);
-      if (g && p.club === w.you.club) out.push({ k: 'learnt', p: p });
+      P.grow(w, p);
       if (!c) { p.play *= 0.96; continue; }
       if (!p.kid) P.settle(w, r, p); else p.mor = 60;
       if (p.l5w === w.day) continue;
       p.form = Math.abs(p.form) < 0.06 ? 0 : Math.round(p.form * 94) / 100;
       // a knock in training
-      if (!p.inj && r.chance(0.0016 * [0.6, 1, 1.9][c.hard] * (c.plan === 'rest' ? 0.3 : 1) * (1.6 - p.cond / 100) * (1.15 - c.fac.md * 0.04))) {
+      if (!p.inj && r.chance(0.0016 * (1.6 - p.cond / 100) * (1.15 - c.fac.md * 0.04))) {
         var k = r.pick([['Tight calf', 5, 12], ['Sore groin', 6, 16], ['Rolled ankle', 6, 18], ['Hamstring twinge', 9, 24], ['Bad back', 5, 14]]);
         P.hurt(w, p, k[0], r.int(k[1], k[2]));
         if (p.club === w.you.club && !p.kid) out.push({ k: 'hurt', p: p });

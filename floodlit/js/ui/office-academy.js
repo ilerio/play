@@ -105,21 +105,21 @@
 
   O.page('academy', 'Academy', function (w) {
     var c = w.you.club, q = W.mine(w), kids = best(W.kids(w, c)), finds = V.finds(w).slice().sort(function (a, b) { return V.mid(w, b) - V.mid(w, a); }), g = P.chances(w, c), tile = function (t, v, say) { return el('div.tile', el('span', t), el('b', v), say ? el('small', say) : null); };
-    return el('div', el('div.head', el('h1', 'Academy')),
+    return el('div',
       el('div.tiles', tile('Next boys', UI.count(soon(w), 'day')), tile('A star among them', odds(w, q)), tile('Academy level', q.fac.yo + ' of 10')),
       out(w), finds.length ? [el('h2.gap', 'Found by your scouts'), el('div.cards.boys', finds.map(function (f) { return found(w, f); }))] : null,
       el('h2.gap', kids.length ? 'Your boys' : 'No boys at the moment'), kids.length ? el('div.cards.boys', kids.map(function (p) { return card(w, p); })) : el('p.dim', 'They arrive every March and stay until they turn 19.'),
       el('div.split.even.gap', O.panel('Find better boys', [
         el('div.options', UI.choice({ label: 'Search', list: P.YOUTH.map(function (x) { return { v: x.v, t: x.t, say: x.cost ? x.say + ' ' + UI.money(P.youthCost(w, q, x.v)) + ' a week.' : x.say }; }), get: function () { return q.yth || 0; }, set: function (v) { q.yth = v; O.fresh(); } }), UI.choice({ label: 'Mostly', list: P.LOOK, get: function () { return q.ylook || ''; }, set: function (v) { q.ylook = v; O.keep(); } })),
         O.facts([['Its name', el('span.' + UI.tone((q.yname || 0) * 100, 45, 20), P.fame(q))], ['Games your under-22s get', ['Hardly any', 'A few', 'Plenty'][g < 0.25 ? 0 : g < 0.7 ? 1 : 2]]]),
-        el('p.dim', 'Play your youngsters and good boys want to come. That costs nothing. The search counts for as long as you have been paying for it.')]), O.works(w, q, 'yo')),
+        el('p.dim', 'Play your youngsters and good boys want to come. That costs nothing. The search counts for as long as you have been paying for it.')]), el('div', O.upgrade('yo'))),
       grads(w));
   });
 
-  /* The best of them on the front page. */
+  /* The best of them, on a line of Home. */
   O.youth = function (w) {
     if (w.you.club < 0) return null;
-    var p = best(W.kids(w, w.you.club))[0], v = p && verdict(w, p), n = V.finds(w).length, open = function () { O.go('academy'); };
-    return O.panel('Academy', [n ? el('button.waiting', { onclick: open, 'data-key': 'waiting' }, UI.count(n, 'boy') + ' found by your scouts ' + (n > 1 ? 'are' : 'is') + ' waiting for an answer.') : null, el('button.prospect', { onclick: open, 'data-key': 'prospect' }, p ? [face(w, p, 48), el('span', el('strong', W.full(p)), el('small', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + '. Could reach ' + O.span(M.promise(w, p)) + '.'), el('b.verdict.' + v[1], v[0]))] : el('span', el('small', 'No boys at the moment. The next ones come in ' + UI.count(soon(w), 'day') + '.')))], el('button.small', { onclick: open, 'data-key': 'toacademy' }, 'See all'), 'soon');
+    var p = best(W.kids(w, w.you.club))[0], v = p && verdict(w, p), n = V.finds(w).length;
+    return el('button.line.prospect', { onclick: function () { O.go('academy'); }, 'data-key': 'prospect' }, p ? face(w, p, 48) : null, el('span', p ? W.full(p) : 'Academy', el('small.dim', p ? FL.POS_NAME[p.pos] + ' in the academy, ' + W.age(w, p) : 'The next boys come in ' + UI.count(soon(w), 'day') + '.'), p ? el('small.verdict.' + v[1], v[0]) : null), n ? el('span.value', el('b.lampy', n + ' found')) : null, el('b', '\u203a'));
   };
 })(typeof window !== 'undefined' ? window : globalThis);

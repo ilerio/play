@@ -8,9 +8,9 @@
   'use strict';
   var FL = root.FL = root.FL || {};
   var UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, S = FL.Saves;
-  var O = FL.Office = { w: null, slot: 0, at: 'home', see: {}, pages: {}, order: [], busy: false, node: null };
+  var O = FL.Office = { w: null, slot: 0, at: 'home', see: {}, pages: {}, busy: false, node: null };
 
-  O.page = function (name, title, draw, needs) { O.pages[name] = { t: title, draw: draw, job: needs !== false }; O.order.push(name); };
+  O.page = function (name, title, draw, needs) { O.pages[name] = { t: title, draw: draw, job: needs !== false }; };
 
   /* ---------- Small things shared by every screen ---------- */
 
@@ -33,6 +33,8 @@
   O.begun = function (d) { return O.w.fx.some(function (f) { return f.c === 'L' + d && f.s; }); };
   O.where = function (c, short) { var q = O.w.clubs[c], n = q.div < 0 ? '' : C.SHORT['L' + q.div]; return q.div < 0 ? FL.CLUBS[c].nation : O.begun(q.div) ? (short ? n.split(' ')[0] : n) + ', ' + UI.nth(C.place(O.w, c)) : n; };
   O.runOf = function (c) { return O.w.clubs[c].run.map(function (v) { return v > 0 ? 'W' : v < 0 ? 'L' : 'D'; }); };
+  /* A line that leads to a page of its own, with a word on what is there. */
+  O.line = function (t, v, go, key) { return el('button.line', { onclick: go, 'data-key': 'line-' + key }, el('span', t), v ? el('span.value', v) : null, el('b', '\u203a')); };
   O.panel = function (title, body, more, cls) { return el('section.panel' + (cls ? '.' + cls : ''), el('header', el('h2', title), more || null), body); };
   O.fact = function (k, v) { return el('div.fact', el('dt', k), el('dd', v)); };
   O.facts = function (l) { return el('dl.facts', l.map(function (q) { return q ? O.fact(q[0], q[1]) : null; })); };
@@ -143,7 +145,7 @@
   function top() {
     var w = O.w, c = w.you.club, q = W.mine(w), k = c >= 0 && W.club(w, c);
     return el('header.topbar',
-      el('button.badge', { style: c >= 0 ? 'background:' + k.kit.shirt + ';color:' + shade(k.kit.shirt) : '', onclick: function () { O.go(c >= 0 ? 'club' : 'home'); }, 'data-key': 'badge' }, c >= 0 ? FL.crest(k, 44) : null, el('span', el('strong', c >= 0 ? k.name : w.you.f + ' ' + w.you.l), el('small', c >= 0 ? O.where(c) : 'Out of work'))),
+      el('button.badge', { style: c >= 0 ? 'background:' + k.kit.shirt + ';color:' + shade(k.kit.shirt) : '', onclick: function () { O.go('club'); }, 'data-key': 'badge' }, c >= 0 ? FL.crest(k, 44) : null, el('span', el('strong', c >= 0 ? k.name : w.you.f + ' ' + w.you.l), el('small', c >= 0 ? O.where(c) : 'Out of work'))),
       el('div.when', O.clock(), el('small', O.ahead())),
       c >= 0 ? el('dl.purse', el('div', el('dt', 'To spend'), el('dd', UI.money(Y.pot(w))))) : el('div.purse'),
       UI.narrow() ? null : go(''));
@@ -154,24 +156,26 @@
     return el('button.go' + (f && f.d === w.day && !N.must(w).length ? '.now' : ''), { onclick: O.next, 'data-key': 'go', 'data-first': true }, el('span', O.nextWord()), what ? el('small', what) : null);
   }
 
-  /* A phone's menu: five places along the bottom, where a thumb reaches. A
-     place with more than one page has them as tabs at the top. A hub has a front
-     page with a line for each of the others, and always opens there. */
-  var PLACES = [{ t: 'Home', p: ['home'] }, { t: 'Team', p: ['squad', 'tactics'] }, { t: 'Matches', p: ['matches'] }, { t: 'Transfers', p: ['market', 'academy'], hub: true }, { t: 'Club', p: ['club', 'training', 'history'] }];
+  /* The menu: four places, along the bottom on a phone, where a thumb reaches.
+     The team has its pages as tabs at the top. The others are hubs: a front page
+     with a line for each page behind it, and that is where they always open. */
+  var PLACES = [{ t: 'Home', p: ['home', 'matches', 'news'], hub: true }, { t: 'Team', p: ['squad', 'tactics'] }, { t: 'Transfers', p: ['market', 'academy'], hub: true }, { t: 'Club', p: ['club', 'money', 'history', 'identity'], hub: true }];
   function shut(n) { return O.pages[n].job && O.w.you.club < 0; }
-  function places(un) {
+  function places() {
+    var un = O.w.news.filter(function (m) { return O.waiting(O.w, m); }).length;
     return el('nav.rail', { 'aria-label': 'Office' }, PLACES.map(function (q) {
       var on = q.p.indexOf(O.at) >= 0, open = q.p.filter(function (n) { return !shut(n); });
       if (on) q.last = q.hub ? q.p[0] : O.at;
-      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un > 99 ? '99+' : un) : q.t === 'Transfers' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
-    }));
+      return el('button' + (on ? '.on' : ''), { onclick: function () { O.go(on || open.indexOf(q.last) < 0 ? open[0] : q.last); }, 'data-key': 'nav-' + q.t, disabled: !open.length, 'aria-current': on ? 'page' : undefined }, q.t, q.t === 'Home' && un ? el('b', un) : q.t === 'Transfers' && O.newBoys(O.w) ? el('b', O.newBoys(O.w)) : null);
+    }), UI.narrow() ? null : el('button.quiet', { onclick: O.menu, 'data-back': true, 'data-key': 'menu' }, 'Menu'));
   }
+  /* Over the page: the tabs of its place, or on a page behind a hub the way
+     back and where you are. */
   function within() {
-    var q = PLACES.filter(function (x) { return x.p.indexOf(O.at) >= 0; })[0], l;
-    if (!q || q.p.length < 2) return null;
-    if (q.hub) { l = O.trade(); return l && el('div.within', l); }
-    l = q.p.filter(function (n) { return !shut(n); }).map(function (n) { return { v: n, t: O.pages[n].t }; }); if (q.t === 'Club') l.push({ v: '', t: 'Menu' });
-    return el('div.within', UI.tabs(l, O.at, function (n) { if (n) O.go(n); else O.menu(); }, q.t));
+    var q = PLACES.filter(function (x) { return x.p.indexOf(O.at) >= 0; })[0], t;
+    if (!q.hub) return el('div.within', UI.tabs(q.p.map(function (n) { return { v: n, t: O.pages[n].t }; }), O.at, function (n) { O.go(n); }, q.t));
+    t = O.at !== q.p[0] ? O.pages[O.at].t : O.at === 'market' ? O.part() : '';
+    return t ? el('div.within', el('div.from', el('button', { onclick: function () { O.go(q.p[0]); }, 'data-key': 'back-' + q.p[0] }, '\u2039 ' + q.t), el('h1', t))) : null;
   }
 
   O.paint = function () {
@@ -180,13 +184,13 @@
     UI.redraw(O.node, draw, function () { return moved ? O.node.querySelector('.rail .on') : null; });
   };
   function draw() {
-    var w = O.w, old = O.node.querySelector('.page'), y = old && O.shown === O.at ? old.scrollTop : 0, page, n, un = w.news.filter(function (m) { return O.waiting(w, m); }).length;
+    var w = O.w, old = O.node.querySelector('.page'), y = old && O.shown === O.at ? old.scrollTop : 0, page, n;
     if (O.pages[O.at].job && w.you.club < 0) O.at = 'home';
     var slim = UI.narrow();
     UI.clear(O.node); O.node.classList.toggle('phone', slim);
-    O.node.append(top(), slim ? places(un) : el('nav.rail', { 'aria-label': 'Office' }, O.order.map(function (n) { var q = O.pages[n]; return el('button' + (O.at === n ? '.on' : ''), { onclick: function () { O.go(n); }, 'data-key': 'nav-' + n, disabled: q.job && w.you.club < 0, 'aria-current': O.at === n ? 'page' : undefined }, q.t, n === 'home' && un ? el('b', un > 99 ? '99+' : un) : n === 'academy' && O.newBoys(w) ? el('b', O.newBoys(w)) : null); }), el('button.quiet', { onclick: O.menu, 'data-back': true, 'data-key': 'menu' }, 'Menu')),
-      page = el('main.page.' + O.at));
-    if (slim) { O.node.insertBefore(go(O.ahead()), O.node.querySelector('.rail')); page.append(within() || ''); }
+    O.node.append(top(), places(), page = el('main.page.' + O.at));
+    if (slim) O.node.insertBefore(go(O.ahead()), O.node.querySelector('.rail'));
+    page.append(within() || '');
     page.append(O.pages[O.at].draw(w, O.see[O.at] || (O.see[O.at] = {})));
     page.scrollTop = y;
     // a long list of matches opens at the next one

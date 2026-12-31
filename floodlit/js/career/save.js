@@ -57,6 +57,19 @@
     4: function (w) {
       var M = FL.Market, lv; if (w.you.club < 0) return;
       lv = M.eyes(w); FL.News.put(w, { k: 'scout', h: 'Your scouts are one team now', t: 'Tell them a position and an age under Transfers, and they bring you ' + M.HANDS(lv) + ' men who would come and whom you can pay for. They know all they knew before. They are at level ' + lv + ' of 10, and you can make them better on the Club page. Nobody has to be hired or paid by the week any more.', act: { k: 'go', to: 'market' }, show: 1 });
+    },
+    // nobody sets the training, the prices or a man's own work any more: all of it is as usual
+    5: function (w) {
+      var you = w.you.club, id, p, learnt = [];
+      w.clubs.forEach(function (c) { delete c.plan; delete c.hard; delete c.price; });
+      for (id in w.players) {
+        p = w.players[id];
+        // half way to a new position is good enough
+        if (p.learn) { p.alt = p.learn.pos; if (FL.World.owner(p) === you) learnt.push(p.l + ' (' + FL.POS_NAME[p.alt].toLowerCase() + ')'); }
+        delete p.foc; delete p.learn;
+      }
+      if (you < 0) return;
+      FL.News.put(w, { k: 'board', h: 'Less to look after', t: 'The menu has four places now. Your matches, the table and the news are a line each on Home, and everything about the club is on one page. Your coaches see to the training, so the training ground is what makes players improve faster. Tickets cost what people expect to pay.' + (learnt.length ? ' Finished learning a new position: ' + learnt.join(', ') + '.' : ''), act: { k: 'go', to: 'club' }, show: 1 });
     }
   };
   /* The steps above use the rules of today, and those cannot do without a level
