@@ -380,7 +380,6 @@
     var told = !extra.replay && m.isHuman(0) && this.drawIntent(m, extra);
     var named = extra.names || [];
     named.forEach(function (q) { if (q && q.rx !== undefined && !q.out && !(told && q === m.ctrl[0]) && !(extra.aim && extra.aim.plan && extra.aim.plan.to === q)) self.label(q, m.ctrl[0] === q ? '#ffe14a' : '#e8eef8'); });
-    if (extra.curl === 0) this.drawCurl(m, bx, by, bz, extra.clock || 0);
     if (typeof extra.dive === 'number') this.drawDive(m, extra.dive, extra.clock || 0);
 
     c.globalCompositeOperation = 'lighter';
@@ -433,14 +432,14 @@
 
   R.drawBall = function (m, x, y, z, dt) {
     var c = this.ctx, b = m.ball, sp = FL.len(b.vx, b.vy), px = this.X(x, y), py = this.Y(x, y, z + 0.16), t = this.trail;
-    // a shot that curls leaves its whole way behind it, in yellow once you bend it
-    var bent = Math.abs(FL.Human.bent(m)) > 0.15, curls = m.kind === 'shot' && (bent || Math.abs(b.side) > 0.1), most = curls ? 90 : 7;
+    // a shot that bends leaves its whole way behind it
+    var curls = m.kind === 'shot' && Math.abs(b.side) > 0.1, most = curls ? 90 : 7;
     if (t.kick !== m.kickId) { t.kick = m.kickId; if (curls) t.length = 0; }
     if (sp > (curls ? 8 : 17) && !m.holder) t.push([x, y, z]); else t.shift();
     if (t.length > most) t.splice(0, Math.min(3, t.length - most));
     for (var i = 0; i < t.length - 1; i++) {
       var age = (i + 1) / t.length;
-      c.globalAlpha = curls ? (bent ? 0.15 : 0.08) + 0.5 * age * age : 0.08 + 0.07 * i; c.fillStyle = bent ? '#ffe14a' : '#ffffff';
+      c.globalAlpha = curls ? 0.08 + 0.5 * age * age : 0.08 + 0.07 * i; c.fillStyle = '#ffffff';
       var tx = this.X(t[i][0], t[i][1]), ty = this.Y(t[i][0], t[i][1], t[i][2] + 0.16), k = t.length - i < (curls ? 5 : 4) && i > 0 ? 2 : 1;
       c.fillRect(tx - k, ty - k + 0.5, k * 2, k * 2 - 1); c.fillRect(tx - k + 0.5, ty - k, k * 2 - 1, k * 2);
     }
@@ -619,18 +618,6 @@
       this.stamp(q, X(k.to.rx, k.to.ry), Y(k.to.rx, k.to.ry, 0));
       this.label(k.to, off ? '#ff9d5a' : a.sure ? '#8dff9c' : '#c8d2e4');
     }
-  };
-
-  /* A shot that can be bent: an arrow out to either side of it, as over a man
-     who can be slipped past. They go once it is bending, or nearly there. */
-  R.drawCurl = function (m, x, y, z, now) {
-    var c = this.ctx, b = m.ball, l = FL.len(b.vx, b.vy) || 1, n = Math.floor(now * 12) % 3, s, a, d;
-    c.globalAlpha = clamp(m.kickT * 12, 0, 1) * clamp((0.6 - m.kickT) * 8, 0, 1);
-    for (s = -1; s <= 1; s += 2) {
-      d = 1.5 + n * 0.12; a = this.arrow((-b.vy + b.vx) / l * s, (b.vx + b.vy) / 2 / l * s);
-      c.drawImage(a.img, Math.round(this.X(x - b.vy / l * d * s, y + b.vx / l * d * s)) + a.x, Math.round(this.Y(x - b.vy / l * d * s, y + b.vx / l * d * s, z + 0.16)) + a.y);
-    }
-    c.globalAlpha = 1;
   };
 
   /* Their penalty: an arrow on either side of your keeper, along his line, for

@@ -79,7 +79,7 @@
     if (this.possTeam !== p.team) { this.teams[0].lastFrom = this.teams[1].lastFrom = null; }
     this.carrier = p; this.holder = null; this.lastTouch = p; this.possTeam = p.team;
     this.passTo = null; this.passFrom = null; this.kind = 'dribble';
-    this.shot = null; this.noTouch = null; this.pathDirty = true; this.early = null; this.swerve = null; this.nodded = false;
+    this.shot = null; this.noTouch = null; this.pathDirty = true; this.early = null; this.nodded = false;
     this.kickId++;
   };
   M.touch = function (p) { this.lastTouch = p; this.pathDirty = true; };

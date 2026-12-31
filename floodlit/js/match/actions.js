@@ -209,15 +209,17 @@
     var err = d * (0.024 + 0.085 * (1 - p.n.shooting)) * (0.62 + 0.75 * power + 2.2 * Math.max(0, power - 0.75)) * awk;
     ty += m.rng.gauss() * err;
     tz = Math.max(0.12, tz + Math.abs(m.rng.gauss()) * err * 0.42 - 0.1) + (over || 0) * (1.6 + d * 0.11);
-    var T = d / (speed * (1 - 0.0052 * d)), side = volley ? 0 : A.curl(p, ty, d, T, power, false);
+    var T = d / (speed * (1 - 0.0052 * d)), dir = m.teams[p.team].dir, side = 0, on;
+    if (!volley) { on = A.bendIn(p, dir, ty, d, T, power, A.curl(p, dir, ty, d, T, power, false)); ty = on.y; side = on.side; }
     A.strike(m, p, Ball.solveSpin(b, gx, ty, tz, T, side, 0), side, 0, 'shot');
-    A.noteShot(m, p);
+    A.noteShot(m, p, Math.abs(side) * d * T > 8);
     return true;
   };
 
-  A.noteShot = function (m, p) {
+  /* bent: did you see it bend? Then the goal says so. */
+  A.noteShot = function (m, p, bent) {
     m.stats[p.team].shots++; if (p.team === 0) m.shotBy = p.index;
-    m.shot = { p: p, counted: false }; m.overBy = null;
+    m.shot = { p: p, counted: false }; m.overBy = null; m.bentBy = bent ? p : null;
   };
 
   /* Kick towards a direction hard, not at goal: a hoof or clearance. */
@@ -282,16 +284,29 @@
 
   A.EVEN = 0.4;         // the power of a shot nobody has said the power of
 
-  /* A shot that is placed curls: it starts out wide of the corner it is meant
-     for and comes back in, bowing out so much of the way there at most. The
-     harder it is hit the straighter it goes: soft is the bow of the softest,
-     hard of the hardest, high of one that is lifted. most is in metres, spin
-     as much as a foot can put on it. */
-  A.BOW = { soft: 0.12, hard: 0.015, high: 0.07, most: 2, spin: 0.9 };
-  /* The side spin for that, at goal y, over d metres in T seconds. */
-  A.curl = function (p, y, d, T, hard, high) {
-    var K = A.BOW, bow = Math.min(K.most, d * (high ? K.high : FL.lerp(K.soft, K.hard, hard)) * (0.7 + 0.5 * FL.Human.touch(p)));
-    return -clamp(y / 1.6, -1, 1) * Math.min(K.spin, 8 * bow / (d * T));
+  /* Somebody who can shoot bends the ball, always towards the goal. Nobody
+     has to do anything for it: it goes by his shooting, from nothing at from
+     to all of it at full (0 to 1, a rating of 55 and of 90).
+     It starts out wide of the corner it is meant for and comes back in, bowing
+     out so much of the way there at most. The harder it is hit the straighter
+     it goes: soft is the bow of the softest, hard of the hardest, high of one
+     that is lifted. most is in metres, spin as much as a foot can put on it.
+     And one that was going past the post he brings back to just inside it, post
+     metres from the middle, by reach of the way there at most: half as much
+     when he hits it as hard as he can. */
+  A.BOW = { from: 0.385, full: 0.923, soft: 0.13, hard: 0.05, high: 0.09, most: 2.6, spin: 1.4, post: 3.35, reach: 0.05, near: 1 };
+  A.bender = function (p) { return clamp((p.n.shooting - A.BOW.from) / (A.BOW.full - A.BOW.from), 0, 1); };
+  /* The side spin for that, at goal y, over d metres in T seconds, for a man
+     who shoots towards dir. */
+  A.curl = function (p, dir, y, d, T, hard, high) {
+    var K = A.BOW, bow = Math.min(K.most, d * (high ? K.high : FL.lerp(K.soft, K.hard, hard)) * A.bender(p));
+    return -dir * clamp(y / 1.6, -1, 1) * Math.min(K.spin, 8 * bow / (d * T));
+  };
+  /* Where a shot of his that was going to cross the line at y does cross it,
+     and the spin that takes it there. */
+  A.bendIn = function (p, dir, y, d, T, hard, side) {
+    var K = A.BOW, s = FL.sign(y), pull = clamp(Math.abs(y) - K.post, 0, A.bender(p) * Math.min(K.near, d * K.reach) * (1 - 0.5 * hard));
+    return { y: y - s * pull, side: clamp(side - dir * s * 2 * pull / (d * T), -K.spin, K.spin) };
   };
 
   /* Work out an aimed kick. aim holds where it should go:
@@ -322,9 +337,9 @@
         }
       }
       // a penalty is over too soon to bend, and so is one dinked over him
-      if (!k.chip && !(still && m.restart.type === 'penalty')) k.side = A.curl(p, k.y, d, k.T, hard, aim.high);
-      k.v = Ball.solveSpin(b, k.x, k.y, k.z, k.T, k.side, 0);
-      k.err = d * (0.016 + 0.055 * (1 - n.shooting)) * (b.z > 0.45 ? 1.45 : 1) * (0.84 + 0.4 * hard);
+      if (!k.chip && !(still && m.restart.type === 'penalty')) { k.side = A.curl(p, dir, k.y, d, k.T, hard, aim.high); k.bends = true; }
+      k.hard = hard; k.v = Ball.solveSpin(b, k.x, k.y, k.z, k.T, k.side, 0);
+      k.err = d * (0.018 + 0.056 * (1 - n.shooting)) * (b.z > 0.45 ? 1.45 : 1) * (0.84 + 0.4 * hard);
     } else {
       q = aim.to >= 0 ? m.teams[p.team].players[aim.to] : null;
       if (q && (q === p || q.out)) q = null;
@@ -380,7 +395,9 @@
     if (m.holder === p) b.z = aim.high ? Math.max(b.z, 0.5) : 0.1;
     k = A.plan(m, p, aim); e = k.err;
     if (k.kind === 'shot') {
-      v = Ball.solveSpin(b, k.x, k.y + r.gauss() * e, Math.max(0.1, k.z + (r.gauss() * 0.42 + 0.06) * e), k.T, k.side, 0);
+      var at = k.y + r.gauss() * e, z = Math.max(0.1, k.z + (r.gauss() * 0.42 + 0.06) * e), in_ = k.bends ? A.bendIn(p, m.teams[p.team].dir, at, k.d, k.T, k.hard, k.side) : null;
+      if (in_) { at = in_.y; k.side = in_.side; }
+      v = Ball.solveSpin(b, k.x, at, z, k.T, k.side, 0);
     } else if (aim.high || k.thrown || b.z > 0.5) {
       v = Ball.solveSpin(b, k.x + r.gauss() * e, k.y + r.gauss() * e, k.z, k.T, k.side, 0);
     } else {
@@ -388,7 +405,7 @@
       v = { vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: k.v.vz };
     }
     A.strike(m, p, v, k.side, 0, k.kind);
-    if (k.kind === 'shot') A.noteShot(m, p);
+    if (k.kind === 'shot') A.noteShot(m, p, Math.abs(k.side) * k.d * k.T > 8);
     else { m.passTo = k.to; m.passFrom = p; m.stats[p.team].passes++; if (k.met && !dead) m.cross = m.kickId; }
     return true;
   };

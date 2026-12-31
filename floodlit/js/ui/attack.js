@@ -74,7 +74,7 @@
       if (n > 6) this.acc = 0;
     }
     if (m.chance.over && !this.result) this.finish();
-    extra = { arrows: true, clock: this.t, aim: this.live && !m.chance.over ? a.view(m) : null, run: this.live && !m.chance.over ? a.running(m) : null, slip: this.live && !m.chance.over && !a.on ? FL.Actions.slipMan(m, m.ctrl[0]) : null, names: m.restart || m.chance.over || (this.hold <= 0 && this.t - this.went > 1.6) ? null : this.names, curl: this.live && !m.chance.over && FL.Human.canBend(m, 0) ? FL.Human.bent(m) : undefined, dive: !this.live && !m.chance.over && m.restart && m.restart.type === 'penalty' ? this.guess || 0 : null, flags: this.live };
+    extra = { arrows: true, clock: this.t, aim: this.live && !m.chance.over ? a.view(m) : null, run: this.live && !m.chance.over ? a.running(m) : null, slip: this.live && !m.chance.over && !a.on ? FL.Actions.slipMan(m, m.ctrl[0]) : null, names: m.restart || m.chance.over || (this.hold <= 0 && this.t - this.went > 1.6) ? null : this.names, dive: !this.live && !m.chance.over && m.restart && m.restart.type === 'penalty' ? this.guess || 0 : null, flags: this.live };
     if (extra.slip) this.slipAt = this.t;
     FL.Hud.tip = this.tip(); this.thumb();
     this.r.draw(m, Math.min(1, this.acc / DT), dt, true, extra);
@@ -128,7 +128,7 @@
     var m = this.m, q = this.result = FL.Chance.result(m), e = ENDS[q.why] || ENDS.lost, big = e[0], who, small = '';
     this.endAt = this.n; this.after = 0;
     if (q.why === 'saved') small = m.teams[1].players[0].def.last + ' gets to it';
-    else if (q.goal) { who = m.teams[0].players[q.scorer]; small = who ? who.def.last + (m.overBy === who ? ', bicycle kick' : Math.abs(FL.Human.bent(m)) > 0.3 && m.swerve.p === who ? ', bending it' : '') + (q.assist >= 0 ? ', from ' + m.teams[0].players[q.assist].def.last : '') : 'Own goal'; }
+    else if (q.goal) { who = m.teams[0].players[q.scorer]; small = who ? who.def.last + (m.overBy === who ? ', bicycle kick' : m.bentBy === who ? ', bending it' : '') + (q.assist >= 0 ? ', from ' + m.teams[0].players[q.assist].def.last : '') : 'Own goal'; }
     else if (q.why === 'offside') small = m.caught.def.last + ' was too far forward';
     else if (q.why === 'wide' || q.why === 'lost' || q.why === 'claimed') { who = m.teams[0].players[q.shooter]; if (who && q.shots) small = who.def.last; }
     if (!this.live) { big = q.goal ? 'They score' : q.saves ? 'Saved!' : q.why === 'post' ? ENDS.post[0] : 'Missed!'; if (q.saves && !q.goal) small = m.teams[1].players[0].def.last + ' keeps it out'; }
@@ -153,7 +153,7 @@
     var m = this.m, H = FL.Human, on = this.app.aimer.on, k = TIPS;
     if (m.chance.over) return '';
     if (!this.live) return !m.restart ? '' : this.guess ? 'Diving ' + (this.guess < 0 ? 'left' : 'right') : k.dive;
-    if (H.canBend(m, 0)) return k.bend;
+    if (H.away(m, 0)) return '';
     if (on && on.aim && on.aim.goal && !(m.restart && m.restart.type === 'penalty')) return k.shot;
     if (m.restart) return on ? k.aim : m.restart.type === 'penalty' || m.restart.type === 'freekick' ? k.set : k.dead;
     if (on) return on.aim && on.aim.to >= 0 && m.isOff(m.teams[0].players[on.aim.to]) ? k.flag : k.aim;
@@ -166,8 +166,7 @@
     ball: 'Flick to turn him. Flick the same way again to knock it ahead|Tap to stop him, tap twice to shoot|Hold and pull back to aim, let go to kick',
     slip: 'Flick across him to slip past|The closer he is, the better',
     aim: 'Pull further back for more power, let go to kick',
-    shot: 'Pull further back for more power, let go to kick|Then swipe across the shot to bend it',
-    bend: 'Swipe across the shot to bend it',
+    shot: 'Pull further back for more power, let go to kick',
     flag: 'The flag means he is offside|Pick another man, or wait for him to come back',
     first: 'Flick and he runs on with it, twice and he sprints|Hold and pull back to hit it first time|Tap twice to shoot',
     high: 'Go for it: flick and he heads it that way|Tap twice to head for goal',

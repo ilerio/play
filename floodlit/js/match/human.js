@@ -14,8 +14,6 @@
                       under a high one he goes up and heads it there
        cut,           a new way to go, given with the ball at his feet: across a man
                       who is close it slips past him
-       bend,          a swipe across a shot of yours in the air, -1 to 1: how far to bend
-                      it, more than nothing to the right of the man who hit it
        tackle,        win it on his feet, once he has got near enough
        slide,         slide in for it, now
        way }          with slide: which way, as an angle. Left out, he picks it
@@ -71,7 +69,6 @@
 
     var mag = len(c.x, c.y), moving = mag > 0.25, dx = moving ? c.x / mag : Math.cos(p.face), dy = moving ? c.y / mag : Math.sin(p.face);
     if (c.flick) h.flick = m.kickId;      // good for this ball and no other
-    bend(m, t, c);
     h.dx = dx; h.dy = dy; h.moving = moving;
     var mine = H.onBall(m, t), kick = null;
     if (c.aim && mine) { h.aim = c.aim; h.aimT += dt; } else h.aim = null;
@@ -217,41 +214,12 @@
     return { y: a * (0.75 * Math.sin(t * 2.3 + q) + 0.35 * Math.sin(t * 4.1 + q * 2)), z: a * 0.55 * Math.sin(t * 3.1 + q * 1.7) };
   };
 
-  /* ---------- Bending a shot ---------- */
-
-  /* Swipe across a shot while it is in the air and it bends that way. It is
-     not aimed for you: the ball leaves the line it was on, so one hit at the
-     corner and bent further goes wide. The earlier, the further it goes, and
-     better strikers of a ball get more out of it.
-     least + more of his touch: the most side spin on top of what it has;
-     quick: how fast it takes; until: seconds after the kick that it can still
-     be done. */
-  H.CURL = { least: 0.3, more: 0.3, quick: 14, until: 1.5 };
-  H.touch = function (p) { return 0.6 * p.n.shooting + 0.4 * p.n.dribbling; };
-
-  /* Is there a shot of theirs to bend? One struck with the foot, that nobody
-     and nothing has touched since. A penalty is settled when it is hit. */
-  H.canBend = function (m, t) {
-    var k = m.kicker, b = m.ball;
-    return m.kind === 'shot' && !!k && k.team === t && m.lastTouch === k && !m.nodded && m.phase === 'play' && !m.carrier && !m.holder && !m.restart && m.pen !== m.kickId && m.kickT < H.CURL.until
-      && b.x * m.teams[t].dir < F.HL && len(b.vx, b.vy) > 8 && !(m.woodAt && m.time - m.woodAt < m.kickT);
+  /* Is a shot of theirs on its way, that nobody and nothing has touched? There
+     is nothing to do about it but watch. */
+  H.away = function (m, t) {
+    var k = m.kicker;
+    return m.kind === 'shot' && !!k && k.team === t && m.lastTouch === k && m.phase === 'play' && !m.carrier && !m.holder && !m.restart && m.ball.x * m.teams[t].dir < F.HL && !(m.woodAt && m.time - m.woodAt < m.kickT);
   };
-
-  /* How far a shot in the air has been told to bend, 0 if it has not been. */
-  H.bent = function (m) { return m.swerve && m.swerve.id === m.kickId ? m.swerve.to : 0; };
-
-  /* It keeps bending as it was told to after the finger has gone. */
-  function bend(m, t, c) {
-    var b = m.ball, w = m.swerve, K = H.CURL;
-    if (!H.canBend(m, t)) return;
-    if (c.bend !== undefined) {
-      if (!w || w.id !== m.kickId) w = m.swerve = { id: m.kickId, p: m.kicker, base: b.side, to: 0 };
-      w.to = clamp(c.bend, -1, 1);
-    }
-    if (!w || w.id !== m.kickId) return;
-    b.side += (w.base + w.to * (K.least + K.more * H.touch(w.p)) - b.side) * Math.min(1, K.quick * FL.DT);
-    m.pathDirty = true;
-  }
 
   /* ---------- Dead balls ---------- */
 
