@@ -311,7 +311,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .asked { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .asked select { width: 100%; min-width: 0; min-height: 44px; margin: 0; }
 .brought { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; width: 100%; margin: 0; padding: 10px 14px; border: 0; background: var(--sheet); text-align: left; font-weight: 400; } .brought:hover { background: var(--press); }
 .brought > span { display: grid; gap: 1px; min-width: 0; } .brought strong { font-size: 17px; overflow: hidden; text-overflow: ellipsis; } .brought small { font-size: 14px; } .brought .much { text-align: right; justify-items: end; } .brought .much b { font-size: 20px; line-height: 1.25; } .brought .much small { font-size: 15px; }
-.others { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0 6px; } .others button { margin: 0; } .nobody { margin: 8px 0 4px; }
+div.others { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0 6px; } .others button { margin: 0; } .nobody { margin: 8px 0 4px; }
 .front h2.gap { margin: 8px 0 0; } .front > .lines { gap: 2px; }
 .line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; margin: 0; padding: 6px 14px; border: 0; background: var(--sheet); text-align: left; font-weight: 600; } .line:hover { background: var(--press); } .line > span:first-child { flex: 1; } .line .value { color: var(--dim); font-weight: 450; } .line .value b { font-weight: 600; } .line > b { color: var(--lamp); font-size: 20px; line-height: 1; } .line small { display: block; font-weight: 400; font-size: 14px; }
 /* Home: a card for each thing to do, with the answers on it */

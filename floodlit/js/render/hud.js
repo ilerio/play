@@ -168,7 +168,7 @@
   /* Your man: what he is good at, and how much running he has left. */
   function card(c, m, W, H) {
     // when they have a penalty the man who matters is your keeper
-    var own = m.isHuman(0), p = own ? m.ctrl[0] : m.teams[1].players[0], a = p.def.attrs, name = p.def.last, small = Hud.tall && FL.textWidth(name) > 86, x, known = FL.Traits.names(p.def.traits), h = Hud.cardH = known.length ? 44 : 34, y = H - base() - h;
+    var own = m.isHuman(0), p = own ? (m.phase === 'goal' && m.scorer && m.scorer.team === 0 ? m.scorer : m.ctrl[0]) : m.teams[1].players[0], a = p.def.attrs, name = p.def.last, small = Hud.tall && FL.textWidth(name) > 86, x, known = FL.Traits.names(p.def.traits), h = Hud.cardH = known.length ? 44 : 34, y = H - base() - h;
     // upright, the button beside it starts where it ends, so it stays one width
     var w = Hud.cardW = Hud.tall ? 112 : Math.max(112, FL.textWidth(name) + 28);
     // the button has the left corner: on an upright screen he goes to the right one, otherwise beside it
@@ -237,7 +237,7 @@
     var b = Hud.banner; b.t += dt;
     if (b.t > b.life) { Hud.banner = null; return; }
     // as big as will go across the screen
-    var size = 4, w = FL.textWidth(b.big), y = Math.round(H * 0.24), inn = FL.smooth(b.t * 4), out = FL.smooth((b.t - b.life + 0.25) * 4);
+    var size = 4, w = FL.textWidth(b.big), y = Math.round(H * (Hud.tall && Hud.mode === 'attack' ? 0.6 : 0.24)), inn = FL.smooth(b.t * 4), out = FL.smooth((b.t - b.life + 0.25) * 4);
     while (size > 1 && w * size > W - 12) size--;
     w *= size;
     var bh = 28 + size * 7, face = FL.textWidth(b.small) > W - 12 ? 'small' : 'big', open = Math.round(bh * inn * (1 - out)), x = Math.round((W - w) / 2);

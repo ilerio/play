@@ -48,7 +48,7 @@
     var pick = (FL.options && FL.options.zoom || 0) - 1, i = 0;
     if (pick < 0) while (i < this.steps.length - 1 && this.steps[i] < dpr * 0.5) i++;
     this.nth = pick < 0 ? i : Math.min(pick, this.steps.length - 1);
-    this.scale = this.view === 'wide' ? this.steps[this.nth] : this.view === 'close' && !tall && !flat ? near + Math.max(1, Math.round(near * 0.4)) : near;
+    this.scale = this.view === 'wide' ? this.steps[this.nth] : this.view === 'close' && !flat ? near + Math.max(1, Math.round(near * 0.4)) : near;
     // and the page's own buttons are laid out to match (css/style.css)
     if (root) { root.dataset.fit = tall ? 'tall' : flat ? 'flat' : 'wide'; root.style.setProperty('--dot', this.ui / dpr + 'px'); }
     if (this.target.width !== w) this.target.width = w;

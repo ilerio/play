@@ -217,12 +217,15 @@
   FL.CLUBS = HOME.map(function (l, i) { return build(l, i, false); }).concat(AWAY.map(function (l, i) { return build(l, i + 32, true); }));
 
   /* What each side wears: the visitors change when the colours are too close. */
+  function lab(h) { var c = rgb(h).map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }), f = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }, x = f((0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047), y = f(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]), z = f((0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; }
+  /* Two shirts of one colour, to the eye: stripes do not make a blue shirt another blue shirt's opposite. */
+  FL.alike = function (a, b) { var p = lab(a.shirt), q = lab(b.shirt); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 36; };
   FL.pickKits = function (home, away) {
-    var best = away.kit, gap = FL.kitGap(home.kit, away.kit);
+    var best = away.kit, gap = FL.alike(home.kit, away.kit) ? 0 : FL.kitGap(home.kit, away.kit);
     if (gap > 52) return [home.kit, best];
     [away.change].concat(CHANGE.map(function (c) { return kitOf('plain', c[0], c[1], c[2], c[0]); })).forEach(function (k, i) {
       var g = FL.kitGap(home.kit, k);
-      if (gap < 52 && g > gap) { gap = g; best = k; }
+      if (gap < 52 && g > gap && !FL.alike(home.kit, k)) { gap = g; best = k; }
     });
     return [home.kit, best];
   };

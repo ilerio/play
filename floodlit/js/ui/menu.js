@@ -96,17 +96,25 @@
   };
 
   Menus.quick = function () {
-    var o = FL.options, box = el('div');
+    var o = FL.options, box = el('div'), had = { club: {}, opp: {} };
     function go(watch) {
       var home = FL.makeTeam(FL.CLUBS[o.club], 'squad'), away = FL.makeTeam(FL.CLUBS[o.opp], 'squad'), app = FL.app;
       home.tactics = FL.Tactics.create(home.formation); away.tactics = FL.Tactics.forStyle(FL.CLUBS[o.opp].style, away.formation);
       var start = function () { app.scene = new FL.Matchday(app, { home: home, away: away, you: 0, watch: watch, level: o.level, seed: String(Date.now()), title: 'Friendly', onEnd: Menus.title, onLeave: Menus.title, onAgain: start }); };
       start();
     }
+    /* One side: its country on top, an arrow either side of the badge for the
+       club before and the next one there, round and round and never the club
+       the other side has. Pressing the club itself opens the whole list. */
     function card(key, who) {
-      var c = FL.CLUBS[o[key]], s = FL.strength(c), line = function (t, v) { return el('span.line', el('span', t), UI.bar((v - 50) * 2.5), el('b', String(v))); };
-      return el('button.card', { 'data-key': key, 'aria-label': who + ': ' + c.name + ', rated ' + s.all + '. Change', onclick: function () { Menus.pick(who, key, key === 'club' ? 'opp' : 'club', paint); } },
-        el('span.dim', who), FL.crest(c, 56), el('strong', c.name), el('span.dim.where', PLACE[c.division]), stars(c), el('b.rated', String(s.all)), line('Attack', s.att), line('Midfield', s.mid), line('Defence', s.def), el('span.change', 'Change'));
+      var c = FL.CLUBS[o[key]], s = FL.strength(c), other = key === 'club' ? 'opp' : 'club', line = function (t, v) { return el('span.line', el('span', t), UI.bar((v - 50) * 2.5), el('b', String(v))); };
+      function free(land) { return clubsOf(land).filter(function (q) { return q.id !== o[other]; }); }
+      function take(q) { o[key] = q.id; FL.keepOptions(); paint(); }
+      // back in a country he has looked at before, the club he had there
+      function country(land) { var l = free(land), was = had[key][land]; had[key][c.nation] = c.id; take(l.filter(function (q) { return q.id === was; })[0] || l[0]); }
+      function arrow(n) { var l = free(c.nation), q = l[(l.indexOf(c) + n + l.length) % l.length]; return el('button.turn', { 'data-key': key + (n < 0 ? '-before' : '-after'), 'aria-label': (n < 0 ? 'The club before: ' : 'The next club: ') + q.name, title: q.name, onclick: function () { take(q); } }, n < 0 ? '\u2039' : '\u203a'); }
+      return el('div.card', el('span.dim', who), UI.select(Object.keys(FL.LEAGUES).map(function (n) { return { v: n, t: n }; }), c.nation, country, key === 'club' ? 'Your country' : 'Their country'), arrow(-1),
+        el('button.theclub', { 'data-key': key, 'aria-label': who + ': ' + c.name + ', rated ' + s.all + '. See every club', onclick: function () { Menus.pick(who, key, other, function () { had[key][c.nation] = c.id; paint(); }); } }, FL.crest(c, 56), el('strong', c.name), el('span.dim.where', PLACE[c.division] || FL.LEAGUES[c.nation]), stars(c), el('b.rated', String(s.all)), line('Attack', s.att), line('Midfield', s.mid), line('Defence', s.def)), arrow(1));
     }
     function paint() {
       var h = FL.CLUBS[o.club], v = FL.CLUBS[o.opp], f = FL.favour(h, v), kits = FL.pickKits(h, v), who = f > 0.5 ? h : v, sure = Math.max(f, 1 - f);
@@ -117,24 +125,28 @@
           el('p.dim.ask', 'Difficulty'), el('div.three', { role: 'group', 'aria-label': 'Difficulty' }, FL.LEVELS.map(function (l) { return el('button' + (l.v === o.level ? '.on' : ''), { 'aria-pressed': String(l.v === o.level), onclick: function () { o.level = l.v; FL.keepOptions(); paint(); } }, l.t); })), el('p.dim.say', FL.LEVELS[o.level].say));
       });
     }
-    // two clubs from the same land that could go either way
+    // two clubs from the countries on show that could go either way, or as near to it as those countries can
     function surprise() {
-      var a, b, n = 0;
-      do { a = Math.floor(Math.random() * 32); b = Math.floor(Math.random() * 32); } while (n++ < 500 && (a === b || (a === o.club && b === o.opp) || Math.abs(FL.favour(FL.CLUBS[a], FL.CLUBS[b]) - 0.5) > 0.08));
-      o.club = a; o.opp = b; FL.keepOptions(); paint();
+      var l = [], q;
+      clubsOf(FL.CLUBS[o.club].nation).forEach(function (a) { clubsOf(FL.CLUBS[o.opp].nation).forEach(function (b) { if (a !== b && (a.id !== o.club || b.id !== o.opp)) l.push({ a: a.id, b: b.id, d: Math.abs(FL.favour(a, b) - 0.5) }); }); });
+      l.sort(function (x, y) { return x.d - y.d; });
+      q = l[Math.floor(Math.random() * Math.max(6, l.filter(function (x) { return x.d <= 0.08; }).length))];
+      o.club = q.a; o.opp = q.b; FL.keepOptions(); paint();
     }
     paint();
     UI.show(sheet('Quick match', box, [el('button.primary', { onclick: function () { go(false); } }, 'Play'), el('button', { onclick: surprise }, 'Surprise me'), el('button', { onclick: function () { go(true); } }, 'Watch'), back()], '.quickmatch'), true);
   };
 
-  /* Every club with how good it is, the strongest first. Pressing one takes
-     it; the one the other side has cannot be taken. */
   var PLACE = { '0': 'English First Division', '1': 'English Second Division', '2': 'English Third Division' };
   function stars(c) { return UI.stars((FL.strength(c).level - 50) / 5.8); }
+  /* A country's clubs, division by division and the strongest first. */
+  function clubsOf(land) { return FL.CLUBS.filter(function (c) { return c.nation === land; }).sort(function (a, b) { return a.division - b.division || FL.strength(b).all - FL.strength(a).all || a.id - b.id; }); }
   function row(c, more, note) { return el('button.clubrow', more, FL.crest(c, 30), el('span.name', c.name, note ? el('small.dim', note) : null), stars(c), el('b', String(FL.strength(c).all))); }
+  /* Every club with how good it is, the strongest first. Pressing one takes
+     it; the one the other side has cannot be taken. */
   Menus.pick = function (title, key, other, done) {
     var o = FL.options, list = el('div.clublist', [0, 1, 2].concat(Object.keys(FL.LEAGUES).filter(function (n) { return n !== FL.HOME; })).map(function (d) {
-      return [el('h3', PLACE[d] || FL.LEAGUES[d]), FL.CLUBS.filter(function (c) { return PLACE[d] ? c.division === d : c.division < 0 && c.nation === d; }).sort(function (a, b) { return FL.strength(b).all - FL.strength(a).all || a.id - b.id; }).map(function (c) {
+      return [el('h3', PLACE[d] || FL.LEAGUES[d]), clubsOf(PLACE[d] ? FL.HOME : d).filter(function (c) { return !PLACE[d] || c.division === d; }).map(function (c) {
         var on = c.id === o[key], no = !!other && c.id === o[other];
         return row(c, { disabled: no, 'data-first': on, 'aria-pressed': String(on), onclick: function () { o[key] = c.id; FL.keepOptions(); UI.close(); done(); } }, no ? (other === 'opp' ? 'Your opponent' : 'Your club') : '');
       })];
