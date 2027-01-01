@@ -1,70 +1,29 @@
-/* Club badges and little shirts, painted pixel by pixel from a club's own
-   colours and emblem. */
+/* Club badges (drawn in js/data/badges.js) and little shirts, in a club's
+   own colours. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
 
-  // nine rows of nine; # is ink
-  var EMBLEM = {
-    lantern: '....#..../...###.../..#####../..#.#.#../..#.#.#../..#.#.#../..#####../...###.../....#....',
-    wave: '........./..##...../.#..#..##/#....##../........./..##...../.#..#..##/#....##../.........',
-    anvil: '........./########./.########/..#####../...###.../...###.../..#####../.#######./.........',
-    tree: '....#..../...###.../..#####../...###.../..#####../.#######./....#..../....#..../...###...',
-    bird: '........./##......./.###...#./..####.##/...######/....####./...###.../..#..#.../.........',
-    feather: '......##./....####./...###.#./..###.##./..##.##../.##.##.../.#.##..../.##....../#........',
-    reed: '.#..#..#./.#..#..#./.#..#..#./..#.#.#../..#.#.#../...###.../....#..../....#..../....#....',
-    thorn: '....#..../..#.#..../..###..../....#.#../....###../..#.#..../..###..../....#..../....#....',
-    hammer: '.#######./.#######./.#######./....#..../....#..../....#..../....#..../....#..../....#....',
-    anchor: '...###.../...#.#.../...###.../.#######./....#..../#...#...#/##..#..##/.#######./...###...',
-    wheat: '....#..../..#.#.#../..##.##../..#.#.#../..##.##../..#.#.#../...###.../....#..../....#....',
-    sun: '....#..../.#.....#./...###.../..#####../#.#####.#/..#####../...###.../.#.....#./....#....',
-    horn: '#.......#/##.....##/.##...##./..#####../..#####../..#.#.#../...###.../...###.../....#....',
-    ship: '....#..../...##..../..###.#../.####.##./....#..../#########/.#######./..#####../.........',
-    paw: '..#...#../..#...#../#..#.#..#/#.......#/...###.../..#####../.#######./.###.###./.........',
-    boat: '....#..../....##.../....###../....####./....#..../.########/..######./........./#.#.#.#.#',
-    flame: '....#..../....##.../...###.../..####.#./..######./.###.###./.##...##./..##.##../...###...',
-    gear: '...###.../.#.###.#./.#######./###...###/###...###/###...###/.#######./.#.###.#./...###...',
-    shoe: '..#####../.##...##./##.....##/#.......#/#.......#/##.....##/.#.....#./.##...##./.##...##.',
-    hex: '....#..../..#####../.###.###./.##...##./.##...##./.##...##./.###.###./..#####../....#....',
-    drop: '....#..../....#..../...###.../..#####../..#####../.#######./.#######./..#####../...###...',
-    flower: '...###.../...###.../.##.#.##./###.#.###/.#######./..#.#.#../.##.#.##./....#..../....#....',
-    cross: '...###.../...###.../...###.../#########/#########/#########/...###.../...###.../...###...',
-    ring: '..#####../.##...##./##.....##/#.......#/#.......#/#.......#/##.....##/.##...##./..#####..',
-    star: '....#..../....#..../...###.../#########/.#######./..#####../.###.###./.##...##./.#.....#.',
-    moon: '...####../..###..../.###...../.###...../.###...../.###...../.####...#/..######./...####..',
-    arrow: '....#..../...###.../..#####../.#.###.#./...###.../...###.../...###.../..#.#.#../..#...#..',
-    leaf: '......##./...#####./..######./.###.###./.##.####./.#.####../.#####.../#..##..../#........'
-  };
+  var made = {};
 
-  // left edge of each row for three outlines, 15 wide and 17 high
-  var SHAPE = [
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 5, 6],
-    [4, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 4],
-    [2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2]
-  ];
-  var W = 15, H = 17, made = {};
-
-  function dark(h, k) { var n = parseInt(h.slice(1), 16); return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map(function (v) { return Math.round(v * k); }) + ')'; }
-
+  // the badge dot for dot, in the colours the club wears today
   function paint(club) {
-    var c = document.createElement('canvas'), x = c.getContext('2d'), k = club.kit, s = SHAPE[club.id % 3], e = (EMBLEM[club.badge] || EMBLEM.star).split('/'), i, j;
-    c.width = W + 2; c.height = H + 2;
-    var plain = { style: 'plain', shirt: k.shirt, alt: k.shirt }, ink = null, gap = -1;
-    [k.alt, k.shorts, '#ffffff', '#10151f'].forEach(function (h, n) { var g = FL.kitGap(plain, { style: 'plain', shirt: h, alt: h }) - n * 14; if (g > gap) { gap = g; ink = h; } });
-    for (j = 0; j < H; j++) for (i = s[j]; i < W - s[j]; i++) {
-      var edge = i === s[j] || i === W - 1 - s[j] || j === 0 || j === H - 1 || (j > 0 && (i < s[j - 1] || i > W - 1 - s[j - 1])) || (j < H - 1 && (i < s[j + 1] || i > W - 1 - s[j + 1]));
-      x.fillStyle = edge ? ink : i > 7 ? dark(k.shirt, 0.88) : k.shirt; x.fillRect(i + 1, j + 1, 1, 1);
-    }
-    x.fillStyle = ink;
-    for (j = 0; j < 9; j++) for (i = 0; i < 9; i++) if (e[j][i] === '#') x.fillRect(i + 4, j + (club.id % 3 ? 5 : 4), 1, 1);
+    var c = document.createElement('canvas'), x = c.getContext('2d'), W = FL.badge.W;
+    c.width = W; c.height = FL.badge.H;
+    FL.badge(FL.BADGES[FL.CLUBS[club.id].short], club.kit).forEach(function (h, i) { if (h) { x.fillStyle = h; x.fillRect(i % W, Math.floor(i / W), 1, 1); } });
     return c;
   }
 
-  /* A fresh canvas each time, because an element can only be in one place. */
+  /* A fresh canvas each time, because an element can only be in one place.
+     Most are shown smaller than they are drawn, or at no whole number of
+     times: so it is enlarged by a whole number to just over what the screen
+     needs, and the browser brings that down smoothly. Every dot then comes out
+     the same size, and none is lost. */
   FL.crest = function (club, size) {
-    var key = [club.id, club.badge, club.kit.shirt, club.kit.alt, club.kit.shorts].join(), src = made[key] || (made[key] = paint(club)), c = document.createElement('canvas');
-    c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
-    c.className = 'crest'; c.style.height = (size || 38) + 'px'; c.setAttribute('aria-hidden', 'true');
+    var kit = club.kit, key = [club.id, kit.shirt, kit.alt, kit.shorts].join(), src = made[key] || (made[key] = paint(club)), c = document.createElement('canvas'), x = c.getContext('2d'), tall = size || 38;
+    var n = Math.max(1, Math.ceil(tall * (root.devicePixelRatio || 1) / src.height));
+    c.width = src.width * n; c.height = src.height * n; x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height);
+    c.className = 'crest'; c.style.height = tall + 'px'; c.setAttribute('aria-hidden', 'true');
     return c;
   };
 
