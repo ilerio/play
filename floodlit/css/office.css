@@ -87,7 +87,7 @@ select { padding-right: 6px; }
 .tick { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .tick input { width: 18px; height: 18px; accent-color: var(--lamp); }
 .field { display: grid; gap: 4px; margin-bottom: 12px; color: var(--dim); font-size: 14px; }
-.field input { width: 100%; font-size: 16px; }
+.field input, .field select { width: 100%; font-size: 16px; } .field select { min-height: 44px; }
 .field.colour input { width: 100%; height: 40px; padding: 3px; border: 1px solid #3a4b6e; background: var(--deep); cursor: pointer; }
 .colours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
 .kitshow { display: flex; align-items: flex-end; justify-content: center; gap: 34px; padding: 14px 0 18px; }
@@ -364,6 +364,9 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .phone .page { padding: 10px 14px 24px; } .phone .within > .tabs { margin-bottom: 12px; }
 .phone .page > div:not(.within) > h1, .phone .page > div:not(.within) > .head > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .phone .t-hist .k-b, .phone .t-hist .k-b3, .phone .t-hist .k-c, .phone .t-hist .k-d, .phone .t-hist .k-e { display: none; }
+/* after a season abroad the phone has that league's winners where England's champions were, and a phone on its side has them for the Second Division */
+.phone .t-hist:has(.k-l) .k-a { display: none; }
+@media (max-width: 900px) { .t-hist:has(.k-l) .k-b { display: none; } }
 .phone .filters { flex-wrap: nowrap; align-items: stretch; gap: 8px; margin-bottom: 8px; } .phone .filters > select, .phone .filters > input { flex: 1 1 0; min-width: 0; width: 0; min-height: 42px; } .phone .filters > .tick { align-self: center; flex: 1.2 1 0; font-size: 14px; line-height: 1.2; }
 .filters .more { flex: none; margin: 0; min-height: 42px; padding: 4px 12px; border: 0; background: var(--press); font-weight: 550; } .filters .more.on { box-shadow: inset 0 -3px 0 var(--lamp); }
 .phone .page > div > .pick { width: 100%; min-height: 42px; margin-bottom: 10px; }

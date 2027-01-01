@@ -77,7 +77,7 @@
     return {
       name: id.name, short: id.short, club: id, kit: id.kit, keeper: id.keeper, formation: q.tac.formation, tactics: t, cid: c,
       // a side that cannot raise eleven borrows a local lad for the day
-      players: l.xi.map(function (p, i) { if (p) return W.def(p); var n = FL.makeName(r, FL.HOME), pos = FL.FORMATIONS[q.tac.formation][i][0]; return { id: -1 - i, first: n.first, last: n.last, pos: pos, attrs: FL.makeAttrs(r, pos, 38), num: 40 + i, look: FL.makeLook(r), cond: 90, morale: 60, form: 0, temper: 8 }; }),
+      players: l.xi.map(function (p, i) { if (p) return W.def(p); var n = FL.makeName(r, FL.CLUBS[c].nation), pos = FL.FORMATIONS[q.tac.formation][i][0]; return { id: -1 - i, first: n.first, last: n.last, pos: pos, attrs: FL.makeAttrs(r, pos, 38), num: 40 + i, look: FL.makeLook(r), cond: 90, morale: 60, form: 0, temper: 8 }; }),
       bench: l.bench.map(W.def)
     };
   };
@@ -88,11 +88,20 @@
 
   function setup(w, f, r) { return { seed: 'm' + r.int(1, 2e9), home: K.side(w, f.h), away: K.side(w, f.a), neutral: !!f.n, knockout: C.knock(f), lead: C.lead(w, f) }; }
 
-  /* Everybody else's matches today. Returns the reports, for the scores that
-     come through at half time. */
+  /* Is this one played out, man by man? Everything at home and in the
+     European Cup is, and the league and cup of the country you work in. The
+     rest of what goes on abroad gets a quick result (P.quick). */
+  K.full = function (w, f) { var n = C.land(f.c); return !n || n === C.yours(w); };
+
+  /* Everybody else's matches today. Returns the reports of those played out,
+     for the scores that come through at half time. */
   K.others = function (w) {
     var r = W.rng(w), me = K.mine(w), out = [];
-    C.today(w).forEach(function (f) { if (f.s || f === me) return; var o = setup(w, f, r), rep; o.quiet = true; rep = new FL.Story(o).run().report(); K.apply(w, f, rep); out.push({ f: f, rep: rep }); });
+    C.today(w).forEach(function (f) {
+      if (f.s || f === me) return;
+      if (!K.full(w, f)) { P.quick(w, f, r); Y.gate(w, f); Y.felt(w, f); Y.cupMoney(w, f); return; }
+      var o = setup(w, f, r), rep; o.quiet = true; rep = new FL.Story(o).run().report(); K.apply(w, f, rep); out.push({ f: f, rep: rep });
+    });
     return out;
   };
 
@@ -106,7 +115,7 @@
     var you = w.you.club, mine = f.h === you || f.a === you, news, q, sp, res, k = 0, st = w.you.st;
     f.s = rep.score.slice(); if (rep.extra) f.x = 1; if (rep.pens) f.p = rep.pens.slice();
     if (C.knock(f)) f.w = rep.winner === 1 ? f.a : f.h;
-    if (mine || f.c === 'CUP' || f.c === 'MER' ) f.g1 = rep.goals.map(function (g) { return [g.team, g.last || 'Own goal', g.clock + (g.pen ? ' pen' : '')]; });
+    if (mine || C.isCup(f.c) || f.c === 'MER') f.g1 = rep.goals.map(function (g) { return [g.team, g.last || 'Own goal', g.clock + (g.pen ? ' pen' : '')]; });
     Y.gate(w, f);
     news = P.afterMatch(w, f, rep);
     Y.felt(w, f); Y.cupMoney(w, f);
@@ -168,20 +177,27 @@
   /* When the day's matches are all in. */
   K.evening = function (w) {
     var you = w.you.club, s = W.sday(w);
-    if (C.LEAGUE.indexOf(s) >= 0) P.abroad(w);
     C.progress(w).forEach(function (e) {
       if (e.k === 'draw') {
         var f = you >= 0 && w.fx.filter(function (x) { return !x.s && x.c === e.c && (x.h === you || x.a === you) && x.g === undefined; })[0];
         if (f) N.put(w, { k: 'draw', h: C.SHORT[e.c] + ' draw: ' + W.name(w, f.h === you ? f.a : f.h), t: C.roundName(f) + ', ' + W.when(f.d) + (f.n ? ', on neutral ground' : f.h === you ? ', at home' : ', away') + '.', c: f.h === you ? f.a : f.h });
       } else {
+        var what = C.SHORT[e.comp], land = C.land(e.comp);
         w.you.cups = w.you.cups || [];
-        if (e.c === you) { w.you.cups.push([W.season(w), e.k === 'cup' ? 'English Cup' : 'European Cup', you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; }
-        N.put(w, { k: 'award', h: W.name(w, e.c) + ' win the ' + (e.k === 'cup' ? 'English Cup' : 'European Cup'), t: e.c === you ? 'Your name goes on the trophy. The town will be up all night.' : 'They beat ' + W.name(w, e.k === 'cup' ? w.cup.lost : w.mer.lost) + ' in the final.', c: e.c });
+        if (e.c === you) { w.you.cups.push([W.season(w), what, you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; }
+        // a cup in a country you do not work in is theirs to cheer
+        if (!land || land === C.yours(w)) N.put(w, { k: 'award', h: W.name(w, e.c) + ' win the ' + what, t: e.c === you ? 'Your name goes on the trophy. The town will be up all night.' : 'They beat ' + W.name(w, e.k === 'mer' ? w.mer.lost : land ? w.cups[land].lost : w.cup.lost) + ' in the final.', c: e.c });
       }
     });
-    if (s === C.LAST) N.put(w, champions(w));
+    if (s === C.LAST) { N.put(w, champions(w)); if (you >= 0 && w.clubs[you].div < 0) N.put(w, crowned(w, C.yours(w))); }
     w.noon = 1;
   };
+  /* The league of the country you work in, when that is not home. */
+  function crowned(w, land) {
+    var t = C.table(w, land), n = function (r) { return W.name(w, r.c); }, gap = t[0].pts - t[1].pts, q = C.euro(w, land), sp = w.you.spells[w.you.spells.length - 1];
+    if (t[0].c === w.you.club) { w.you.cups.push([W.season(w), C.SHORT[land], t[0].c]); if (sp) sp.cups++; }
+    return { k: 'award', h: n(t[0]) + ' win the ' + C.SHORT[land], t: n(t[0]) + ' finish top, ' + (gap ? FL.count(gap, 'point') + ' ahead of ' + n(t[1]) : 'level on points with ' + n(t[1]) + ' and ahead on goals') + '.' + (q > 1 ? ' ' + t.slice(1, q).map(n).join(' and ') + (q > 2 ? ' go' : ' goes') + ' into next season\u2019s European Cup with them.' : q ? ' They play in next season\u2019s European Cup.' : ''), c: t[0].c };
+  }
   function champions(w) {
     var t = C.table(w, 'L0'), n = function (r) { return W.name(w, r.c); }, you = w.you.club, moves = C.moves(w), says = [], all = function (from, to) { return moves.filter(function (m) { return m.from === from && m.to === to; }).map(n).join(', '); };
     C.divs(w).forEach(function (d) {
@@ -289,8 +305,10 @@
     var p = M.scout(w); if (p) N.put(w, { k: 'scout', h: 'Your scouts like ' + W.full(p), t: 'A ' + W.age(w, p) + '-year-old ' + FL.POS_NAME[p.pos].toLowerCase() + (p.club >= 0 ? ' at ' + W.name(w, p.club) : ' without a club') + '. ' + better(w, p) + ' ' + M.interest(w, p, you).t, p: p.id, act: { k: 'player', id: p.id } });
     FL.Youth.weekly(w).forEach(function (q) { letter(w, q); });
     Y.sackings(w).forEach(function (q) {
-      var c = w.clubs[q.c], fits = c.rep <= w.you.rep + 6 && c.rep > (you >= 0 ? w.clubs[you].rep + 1.5 : 0) && w.day - w.you.since > 90;
-      N.put(w, { k: 'job', h: W.name(w, q.c) + ' sack ' + q.was.f + ' ' + q.was.l, t: 'Results had not been good enough. ' + (fits ? 'They would like to talk to you about the job.' : q.now.f + ' ' + q.now.l + ' takes over.'), c: q.c, act: fits ? { k: 'job', id: q.c, till: w.day + 7 } : undefined, stop: fits ? 1 : 0 });
+      var c = w.clubs[q.c], land = FL.CLUBS[q.c].nation, near = land === FL.HOME || land === C.yours(w), fits = c.rep <= w.you.rep + 6 && c.rep > (you >= 0 ? w.clubs[you].rep + 1.5 : 0) && w.day - w.you.since > 90;
+      // a club in another country has heard of you less often, and what happens there is only news if it wants you
+      if (!near && !(fits && W.fixed(w, q.c, 'job' + w.day) < 0.3)) return;
+      N.put(w, { k: 'job', h: W.name(w, q.c) + ' sack ' + q.was.f + ' ' + q.was.l, t: 'Results had not been good enough. ' + (fits ? 'They play in the ' + C.SHORT[C.comp(w, q.c)] + ', and would like to talk to you about the job.' : q.now.f + ' ' + q.now.l + ' takes over.'), c: q.c, act: fits ? { k: 'job', id: q.c, till: w.day + 7 } : undefined, stop: fits ? 1 : 0 });
     });
     if (you < 0) { if (!w.news.some(function (m) { return m.act && m.act.k === 'jobs' && !m.done; })) K.offers(w); return; }
     P.risen(w).forEach(function (p) { N.put(w, { k: 'youth', h: W.full(p) + ' is ready for the first team', t: 'The coaches say the ' + W.age(w, p) + '-year-old ' + FL.POS_NAME[p.pos].toLowerCase() + ' is good enough for your squad now. Give him a contract and some games, and he will improve faster.', p: p.id, stop: 1, act: { k: 'player', id: p.id } }); });
@@ -317,7 +335,7 @@
 
   K.top = function (w, comp, n, key) {
     var l = [], id, p;
-    for (id in w.players) { p = w.players[id]; if (p.club >= 0 && 'L' + w.clubs[p.club].div === comp && p.st.ap) l.push(p); }
+    for (id in w.players) { p = w.players[id]; if (p.club >= 0 && p.st.ap && C.comp(w, p.club) === comp) l.push(p); }
     var f = { go: function (q) { return q.st.go + q.st.as * 0.01; }, as: function (q) { return q.st.as + q.st.go * 0.01; }, rt: function (q) { return q.st.ap < 8 ? 0 : W.mean(q); }, cs: function (q) { return q.pos === 'GK' ? q.st.cs : 0; } }[key || 'go'];
     return l.sort(function (a, b) { return f(b) - f(a) || a.id - b.id; }).slice(0, n || 10);
   };
@@ -331,9 +349,13 @@
       you: you.club < 0 ? null : { c: you.club, place: C.place(w, you.club), cup: C.cupRun(w, you.club).t, mer: (C.merRun(w, you.club) || {}).t || '', goal: you.goal ? you.goal.t : '', ok: v ? v.ok : false, conf: Math.round(you.conf), best: name(K.star(w, you.club)) }
     };
     if (t.length < 3) y.split = 1;
-    // the champions abroad, and their leagues start again
-    y.away = {}; C.lands().forEach(function (n) { var l = C.away(w, n); if (l.length && l[0].p) y.away[n] = l[0].c; });
-    w.away = {}; w.awayn = 0;
+    // the champions abroad
+    y.away = {}; C.LANDS.forEach(function (n) { var l = C.table(w, n); if (l.length && l[0].p) y.away[n] = l[0].c; });
+    // and the whole of it for the country you work in, when that is not home
+    if (you.club >= 0 && w.clubs[you.club].div < 0) {
+      var land = C.yours(w), lc = (w.cups || {})[land], lg = K.top(w, land, 1)[0];
+      y.land = { n: land, t: C.table(w, land).map(function (r) { return [r.c, r.w, r.d, r.l, r.f, r.a, r.pts]; }), cup: lc && lc.won >= 0 ? [lc.won, lc.lost] : [-1, -1], best: name(K.top(w, land, 40, 'rt')[0]), gun: lg && name(lg).concat(lg.st.go) };
+    }
     w.hist.push(y);
     if (gun && gun.st.go > ((w.rec.gun || {}).v || 0)) w.rec.gun = { v: gun.st.go, t: W.full(gun) + ', ' + W.name(w, gun.club), s: y.s };
     if (v) N.put(w, { k: 'board', h: v.ok ? 'The board are happy with the season' : 'The board had hoped for more', t: v.t, act: { k: 'season', s: y.s }, stop: 1 });
@@ -344,7 +366,7 @@
       if (you.conf < 14) { K.sack(w); return; }
       // a good season gets you noticed
       var c = W.mine(w), l = Y.suitors(w, 1, false).filter(function (q) { return w.clubs[q].rep > c.rep + 2 && w.clubs[q].rep < you.rep + 9; });
-      if (v && v.ok && l.length && W.rng(w).chance(0.5)) N.put(w, { k: 'job', h: W.name(w, l[0]) + ' want you as their manager', t: 'They have watched your season. The offer stands for ten days.', c: l[0], act: { k: 'job', id: l[0], till: w.day + 10 }, stop: 1 });
+      if (v && v.ok && l.length && W.rng(w).chance(0.5)) N.put(w, { k: 'job', h: W.name(w, l[0]) + ' want you as their manager', t: 'They play in the ' + C.SHORT[C.comp(w, l[0])] + ', and have watched your season. The offer stands for ten days.', c: l[0], act: { k: 'job', id: l[0], till: w.day + 10 }, stop: 1 });
     }
   };
   K.star = function (w, c) { return W.squad(w, c).filter(function (p) { return p.st.ap >= 6; }).sort(function (a, b) { return W.mean(b) - W.mean(a); })[0] || null; };
@@ -354,7 +376,10 @@
     var you = w.you.club, moves = C.moves(w), old = C.divs(w).length < 3, back, gone, y, r = W.rng(w), lines = [];
     w.lift = Math.round(clamp(W.tide(w), -4, 8) * 50) / 100;
     w.top = C.table(w, 'L0').slice(0, 4).map(function (q) { return q.c; });
+    // how the leagues abroad finished: who of theirs plays in the European Cup (C.entrants)
+    w.tops = {}; C.LANDS.forEach(function (n) { w.tops[n] = C.table(w, n).slice(0, 4).map(function (q) { return q.c; }); });
     Y.renown(w);
+    delete w.away; delete w.awayn;
     moves.forEach(function (m) { w.clubs[m.c].div = m.to; });
     // contracts say what happens to pay when a club goes up or down
     moves.forEach(function (m) { var k = m.to < m.from ? 1.15 : m.to === 2 && old ? 1 : 0.8; W.squad(w, m.c).concat(W.away(w, m.c)).forEach(function (p) { if (W.owner(p) === m.c) p.wage = W.round(p.wage * k); }); });
@@ -373,6 +398,6 @@
     if (y.kids.length) lines.push('Too old for the academy: ' + y.kids.map(function (p) { return p.l; }).join(', ') + '.');
     back = back.filter(function (p) { return p.club === you; }); if (back.length) lines.push('Back from loan: ' + back.map(function (p) { return p.l; }).join(', ') + '.');
     if (W.squad(w, you).length < M.MIN) lines.push('You only have ' + FL.count(W.squad(w, you).length, 'player') + ', and need ' + M.MIN + ' by the first league match on ' + W.when(w.day + C.LEAGUE[0]) + '. After that your assistant signs whoever he can find.');
-    K.boardroom(w, 'A new season: ' + W.label(W.season(w)), 'You are in the ' + C.SHORT['L' + w.clubs[you].div] + '. ' + lines.join(' '));
+    K.boardroom(w, 'A new season: ' + W.label(W.season(w)), 'You are in the ' + C.SHORT[C.comp(w, you)] + '. ' + lines.join(' '));
   };
 })(typeof window !== 'undefined' ? window : globalThis);

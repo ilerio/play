@@ -112,7 +112,7 @@
   }
   /* Who else would want him: clubs about as good as he could be. */
   function rival(w, r, p) {
-    var l = w.clubs.filter(function (c) { return c.id !== w.you.club && c.div >= 0; }), near = l.filter(function (c) { return Math.abs(c.rep + 4 - p.pot) < 8; });
+    var home = FL.Calendar.yours(w) || FL.HOME, l = w.clubs.filter(function (c) { return c.id !== w.you.club && FL.CLUBS[c.id].nation === home; }), near = l.filter(function (c) { return Math.abs(c.rep + 4 - p.pot) < 8; });
     return r.pick(near.length ? near : l).id;
   }
 

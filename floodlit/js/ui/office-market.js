@@ -99,16 +99,17 @@
     return UI.table({ key: key, cols: cols, rows: rows, sort: 'r', open: open, limit: 50, none: none });
   }
   function find(w, see) {
-    var q = Object.assign({ pos: '', at: '', age: 0, can: true, n: '' }, see.q), pot = Y.pot(w), rows, set = function (k, v) { q[k] = v; O.set('q', q); }, box;
+    var q = Object.assign({ pos: '', at: '', age: 0, can: true, n: '' }, see.q), pot = Y.pot(w), rows, set = function (k, v) { q[k] = v; O.set('q', q); }, box, home = C.yours(w) || FL.HOME;
     rows = Object.values(w.players).filter(function (p) {
       if (p.kid || W.owner(p) === you() || (q.pos && p.pos !== q.pos && p.alt !== q.pos)) return false;
       if (q.age && W.age(w, p) > q.age) return false;
-      if (q.at === 'list' ? !p.list : q.at === 'away' ? p.club < 32 : FL.LEAGUES[q.at] ? p.club < 32 || FL.CLUBS[p.club].nation !== q.at : q.at && !M.playsIn(w, p, q.at)) return false;
+      if (q.at === 'list' ? !p.list : q.at === 'away' ? p.club < 0 || FL.CLUBS[p.club].nation === home : FL.LEAGUES[q.at] ? p.club < 0 || FL.CLUBS[p.club].nation !== q.at : q.at && !M.playsIn(w, p, q.at)) return false;
       if (q.n && (p.f + ' ' + p.l).toLowerCase().indexOf(q.n.toLowerCase()) < 0) return false;
       return !q.can || (M.interest(w, p, you()).ok && M.price(w, p).all <= pot);
     });
     box = el('input', { type: 'search', placeholder: 'Name', value: q.n, 'aria-label': 'Search by name', 'data-key': 'search', oninput: function () { q.n = box.value; see.q = q; clearTimeout(box.t); box.t = setTimeout(function () { var at = box.selectionStart; O.set('q', q); var n = O.node.querySelector('[data-key="search"]'); if (n) { n.focus(); n.setSelectionRange(at, at); } }, 220); } });
-    var where = UI.select([{ v: '', t: 'Anywhere' }, { v: 'list', t: 'For sale or loan' }, { v: 'free', t: 'Without a club' }, { v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, C.divs(w).length > 2 ? { v: 'L2', t: 'Third Division' } : null, { v: 'away', t: 'Abroad' }].concat(C.lands().filter(function (n) { return n !== FL.HOME; }).map(function (n) { return { v: n, t: n }; })).filter(Boolean), q.at, function (v) { set('at', v); }, 'Where'),
+    // where you work comes first: at home its divisions, abroad its league. Then everywhere else, a country at a time
+    var where = UI.select([{ v: '', t: 'Anywhere' }, { v: 'list', t: 'For sale or loan' }, { v: 'free', t: 'Without a club' }].concat(home === FL.HOME ? [{ v: 'L0', t: 'First Division' }, { v: 'L1', t: 'Second Division' }, C.divs(w).length > 2 ? { v: 'L2', t: 'Third Division' } : null] : [{ v: home, t: C.SHORT[home] }], [{ v: 'away', t: 'Abroad' }], C.lands().filter(function (n) { return n !== home; }).map(function (n) { return { v: n, t: n }; })).filter(Boolean), q.at, function (v) { set('at', v); }, 'Where'),
       age = UI.select([{ v: 0, t: 'Any age' }, { v: 21, t: '21 or under' }, { v: 25, t: '25 or under' }, { v: 29, t: '29 or under' }], q.age, function (v) { set('age', v); }, 'Age'),
       tick = el('label.tick', el('input', { type: 'checkbox', checked: q.can, 'data-key': 'can', onchange: function (e) { set('can', e.target.checked); } }), 'Only men you could get'), slim = UI.narrow(), more = (q.n ? 1 : 0) + (q.age ? 1 : 0) + (q.can ? 0 : 1);
     return el('div', slim ? el('div.filters', UI.pick(O.POS.map(function (p) { return { v: p.v, t: p.v ? p.t : 'All positions' }; }), q.pos, function (v) { set('pos', v); }, 'Position'), where, el('button.more' + (see.more ? '.on' : ''), { 'aria-expanded': String(!!see.more), 'data-key': 'more', onclick: function () { O.set('more', !see.more); } }, 'More' + (more ? ' (' + more + ')' : '')))

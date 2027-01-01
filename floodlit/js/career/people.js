@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
-  var P = FL.People = {}, W = FL.World, clamp = FL.clamp;
+  var P = FL.People = {}, W = FL.World, C = FL.Calendar, clamp = FL.clamp;
 
   /* What a man has been told to expect, and the share of the football that
      goes with it. */
@@ -164,41 +164,33 @@
   };
   function v3(c, v) { c.run.push(v); if (c.run.length > 5) c.run.shift(); }
 
-  /* Clubs abroad play their own leagues out of sight, so their men stay fit,
-     sharp and with some football behind them. On every league day each club
-     meets another of its country, turn and turn about, and the score goes
-     into that league's table: w.away[club] = [won, drawn, lost, for,
-     against] (C.away reads it). The better fit eleven is the likelier to
-     win, with the luck of any match. */
+  /* Most matches abroad are played out of sight: all but those of the country
+     you work in. The better fit eleven is the likelier to win, with the luck
+     of any match, and the men who would have played have a game behind them:
+     they stay fit and sharp, and the goals are somebody's. A cup tie that
+     ends level goes to extra time, and then to penalties. */
   function goals(r, mean) { var low = Math.exp(-mean), k = 0, p = 1; do { k++; p *= r.next(); } while (p > low && k < 9); return k - 1; }
-  P.abroad = function (w) {
-    var r = W.rng(w), by = {}, fit = {}, good = {}, won = {}, t = w.away || (w.away = {}), round = w.awayn || 0;
-    w.awayn = round + 1;
-    w.clubs.forEach(function (c) {
-      if (c.div >= 0) return;
-      var k = FL.CLUBS[c.id].nation, men = fit[c.id] = P.fit(w, c.id).sort(function (a, b) { return b.r - a.r; }), top = men.slice(0, 11);
-      (by[k] = by[k] || []).push(c.id); good[c.id] = top.length ? top.reduce(function (s, p) { return s + p.r; }, 0) / top.length - (11 - top.length) * 2 : c.rep - 12;
-    });
-    Object.keys(by).forEach(function (k) {
-      // everybody but the first moves one place round each day, and the ends of the line meet
-      var l = by[k], n = l.length - (l.length & 1), turn = round % (n - 1 || 1), back = Math.floor(round / (n - 1 || 1)) & 1, line = [l[0]], i;
-      for (i = 0; i < n - 1; i++) line.push(l[1 + (i + turn) % (n - 1)]);
-      for (i = 0; i < n / 2; i++) {
-        var h = line[i], v = line[n - 1 - i], swap = (i + turn + back) & 1, gap, a, b;
-        if (swap) { a = h; h = v; v = a; }
-        gap = clamp((good[h] - good[v]) * 0.035, -0.8, 0.8); a = goals(r, 1.5 * Math.exp(gap)); b = goals(r, 1.15 * Math.exp(-gap));
-        [[h, a, b], [v, b, a]].forEach(function (x) { var q = t[x[0]] || (t[x[0]] = [0, 0, 0, 0, 0]); q[x[1] > x[2] ? 0 : x[1] === x[2] ? 1 : 2]++; q[3] += x[1]; q[4] += x[2]; won[x[0]] = x[1] > x[2] ? 1 : x[1] === x[2] ? 0 : -1; });
-      }
-    });
-    w.clubs.forEach(function (c) {
-      if (c.div >= 0) return;
-      var men = fit[c.id], n = { GK: 1, CB: 2, FB: 2, CM: 3, WM: 2, ST: 1 }, res = won[c.id] || 0;
-      W.squad(w, c.id).forEach(function (p) { p.play *= 0.88; });
-      men.forEach(function (p) {
-        if (!n[p.pos]) return;
-        n[p.pos]--; p.play = Math.min(1, p.play + 0.12);
-        var g = r.chance({ GK: 0, CB: 0.03, FB: 0.02, CM: 0.09, WM: 0.2, ST: 0.42 }[p.pos]) ? 1 : 0, s = p.st, v = clamp(6.45 + res * 0.3 + g * 0.8 + (p.r - c.rep) * 0.02 + r.gauss() * 0.45, 4, 9.6);
-        s.ap++; s.go += g; s.as += r.chance(0.09) ? 1 : 0; s.rt = Math.round((s.rt + v) * 10) / 10; s.mi += 90; p.cond = Math.min(p.cond, 78);
+  var SCORES = { GK: 0, CB: 3, FB: 2, CM: 9, WM: 20, ST: 42 };
+  P.quick = function (w, f, r) {
+    var men = [f.h, f.a].map(function (c) { return P.fit(w, c).sort(function (a, b) { return b.r - a.r; }); }), good = men.map(function (l, t) { var top = l.slice(0, 11); return top.length ? top.reduce(function (s, p) { return s + p.r; }, 0) / top.length - (11 - top.length) * 2 : w.clubs[t ? f.a : f.h].rep - 12; });
+    var gap = clamp((good[0] - good[1]) * 0.035, -0.8, 0.8), s = [goals(r, (f.n ? 1.32 : 1.5) * Math.exp(gap)), goals(r, (f.n ? 1.32 : 1.15) * Math.exp(-gap))], lead;
+    if (C.knock(f)) {
+      if (s[0] === s[1]) { f.x = 1; if (r.chance(0.4)) s[r.chance(0.5 + gap * 0.3) ? 0 : 1]++; }
+      if (s[0] === s[1]) { lead = r.chance(0.5 + gap * 0.15) ? 0 : 1; f.p = r.pick([[5, 4], [4, 3], [5, 3], [4, 2], [3, 2]]); if (lead) f.p = [f.p[1], f.p[0]]; }
+      f.w = (s[0] === s[1] ? lead === 0 : s[0] > s[1]) ? f.h : f.a;
+    }
+    f.s = s;
+    [f.h, f.a].forEach(function (cid, t) {
+      var c = w.clubs[cid], n = { GK: 1, CB: 2, FB: 2, CM: 3, WM: 2, ST: 1 }, res = f.w !== undefined ? (f.w === cid ? 1 : -1) : Math.sign(s[t] - s[1 - t]), on = [], sum = 0, i, x, scored = {};
+      W.squad(w, cid).forEach(function (p) { p.play *= 0.88; });
+      men[t].forEach(function (p) { if (n[p.pos]) { n[p.pos]--; on.push(p); sum += SCORES[p.pos]; } });
+      // the goals are somebody's, a striker's more often than a back's
+      for (i = 0; i < s[t] && sum; i++) { x = r.next() * sum; on.some(function (p) { x -= SCORES[p.pos]; if (x < 0) { scored[p.id] = (scored[p.id] || 0) + 1; return true; } return false; }); }
+      on.forEach(function (p) {
+        var g = scored[p.id] || 0, st = p.st, v = clamp(6.45 + res * 0.3 + g * 0.8 + (p.r - c.rep) * 0.02 + r.gauss() * 0.45, 4, 9.6);
+        p.play = Math.min(1, p.play + 0.12);
+        st.ap++; st.go += g; st.as += r.chance(0.09) ? 1 : 0; st.rt = Math.round((st.rt + v) * 10) / 10; st.mi += 90; p.cond = Math.min(p.cond, 78);
+        if (!s[1 - t] && (p.pos === 'GK' || p.pos === 'CB' || p.pos === 'FB')) st.cs++;
         p.form = Math.round(clamp(p.form * 0.74 + (v - 6.35) * 0.4, -3, 3) * 100) / 100;
       });
       v3(c, res);

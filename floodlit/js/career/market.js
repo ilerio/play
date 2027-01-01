@@ -452,15 +452,16 @@
 
   M.AGES = [{ v: 0, t: 'Any age' }, { v: 21, t: '21 or under' }, { v: 25, t: '25 or under' }];
 
-  /* at: 'free' for men without a club, 'L0' for the top division and so on down. */
-  M.playsIn = function (w, p, at) { return !p.kid && (at === 'free' ? p.club < 0 : p.club >= 0 && 'L' + w.clubs[p.club].div === at); };
+  /* at: 'free' for men without a club, 'L0' for the top division and so on
+     down, or a country for its league. */
+  M.playsIn = function (w, p, at) { return !p.kid && (at === 'free' ? p.club < 0 : p.club >= 0 && C.comp(w, p.club) === at); };
 
   /* How well you know a man, 0 to 100. Your own you know, and one who is here on
      loan as well: he trains with you every day. */
   M.know = function (w, p) {
     var you = w.you.club;
     if (you >= 0 && (W.owner(p) === you || p.club === you)) return 100;
-    var c = p.club >= 0 ? w.clubs[p.club] : null, k = !c ? 24 : c.div < 0 ? 10 : you >= 0 && c.div === w.clubs[you].div ? 40 : 28;
+    var c = p.club >= 0 ? w.clubs[p.club] : null, k = !c ? 24 : you >= 0 && C.comp(w, c.id) === C.comp(w, you) ? 40 : FL.CLUBS[c.id].nation === (C.yours(w) || FL.HOME) ? 28 : 10;
     return Math.min(100, k + (p.r > 74 ? 14 : 0) + (w.you.know[p.id] || 0));
   };
   /* [low, high] for an attribute as far as you can tell. The truth is always

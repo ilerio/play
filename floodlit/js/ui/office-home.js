@@ -129,7 +129,7 @@
   }
   /* Prices go up and down in steps that suit their size. */
   O.step = function (v, n) { var s = v < 1000 ? 50 : v < 10000 ? 100 : v < 50000 ? 1000 : v < 200000 ? 5000 : v < 1e6 ? 25000 : v < 5e6 ? 100000 : v < 2e7 ? 500000 : 1e6; return Math.max(0, Math.round((v + (n < 0 ? -0.001 : 0.001)) / s) * s + n * s); };
-  function leave(w, c) { UI.ask({ title: 'Leave for ' + W.name(w, c) + '?', text: 'You start there today. Your players, scouts and plans here stay behind.', options: [{ t: 'Stay', v: false, back: true }, { t: 'Take the job', v: true, primary: true }] }, function (y) { if (y) { K.take(w, c); O.at = 'home'; O.fresh(); } }); }
+  function leave(w, c) { UI.ask({ title: 'Leave for ' + W.name(w, c) + '?', text: 'You start there today, in the ' + C.SHORT[C.comp(w, c)] + '. Your players, scouts and plans here stay behind.', options: [{ t: 'Stay', v: false, back: true }, { t: 'Take the job', v: true, primary: true }] }, function (y) { if (y) { K.take(w, c); O.at = 'home'; O.fresh(); } }); }
 
   /* Contracts that end in June: all of them again in one press, or one by one. */
   function keepAll(w, m) {
@@ -178,7 +178,7 @@
   /* A line for each thing you may want to look at, and how it stands. */
   function lines(w) {
     var c = w.you.club, q = W.mine(w), f = c >= 0 && C.last(w, c, 1)[0], un = w.news.filter(function (m) { return !m.read && !live(w, m); }).length, my = f && f.h === c ? 0 : 1, r = f && (f.p ? (f.w === c ? 1 : -1) : f.s[my] - f.s[1 - my]);
-    return el('div.lines', O.line('Table', q && O.begun(q.div) ? UI.nth(C.place(w, c)) + ' of ' + C.size(w, q.div) : '', function () { O.go('matches', { tab: 'L' + (q ? q.div : 0) }); }, 'table'),
+    return el('div.lines', O.line('Table', q && C.begun(w, C.comp(w, c)) ? UI.nth(C.place(w, c)) + ' of ' + C.size(w, C.comp(w, c)) : '', function () { O.go('matches', { tab: q ? C.comp(w, c) : 'L0' }); }, 'table'),
       O.line('Matches', f ? el('b.' + (r > 0 ? 'good' : r < 0 ? 'bad' : 'dim'), (r > 0 ? 'Won ' : r < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : (f.h === c ? f.s : [f.s[1], f.s[0]]).join('\u2013'))) : '', function () { O.go('matches', { tab: c >= 0 ? 'mine' : 'CUP' }); }, 'matches'),
       O.line('News', un ? el('b.lampy', un + ' new') : '', function () { O.go('news'); }, 'news'), O.youth(w));
   }
@@ -255,10 +255,14 @@
     var w = O.w, y = w.hist.filter(function (h) { return h.s === s; })[0], who = function (q, more) { return q ? [w.players[q[2]] ? O.man(w.players[q[2]], q[0]) : q[0], ', ' + W.name(w, q[1]), more ? ' (' + more + ')' : ''] : '\u2013'; }, tab = (O.see.season || (O.see.season = {})), box;
     if (!y) return;
     box = O.sheet('The season ' + W.label(s), function () {
-      var d = tab.d === undefined ? (y.you && w.clubs[y.you.c] ? Math.max(0, y.t.findIndex(function (t) { return t.some(function (r) { return r[0] === y.you.c; }); })) : 0) : tab.d;
+      // a season abroad: that country's league and cup come first, and its table is the one shown
+      var L = y.land, d = tab.d === undefined ? (L ? 'land' : y.you && w.clubs[y.you.c] ? Math.max(0, y.t.findIndex(function (t) { return t.some(function (r) { return r[0] === y.you.c; }); })) : 0) : tab.d, team = function (c) { return c >= 0 ? O.team(c) : '\u2013'; };
       return [y.you ? el('p', W.name(w, y.you.c) + ' finished ' + UI.nth(y.you.place) + '. Target: ' + low(y.you.goal || 'none') + '. Cup: ' + low(y.you.cup) + (y.you.mer ? '. European Cup: ' + low(y.you.mer) : '') + '.') : null,
-        el('div.cols.lean', el('div', O.facts([['Champions', O.team(y.t[0][0][0])], ['Second Division', O.team(y.t[1][0][0])], y.t[2] ? ['Third Division', O.team(y.t[2][0][0])] : null, ['English Cup', y.cup[0] >= 0 ? O.team(y.cup[0]) : '\u2013'], ['European Cup', y.mer[0] >= 0 ? O.team(y.mer[0]) : '\u2013']]), el('h3', 'Players of the season'), O.facts([['Best player', who(y.best)], ['Best under 22', who(y.kid)], ['Best goalkeeper', who(y.keep)], ['Top scorer', who(y.gun, y.gun && y.gun[3] + ' goals')], ['Second Division', who(y.gun2, y.gun2 && y.gun2[3] + ' goals')], y.t[2] ? ['Third Division', who(y.gun3, y.gun3 && y.gun3[3] + ' goals')] : null, y.you && y.you.best ? ['Your best man', who(y.you.best)] : null])),
-          el('div', UI.tabs(y.t.map(function (t, i) { return { v: i, t: UI.both(C.SHORT['L' + i], C.SHORT['L' + i].split(' ')[0]) }; }), d, function (v) { tab.d = v; box.paint(); }), O.standings(y.t[d].map(function (r) { return { c: r[0], w: r[1], d: r[2], l: r[3], f: r[4], a: r[5], pts: r[6], p: r[1] + r[2] + r[3] }; }), d, y)))];
+        el('div.cols.lean', el('div', O.facts(L ? [[C.SHORT[L.n], team(L.t[0][0])], [C.SHORT[L.n + ' Cup'], team(L.cup[0])], ['European Cup', team(y.mer[0])], ['English champions', O.team(y.t[0][0][0])], ['English Cup', team(y.cup[0])]]
+            : [['Champions', O.team(y.t[0][0][0])], ['Second Division', O.team(y.t[1][0][0])], y.t[2] ? ['Third Division', O.team(y.t[2][0][0])] : null, ['English Cup', team(y.cup[0])], ['European Cup', team(y.mer[0])]]), el('h3', 'Players of the season'),
+            O.facts(L ? [['Best player', who(L.best)], ['Top scorer', who(L.gun, L.gun && L.gun[3] + ' goals')], y.you && y.you.best ? ['Your best man', who(y.you.best)] : null, ['Best in England', who(y.best)], ['Top scorer there', who(y.gun, y.gun && y.gun[3] + ' goals')]]
+              : [['Best player', who(y.best)], ['Best under 22', who(y.kid)], ['Best goalkeeper', who(y.keep)], ['Top scorer', who(y.gun, y.gun && y.gun[3] + ' goals')], ['Second Division', who(y.gun2, y.gun2 && y.gun2[3] + ' goals')], y.t[2] ? ['Third Division', who(y.gun3, y.gun3 && y.gun3[3] + ' goals')] : null, y.you && y.you.best ? ['Your best man', who(y.you.best)] : null])),
+          el('div', UI.tabs((L ? [{ v: 'land', t: UI.both(C.SHORT[L.n], L.n) }] : []).concat(y.t.map(function (t, i) { return { v: i, t: UI.both(C.SHORT['L' + i], C.SHORT['L' + i].split(' ')[0]) }; })), d, function (v) { tab.d = v; box.paint(); }), O.standings((d === 'land' ? L.t : y.t[d]).map(function (r) { return { c: r[0], w: r[1], d: r[2], l: r[3], f: r[4], a: r[5], pts: r[6], p: r[1] + r[2] + r[3] }; }), d === 'land' ? L.n : d, y)))];
     }, [O.back()], '.wide');
   };
 })(typeof window !== 'undefined' ? window : globalThis);

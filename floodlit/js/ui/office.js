@@ -41,11 +41,10 @@
   O.flag = function (p) { var o = P.out(O.w, p); return o ? el('i.flag.bad', p.inj ? P.back(O.w, p) : 'Banned') : p.want ? el('i.flag.bad', 'Wants out') : p.list === 1 ? el('i.flag', 'For sale') : p.list === 2 ? el('i.flag', 'Loan list') : p.loan ? el('i.flag', 'On loan') : p.cond < 62 ? el('i.flag', 'Tired') : null; };
   O.chips = function (run) { return el('span.run', { role: 'img', 'aria-label': 'Last matches: ' + run.join(' ') }, run.slice(-5).map(function (r) { return el('i.' + { W: 'w', D: 'd', L: 'l' }[r], r); })); };
   /* His division and, once a ball has been kicked, his place in it. */
-  O.begun = function (d) { return O.w.fx.some(function (f) { return f.c === 'L' + d && f.s; }); };
   O.where = function (c, short) {
-    var q = O.w.clubs[c], n = q.div < 0 ? '' : C.SHORT['L' + q.div], land = FL.CLUBS[c].nation, at = q.div < 0 ? C.awayPlace(O.w, c) : 0;
-    if (q.div < 0) return short ? land : FL.LEAGUES[land] + (at ? ', ' + UI.nth(at) : '');
-    return O.begun(q.div) ? (short ? n.split(' ')[0] : n) + ', ' + UI.nth(C.place(O.w, c)) : n;
+    var w = O.w, k = C.comp(w, c), n = C.SHORT[k], on = C.begun(w, k);
+    if (!on) return short && C.land(k) ? C.land(k) : n;
+    return (short ? C.land(k) || n.split(' ')[0] : n) + ', ' + UI.nth(C.place(w, c));
   };
   O.runOf = function (c) { return O.w.clubs[c].run.map(function (v) { return v > 0 ? 'W' : v < 0 ? 'L' : 'D'; }); };
   /* A line that leads to a page of its own, with a word on what is there. */
@@ -337,7 +336,7 @@
     return p.first && p.last ? [p.first, p.last] : n.length > 1 ? [n[0].slice(0, 14), n.slice(1).join(' ').slice(0, 14)] : ['Alex', 'Marsh'];
   }
   O.create = function (slot) {
-    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0, face: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, pick, list, info = el('div.clubinfo');
+    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0, face: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, pick, list, lands, info = el('div.clubinfo');
     slot = slot || S.vacant();
     if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.', options: [{ t: 'Show my careers', v: 1, primary: true }, { t: 'Back', v: 0, back: true }] }, function (v) { if (v) O.slots(); }); return; }
     pick = O.facepick(o.look, FL.CLUBS[o.club].kit);
@@ -345,12 +344,23 @@
     // out of the same made-up names as the players, from any country
     function anyName() { var r = new FL.Rng(Math.random() + ' ' + Date.now()), n = FL.makeName(r, r.pick(FL.NATIONS)); boxes.f.value = o.f = n.first; boxes.l.value = o.l = n.last; }
     function paintClub() {
-      var c = FL.CLUBS[o.club], n = FL.CLUBS.filter(function (q) { return q.division === c.division && q.level > c.level; }).length + 1;
-      UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([['Division', ['First', 'Second', 'Third'][c.division]], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n)], ['Rivals', FL.CLUBS[W.rival(c.id)].name]]),
-        el('p', c.division > 1 ? 'A small club with little money. Hard work, and nobody expects much.' : c.division ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
+      var c = FL.CLUBS[o.club], far = c.division < 0, same = FL.CLUBS.filter(function (q) { return far ? q.nation === c.nation : q.division === c.division; }), n = same.filter(function (q) { return q.level > c.level; }).length + 1, riv = W.rival(c.id);
+      UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([far ? ['League', FL.LEAGUES[c.nation]] : ['Division', ['First', 'Second', 'Third'][c.division]], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n) + (far ? ' of ' + same.length : '')], riv >= 0 ? ['Rivals', FL.CLUBS[riv].name] : null]),
+        el('p', far ? (n === 1 ? 'The biggest club in the country. They expect the title.' : n <= Math.ceil(same.length / 3) ? 'One of the big clubs there. They expect trophies, and soon.' : n > same.length * 2 / 3 ? 'One of the small clubs there, with little money. Nobody expects much.' : 'A club in the middle. Room to grow.') + ' One division of ' + same.length + ': nobody goes down.' + (FL.OVERSEAS[c.nation] ? ' Clubs from here do not play in the European Cup.' : '')
+          : c.division > 1 ? 'A small club with little money. Hard work, and nobody expects much.' : c.division ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
       list.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === o.club); }); pick.paint(c.kit);
     }
-    list = el('div.clubpick', [2, 1, 0].map(function (d) { return [el('h3', C.SHORT['L' + d]), FL.CLUBS.filter(function (c) { return c.division === d; }).map(function (c) { return el('button', { 'data-c': c.id, onclick: function () { o.club = c.id; paintClub(); } }, FL.crest(c, 26), el('span', c.name)); })]; }));
+    // one country's clubs at a time: at home the three divisions, abroad the one league, the biggest first
+    function paintList(land) {
+      var one = function (c) { return el('button', { 'data-c': c.id, onclick: function () { o.club = c.id; paintClub(); } }, FL.crest(c, 26), el('span', c.name)); };
+      UI.clear(list).append.apply(list, land === FL.HOME ? [].concat.apply([], [2, 1, 0].map(function (d) { return [el('h3', C.SHORT['L' + d])].concat(FL.CLUBS.filter(function (c) { return c.division === d; }).map(one)); }))
+        : [el('h3', FL.LEAGUES[land])].concat(FL.CLUBS.filter(function (c) { return c.nation === land; }).sort(function (a, b) { return b.level - a.level || a.id - b.id; }).map(one)));
+    }
+    // another country: start with a club from the middle of its league
+    function country(land) { var l = FL.CLUBS.filter(function (c) { return c.nation === land; }).sort(function (a, b) { return b.level - a.level || a.id - b.id; }); o.club = land === FL.HOME ? 20 : l[l.length >> 1].id; paintList(land); paintClub(); }
+    list = el('div.clubpick');
+    lands = el('label.field.country', 'Country', UI.select(C.lands().map(function (n) { return { v: n, t: n }; }), FL.HOME, country, 'Country'));
+    paintList(FL.HOME);
     function go() {
       o.f = o.f.trim() || 'Alex'; o.l = o.l.trim() || 'Marsh';
       // a career kept elsewhere may have arrived in the slot while this was being filled in
@@ -361,7 +371,7 @@
       O.enter(w, slot); O.keep(true);
       var m = w.news[0]; if (m) O.read(m.i);
     }
-    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', pick.big, pick.row, field('First name', 'f'), field('Last name', 'l'), el('button.small.anyname', { onclick: anyName, 'data-key': 'anyname' }, 'Random name'), el('div.options', pick.skin, pick.hair, UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), list, info),
+    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', pick.big, pick.row, field('First name', 'f'), field('Last name', 'l'), el('button.small.anyname', { onclick: anyName, 'data-key': 'anyname' }, 'Random name'), el('div.options', pick.skin, pick.hair, UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), el('div.pickclub', lands, list), info),
       el('div.actions', el('button.primary', { onclick: go, 'data-first': true }, 'Start'), el('button', { onclick: function () { UI.close(); }, 'data-back': true }, 'Back')))), true);
     paintClub(); pick.show();
   };

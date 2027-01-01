@@ -49,9 +49,9 @@
     'Portsmouth|POR|Pompey|Fratton Park|54|4-4-2|plain|#001489|#ffffff|#ffffff|#e2001a|star|SOU|direct'
   ];
 
-  // abroad: the same, with the country instead of a rival. The first twelve
-  // stand where the twelve clubs abroad of the invented world stood, so that
-  // a career begun then finds its clubs again.
+  // abroad: the same, with the country instead of a rival (theirs are in
+  // FOES, below). The first twelve stand where the twelve clubs abroad of the
+  // invented world stood, so that a career begun then finds its clubs again.
   var AWAY = [
     'Madrid|MAD|The Whites|Bernabeu|83|4-3-3|plain|#f7f7f7|#c9a227|#f7f7f7|#f7f7f7|ring|Spain|possession',
     'Madrid Red|MDR|The Mattress Makers|Metropolitano|75|4-4-2|stripes|#cb3524|#ffffff|#262e61|#cb3524|tree|Spain|counter',
@@ -144,6 +144,21 @@
      shown. England's three divisions have names of their own (the calendar). */
   FL.LEAGUES = { England: 'English League', Spain: 'Spanish League', Italy: 'Italian League', Germany: 'German League', France: 'French League', Portugal: 'Portuguese League', Netherlands: 'Dutch League', Scotland: 'Scottish League', Norway: 'Norwegian League', Serbia: 'Serbian League', USA: 'American League', Ireland: 'Irish League' };
   FL.HOME = 'England';
+  /* Countries whose clubs do not play in the European Cup. */
+  FL.OVERSEAS = { USA: 1 };
+  /* Who a club abroad most wants to beat, where there is somebody: the other
+     half of its town, or the old enemy. A match is a derby if either side
+     names the other. */
+  var FOES = {
+    MAD: 'BAR', BAR: 'MAD', MDR: 'MAD', BIL: 'SSN', SSN: 'BIL', VIL: 'VAL', VAL: 'VIL',
+    MIB: 'MIR', MIR: 'MIB', TUR: 'MIB', ROM: 'NAP', NAP: 'ROM', FLO: 'TUR', BOL: 'FLO',
+    PAR: 'MAR', MAR: 'PAR', STE: 'LYO', LYO: 'STE', LIL: 'LEN', LEN: 'LIL', MON: 'NIC', NIC: 'MON',
+    MUN: 'DOR', DOR: 'MUN', BRM: 'HAM', HAM: 'BRM',
+    BGR: 'BGB', BGB: 'BGR', TRO: 'MOL', MOL: 'TRO', BGN: 'STV', STV: 'BGN',
+    AMS: 'ROT', ROT: 'AMS', EIN: 'AMS', LSG: 'LSR', LSR: 'LSG', OPO: 'LSR', BRA: 'GUI', GUI: 'BRA',
+    GLG: 'GLB', GLB: 'GLG', EDM: 'EDG', EDG: 'EDM', ABE: 'GLB', DUN: 'ABE',
+    DBG: 'DBR', DBR: 'DBG', GAL: 'SLI', SLI: 'GAL'
+  };
   /* What the countries of the invented world are called now. A career begun
      before the real world is brought over with this (the saves). */
   FL.ONCE = { Merrow: 'England', Castravia: 'Spain', Tavaro: 'Italy', Lirien: 'France', Ostrel: 'Germany', Drennow: 'Serbia', Haldmark: 'Norway', Kassandu: 'Nigeria' };
@@ -194,7 +209,7 @@
     var q = line.split('|'), kit = kitOf(q[6], q[7], q[8], q[9], q[10]), more = FL.spares(kit, i);
     return {
       id: i, name: q[0], short: q[1], nick: q[2], ground: q[3], level: +q[4], formation: q[5], kit: kit, change: more.change, keeper: more.keeper,
-      badge: q[11], rival: abroad ? '' : q[12], nation: abroad ? q[12] : FL.HOME, style: q[13], division: abroad ? -1 : i < 12 ? 0 : i < 22 ? 1 : 2, was: WAS[i] || ''
+      badge: q[11], rival: abroad ? FOES[q[1]] || '' : q[12], nation: abroad ? q[12] : FL.HOME, style: q[13], division: abroad ? -1 : i < 12 ? 0 : i < 22 ? 1 : 2, was: WAS[i] || ''
     };
   }
   FL.CLUBS = HOME.map(function (l, i) { return build(l, i, false); }).concat(AWAY.map(function (l, i) { return build(l, i + 32, true); }));

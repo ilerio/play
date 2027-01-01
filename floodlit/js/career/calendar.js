@@ -1,8 +1,10 @@
 /* Fixtures, tables and cups.
 
    A fixture is { i, d: day, c: competition, rd: round, h, a, and once played
-   s: [home, away], w: who went through }. Leagues are L0, L1 and L2, the national
-   cup CUP, the continental cup MER, and friendlies FR. */
+   s: [home, away], w: who went through }. At home the leagues are L0, L1 and
+   L2 and the cup is CUP. A country abroad has one league, filed under the
+   country's name ('Spain'), and a cup ('Spain Cup'). The continental cup is
+   MER, and friendlies FR. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
@@ -10,6 +12,25 @@
 
   C.COMPS = { L0: 'English First Division', L1: 'English Second Division', L2: 'English Third Division', CUP: 'English Cup', MER: 'European Cup', FR: 'Friendly' };
   C.SHORT = { L0: 'First Division', L1: 'Second Division', L2: 'Third Division', CUP: 'English Cup', MER: 'European Cup', FR: 'Friendly' };
+  /* The countries abroad. Each has a league and a cup of its own. */
+  C.LANDS = Object.keys(FL.LEAGUES).filter(function (n) { return n !== FL.HOME; });
+  var SIZE = {};
+  C.LANDS.forEach(function (n) {
+    C.COMPS[n] = C.SHORT[n] = FL.LEAGUES[n]; C.COMPS[n + ' Cup'] = C.SHORT[n + ' Cup'] = FL.LEAGUES[n].replace('League', 'Cup');
+    SIZE[n] = FL.CLUBS.filter(function (c) { return c.nation === n; }).length;
+  });
+
+  /* The league a club plays in and the cup it enters: what their fixtures are
+     filed under. */
+  C.comp = function (w, c) { var d = w.clubs[c].div; return d >= 0 ? 'L' + d : FL.CLUBS[c].nation; };
+  C.cupOf = function (c) { var n = FL.CLUBS[c].nation; return n === FL.HOME ? 'CUP' : n + ' Cup'; };
+  C.isCup = function (k) { return k === 'CUP' || k.slice(-4) === ' Cup'; };
+  C.isLeague = function (k) { return k !== 'MER' && k !== 'FR' && !C.isCup(k); };
+  /* The country a league or a cup abroad belongs to, or '' for one at home. */
+  C.land = function (k) { var n = C.isCup(k) ? k.slice(0, -4) : k; return SIZE[n] ? n : ''; };
+  /* The country you work in, or '' while you have no club. */
+  C.yours = function (w) { return w.you.club >= 0 ? FL.CLUBS[w.you.club].nation : ''; };
+  function landIds(w, land) { return w.clubs.filter(function (c) { return c.div < 0 && FL.CLUBS[c.id].nation === land; }).map(function (c) { return c.id; }); }
 
   /* ---------- The shape of a season, in days from 1 July ---------- */
 
@@ -49,21 +70,59 @@
 
   /* ---------- The divisions ---------- */
 
-  /* Clubs in a division, and the divisions there are. A career begun when
-     there were two of sixteen plays its season out like that, and has three
-     from the next 1 July. */
-  C.size = function (w, div) { var n = 0; w.clubs.forEach(function (c) { if (c.div === div) n++; }); return n; };
+  /* Clubs in a division at home (0, 1, 2 or 'L0' and so on) or in a league
+     abroad ('Spain'), and the divisions there are. A career begun when there
+     were two of sixteen plays its season out like that, and has three from
+     the next 1 July. */
+  C.size = function (w, div) { var n = 0; if (SIZE[div]) return SIZE[div]; w.clubs.forEach(function (c) { if (c.div === div || 'L' + c.div === div) n++; }); return n; };
   C.divs = function (w) { return C.size(w, 2) ? [0, 1, 2] : [0, 1]; };
-  /* What the places are worth: the European Cup, a way up, a way down. old:
-     the season in which two divisions become three. */
+  /* How often two clubs of a league abroad meet. The leagues there are small,
+     and this makes a season about as long as one at home. */
+  C.meets = function (n) { return n > 8 ? 2 : n > 6 ? 3 : n > 4 ? 4 : 6; };
+  /* League matches a club of a country abroad plays in a season. */
+  C.games = function (land) { return C.meets(SIZE[land]) * (SIZE[land] - 1); };
+  /* What the places are worth: the European Cup, a way up, a way down. div:
+     a division at home, or a country abroad, where nobody goes up or down.
+     old: the season in which two divisions become three. */
   C.stakes = function (w, div, old) {
+    if (SIZE[div]) return { cup: C.euro(w, div), up: 0, down: 0, old: false };
     if (old === undefined) old = C.divs(w).length < 3;
     return { cup: div ? 0 : 4, up: div ? 2 : 0, down: old ? [6, 10][div] : div < 2 ? 2 : 0, old: old };
   };
   /* The same in words, for under a table. */
   C.fate = function (w, div) {
     var z = C.stakes(w, div), n = z.old ? ['six', 'ten'][div] : 'two';
+    if (SIZE[div]) return (FL.OVERSEAS[div] ? 'Clubs from here do not play in the European Cup.' : z.cup > 1 ? 'The top ' + ['', '', 'two', 'three', 'four', 'five', 'six'][z.cup] + ' play in next season\u2019s European Cup.' : z.cup ? 'The champions play in next season\u2019s European Cup.' : 'This league has no place in next season\u2019s European Cup.') + ' There is one division, so nobody goes down.';
     return (z.cup ? 'The top four play in next season\u2019s European Cup. ' : '') + (z.up ? 'The top two go up. ' : '') + (z.down ? 'The bottom ' + n + ' go down' + (z.old && div ? ' into the new Third Division' : '') + '.' : '');
+  };
+
+  /* Places in the European Cup for the countries abroad, twelve in all: each
+     has as many as it has clubs among the twelve biggest. Worked out every
+     1 July for the season after (w.euro), so that a league knows all season
+     what its places are worth. */
+  C.places = function (w) {
+    var out = {};
+    w.clubs.filter(function (c) { return c.div < 0 && !FL.OVERSEAS[FL.CLUBS[c.id].nation]; }).sort(function (a, b) { return b.rep - a.rep || a.id - b.id; }).slice(0, 12).forEach(function (c) { var n = FL.CLUBS[c.id].nation; out[n] = (out[n] || 0) + 1; });
+    return out;
+  };
+  /* The places a country has this season. The one you work in always has
+     one, for its champions. */
+  C.euro = function (w, land) { return FL.OVERSEAS[land] ? 0 : Math.max((w.euro || {})[land] || 0, C.yours(w) === land ? 1 : 0); };
+  /* The twelve clubs from abroad, the biggest first. A country sends the
+     best placed of its last table, or its biggest clubs before there has
+     been one. */
+  C.entrants = function (w) {
+    var l = [], rep = function (a, b) { return w.clubs[b].rep - w.clubs[a].rep || a - b; }, yours = C.yours(w), keep = -1, i;
+    C.LANDS.forEach(function (n) {
+      var t = ((w.tops || {})[n] || landIds(w, n).sort(rep)).slice(0, C.euro(w, n));
+      if (n === yours && t.length) keep = t[0];
+      l = l.concat(t);
+    });
+    l.sort(rep);
+    // twelve and no more: the smallest make way, but never the champions of the country you work in
+    while (l.length > 12) { i = l.length - 1; if (l[i] === keep) i--; l.splice(i, 1); }
+    if (l.length < 12) l = l.concat(w.clubs.filter(function (c) { return c.div < 0 && !FL.OVERSEAS[FL.CLUBS[c.id].nation] && l.indexOf(c.id) < 0; }).map(function (c) { return c.id; }).sort(rep).slice(0, 12 - l.length)).sort(rep);
+    return l;
   };
   /* Who goes where on 1 July: [{ c, from, to }]. */
   C.moves = function (w) {
@@ -85,31 +144,62 @@
       // spread over the whole season, from the first weekend to the last
       all.forEach(function (rd, n) { var d = C.LEAGUE[Math.round(n * (C.LEAGUE.length - 1) / (all.length - 1))]; rd.forEach(function (p) { add(w, y + d, 'L' + div, n + 1, p[0], p[1]); }); });
     });
+    C.LANDS.forEach(function (n) { C.league(w, r, n, 0); });
     w.cup = { rd: 0, left: w.clubs.filter(function (c) { return c.div >= 0; }).map(function (c) { return c.id; }), won: -1 };
     C.drawCup(w, r);
+    w.cups = {};
+    C.LANDS.forEach(function (n) { C.cupBegin(w, r, n); });
+    if (!w.euro) w.euro = C.places(w);
     C.drawGroups(w, r);
+    w.euro = C.places(w);
     if (you >= 0) friendlies(w, r, you);
     sort(w);
   };
+  /* A league abroad for what is left of the season, from that day of it on:
+     the whole of it on 1 July, and as much as there is time for later.
+     Everybody meets everybody as often as C.meets says, with as many at home
+     as away where that can be done. */
+  C.league = function (w, r, land, from) {
+    var y = W.season(w) * W.YEAR, ids = landIds(w, land), all = [], n = C.meets(ids.length), days = C.LEAGUE.filter(function (d) { return d >= from; }), both;
+    for (; n > 0; n -= 2) { both = robin(ids, r); all = all.concat(n > 1 ? both : both.slice(0, both.length / 2)); }
+    all = all.slice(0, Math.round(all.length * days.length / C.LEAGUE.length));
+    all.forEach(function (rd, k) { var d = days[all.length > 1 ? Math.round(k * (days.length - 1) / (all.length - 1)) : 0]; rd.forEach(function (p) { add(w, y + d, land, k + 1, p[0], p[1]); }); });
+  };
+  /* A country's cup: all the clubs of its league, and as many rounds as they
+     need. Eight start with the quarter-finals. from: the day of the season
+     it is begun on, if that is not the first; too late for its first round,
+     and there is no cup until July. */
+  C.cupBegin = function (w, r, land, from) {
+    var ids = landIds(w, land), rd = 4, n = 2;
+    while (n < ids.length) { n *= 2; rd--; }
+    if (from > C.CUP[rd].d) return;
+    w.cups[land] = { rd: rd, left: ids, won: -1 };
+    C.drawCup(w, r, land);
+  };
   function sort(w) { w.fx.sort(function (a, b) { return a.d - b.d || a.i - b.i; }); }
+  C.sort = sort;
 
   /* Two warm-up games for your side only. */
   function friendlies(w, r, you) {
-    var y = W.season(w) * W.YEAR, me = w.clubs[you], near = w.clubs.filter(function (c) { return c.id !== you && c.div !== me.div && Math.abs(c.rep - me.rep) < 16; });
+    var y = W.season(w) * W.YEAR, me = w.clubs[you], mine = C.comp(w, you), near = w.clubs.filter(function (c) { return c.id !== you && C.comp(w, c.id) !== mine && Math.abs(c.rep - me.rep) < 16; });
     [33, 40].forEach(function (d, n) { if (y + d >= w.day && near.length) { var o = near.splice(r.int(0, near.length - 1), 1)[0]; add(w, y + d, 'FR', 0, n ? o.id : you, n ? you : o.id); } });
   }
   C.friendlies = function (w) { w.fx = w.fx.filter(function (f) { return f.c !== 'FR' || f.s; }); friendlies(w, W.rng(w), w.you.club); sort(w); };
 
-  C.drawCup = function (w, r) {
-    var q = w.cup, t = r.shuffle(q.left.slice()), day = W.season(w) * W.YEAR + C.CUP[q.rd].d;
-    for (var i = 0; i < t.length; i += 2) add(w, day, 'CUP', q.rd, t[i], t[i + 1], q.rd >= 3 ? { n: 1 } : null);
+  /* The next round of the cup at home, or of a country's. */
+  C.drawCup = function (w, r, land) {
+    var q = land ? w.cups[land] : w.cup, t = r.shuffle(q.left.slice()), day = W.season(w) * W.YEAR + C.CUP[q.rd].d, n = t.length, full = 1, free;
+    while (full * 2 <= n) full *= 2;
+    // more clubs than the rounds that are left have room for: the biggest wait for the others
+    if (full < n) { free = 2 * full - n; t.sort(function (a, b) { return w.clubs[b].rep - w.clubs[a].rep || a - b; }); q.bye = t.slice(0, free); t = r.shuffle(t.slice(free)); }
+    for (var i = 0; i < t.length; i += 2) add(w, day, land ? land + ' Cup' : 'CUP', q.rd, t[i], t[i + 1], q.rd >= 3 ? { n: 1 } : null);
     sort(w);
   };
 
   /* Four groups of four: a home club in each, the strongest visitors apart. */
   C.drawGroups = function (w, r) {
     var y = W.season(w) * W.YEAR, home = (w.top && w.top.length === 4 ? w.top : w.clubs.filter(function (c) { return c.div === 0; }).sort(function (a, b) { return b.rep - a.rep; }).slice(0, 4).map(function (c) { return c.id; })).slice();
-    var abroad = w.clubs.filter(function (c) { return c.div < 0; }).sort(function (a, b) { return b.rep - a.rep; }).map(function (c) { return c.id; }), g = [[], [], [], []], i, p;
+    var abroad = C.entrants(w), g = [[], [], [], []], i, p;
     r.shuffle(home).forEach(function (c, n) { g[n].push(c); });
     for (p = 0; p < 3; p++) r.shuffle(abroad.slice(p * 4, p * 4 + 4)).forEach(function (c, n) { g[n].push(c); });
     w.mer = { g: g, at: 'G', left: [], won: -1 };
@@ -129,21 +219,17 @@
 
   /* ---------- Tables ---------- */
 
-  /* A league abroad as it stands: its clubs, the best placed first. Before a
-     ball is kicked they stand in order of their names in the game. */
-  C.away = function (w, nation) {
-    var t = w.away || {};
-    return w.clubs.filter(function (c) { return c.div < 0 && FL.CLUBS[c.id].nation === nation; }).map(function (c) { var q = t[c.id] || [0, 0, 0, 0, 0]; return { c: c.id, p: q[0] + q[1] + q[2], w: q[0], d: q[1], l: q[2], f: q[3], a: q[4], pts: q[0] * 3 + q[1], rep: c.rep }; })
-      .sort(function (a, b) { return b.pts - a.pts || (b.f - b.a) - (a.f - a.a) || b.f - a.f || b.rep - a.rep || a.c - b.c; });
-  };
-  /* Where a club abroad stands in its league, from 1, or 0 before it has played. */
-  C.awayPlace = function (w, c) { var l = C.away(w, FL.CLUBS[c].nation), i; for (i = 0; i < l.length; i++) if (l[i].c === c) return l[i].p ? i + 1 : 0; return 0; };
   /* The countries with a league, England first. */
   C.lands = function () { return Object.keys(FL.LEAGUES); };
 
+  /* A table: a division at home ('L0'), a league abroad ('Spain'), or a
+     group of the European Cup. Abroad the bigger club stands higher until
+     something else tells two apart. A career brought over in the middle of a
+     season had its leagues abroad as bare tables (w.away[club] = [won, drawn,
+     lost, for, against]): they are what those clubs start from, until July. */
   C.table = function (w, comp, group) {
-    var by = {}, rows = [], ids = comp === 'MER' ? w.mer.g[group] : w.clubs.filter(function (c) { return 'L' + c.div === comp; }).map(function (c) { return c.id; });
-    ids.forEach(function (c) { rows.push(by[c] = { c: c, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0, pts: 0, run: [] }); });
+    var by = {}, rows = [], land = comp !== 'MER' && SIZE[comp], was = land && w.away, ids = comp === 'MER' ? w.mer.g[group] : w.clubs.filter(function (c) { return C.comp(w, c.id) === comp; }).map(function (c) { return c.id; });
+    ids.forEach(function (c) { var q = was && was[c]; rows.push(by[c] = q ? { c: c, p: q[0] + q[1] + q[2], w: q[0], d: q[1], l: q[2], f: q[3], a: q[4], pts: q[0] * 3 + q[1], run: [] } : { c: c, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0, pts: 0, run: [] }); });
     w.fx.forEach(function (x) {
       if (!x.s || x.c !== comp || (comp === 'MER' && x.g !== group)) return;
       [[x.h, x.s[0], x.s[1]], [x.a, x.s[1], x.s[0]]].forEach(function (q) {
@@ -152,10 +238,12 @@
         if (q[1] > q[2]) { t.w++; t.pts += 3; t.run.push('W'); } else if (q[1] === q[2]) { t.d++; t.pts++; t.run.push('D'); } else { t.l++; t.run.push('L'); }
       });
     });
-    rows.sort(function (a, b) { return b.pts - a.pts || (b.f - b.a) - (a.f - a.a) || b.f - a.f || a.c - b.c; });
+    rows.sort(function (a, b) { return b.pts - a.pts || (b.f - b.a) - (a.f - a.a) || b.f - a.f || (land ? w.clubs[b.c].rep - w.clubs[a.c].rep : 0) || a.c - b.c; });
     return rows;
   };
-  C.place = function (w, club) { var d = w.clubs[club].div, t, i; if (d < 0) return 0; t = C.table(w, 'L' + d); for (i = 0; i < t.length; i++) if (t[i].c === club) return i + 1; return 0; };
+  C.place = function (w, club) { var t = C.table(w, C.comp(w, club)), i; for (i = 0; i < t.length; i++) if (t[i].c === club) return i + 1; return 0; };
+  /* Has a ball been kicked in that league this season? */
+  C.begun = function (w, comp) { return w.fx.some(function (f) { return f.c === comp && f.s; }) || !!(SIZE[comp] && w.away && landIds(w, comp).some(function (c) { return w.away[c]; })); };
 
   /* ---------- Finding fixtures ---------- */
 
@@ -164,12 +252,11 @@
   C.last = function (w, club, n) { return w.fx.filter(function (f) { return f.s && (f.h === club || f.a === club); }).slice(-(n || 5)); };
   C.of = function (w, club) { return w.fx.filter(function (f) { return f.h === club || f.a === club; }); };
   C.find = function (w, id) { for (var i = 0; i < w.fx.length; i++) if (w.fx[i].i === id) return w.fx[i]; return null; };
-  C.knock = function (f) { return f.c === 'CUP' || (f.c === 'MER' && f.leg !== 1 && f.g === undefined); };
+  C.knock = function (f) { return C.isCup(f.c) || (f.c === 'MER' && f.leg !== 1 && f.g === undefined); };
   C.roundName = function (f) {
-    if (f.c === 'L0' || f.c === 'L1' || f.c === 'L2') return 'Round ' + f.rd;
-    if (f.c === 'CUP') return C.CUP[f.rd].n;
+    if (C.isCup(f.c)) return C.CUP[f.rd].n;
     if (f.c === 'MER') return f.g !== undefined ? 'Group ' + 'ABCD'[f.g] + ', match ' + (f.rd + 1) : C.ROUND[f.rd] + (f.leg ? (f.leg === 1 ? ', first leg' : ', second leg') : '');
-    return '';
+    return f.c === 'FR' ? '' : 'Round ' + f.rd;
   };
   /* The first leg's score, from the second leg's home side's point of view. */
   C.lead = function (w, f) {
@@ -181,15 +268,17 @@
   /* ---------- Moving the cups on ---------- */
 
   /* Called once a day's matches are all in. Returns what happened, for the
-     news: [{ k: 'draw' | 'cup' | 'mer', ... }] */
+     news: [{ k: 'draw', c: competition }, { k: 'cup' | 'mer', c: the winners,
+     comp: of what }] */
   C.progress = function (w) {
-    var out = [], day = w.day, r = W.rng(w), q = w.cup, m = w.mer, f, on;
-    f = w.fx.filter(function (x) { return x.d === day && x.c === 'CUP'; });
-    if (f.length && f.every(function (x) { return x.s; })) {
-      q.left = f.map(function (x) { return x.w; });
-      if (q.left.length === 1) { q.won = q.left[0]; q.lost = f[0].h === q.won ? f[0].a : f[0].h; out.push({ k: 'cup', c: q.won }); }
-      else { q.rd++; C.drawCup(w, r); out.push({ k: 'draw', c: 'CUP' }); }
-    }
+    var out = [], day = w.day, r = W.rng(w), m = w.mer, f, on;
+    [''].concat(Object.keys(w.cups || {})).forEach(function (land) {
+      var q = land ? w.cups[land] : w.cup, key = land ? land + ' Cup' : 'CUP', f = w.fx.filter(function (x) { return x.d === day && x.c === key; });
+      if (!f.length || !f.every(function (x) { return x.s; })) return;
+      q.left = (q.bye || []).concat(f.map(function (x) { return x.w; })); delete q.bye;
+      if (q.left.length === 1) { q.won = q.left[0]; q.lost = f[0].h === q.won ? f[0].a : f[0].h; out.push({ k: 'cup', c: q.won, comp: key }); }
+      else { q.rd++; C.drawCup(w, r, land); out.push({ k: 'draw', c: key }); }
+    });
     f = w.fx.filter(function (x) { return x.d === day && x.c === 'MER'; });
     if (f.length && f.every(function (x) { return x.s; })) {
       if (m.at === 'G') {
@@ -202,7 +291,7 @@
         }
       } else if (f[0].leg !== 1) {
         on = r.shuffle(f.map(function (x) { return x.w; })); m.left = on.slice();
-        if (m.at === 'F') { m.won = on[0]; m.lost = f[0].h === m.won ? f[0].a : f[0].h; out.push({ k: 'mer', c: m.won }); }
+        if (m.at === 'F') { m.won = on[0]; m.lost = f[0].h === m.won ? f[0].a : f[0].h; out.push({ k: 'mer', c: m.won, comp: 'MER' }); }
         else { ties(w, m.at === 'QF' ? 'SF' : 'F', m.at === 'QF' ? [[on[0], on[1]], [on[2], on[3]]] : [[on[0], on[1]]]); out.push({ k: 'draw', c: 'MER' }); }
       }
     }
@@ -211,9 +300,12 @@
 
   /* How far a club got, in words and as a number (higher is further). */
   C.cupRun = function (w, club) {
-    var n = -1, out = false;
-    w.fx.forEach(function (x) { if (x.c === 'CUP' && (x.h === club || x.a === club)) { n = x.rd; if (x.s && x.w !== club) out = true; } });
-    return { n: w.cup.won === club ? 5 : n, out: out, t: w.cup.won === club ? 'Winners' : n < 0 ? 'Not entered' : (out ? 'Out in the ' : 'Into the ') + C.CUP[n].n.toLowerCase() };
+    var n = -1, out = false, key = C.cupOf(club), q = key === 'CUP' ? w.cup : (w.cups || {})[C.land(key)];
+    if (!q) return { n: -1, out: false, t: 'Not entered' };
+    w.fx.forEach(function (x) { if (x.c === key && (x.h === club || x.a === club)) { n = x.rd; if (x.s && x.w !== club) out = true; } });
+    // one of the big clubs that come in a round later
+    if (n < 0 && q.bye && q.bye.indexOf(club) >= 0) return { n: q.rd, out: false, t: 'Into the ' + C.CUP[q.rd + 1].n.toLowerCase() };
+    return { n: q.won === club ? 5 : n, out: out, t: q.won === club ? 'Winners' : n < 0 ? 'Not entered' : (out ? 'Out in the ' : 'Into the ') + C.CUP[n].n.toLowerCase() };
   };
   C.merRun = function (w, club) {
     if (!w.mer.g.some(function (g) { return g.indexOf(club) >= 0; })) return null;

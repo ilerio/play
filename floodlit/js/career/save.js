@@ -99,6 +99,17 @@
       if (you.club < 0) return;
       c = W.club(w, you.club);
       FL.News.put(w, { k: 'board', c: you.club, h: (c.was && c.was !== c.name ? c.was + ' is ' + c.name + ' now' : 'The clubs are real places now'), t: 'Every club at home is an English town, or a part of one, in the colours it wears in real life, and the clubs abroad are real cities too. Your players, your money and your results are as they were. ' + (w.clubs.length - from) + ' more clubs have joined from eleven countries, down to the small ones, and they buy and borrow players like anybody else. To call your club something else, or change its colours: Club, then Name and colours.', show: 1 });
+    },
+    // a club abroad can be managed: every country's league has fixtures now, and a cup, and what those clubs had won so far this season (w.away) is what they start from
+    8: function (w) {
+      var W = FL.World, C = FL.Calendar, r = W.rng(w), from = W.sday(w) + (w.noon ? 1 : 0);
+      w.fx = w.fx.filter(function (f) { return f.s || !C.land(f.c); });
+      C.LANDS.forEach(function (n) { C.league(w, r, n, from); });
+      w.cups = {};
+      C.LANDS.forEach(function (n) { C.cupBegin(w, r, n, from); });
+      C.sort(w);
+      w.euro = C.places(w);
+      FL.News.put(w, { k: 'job', h: 'Clubs abroad can be managed now', t: 'Eleven countries abroad each have a league with fixtures, a table and a cup of their own. Their clubs may offer you a job, as clubs at home do, and a new career can start at any of them. The best of each league play in the European Cup. Nothing about your own club has changed.', show: 1 });
     }
   };
   /* The steps above use the rules of today, and those cannot do without a level

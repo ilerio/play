@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 8;
+  W.VERSION = 9;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 
@@ -49,7 +49,7 @@
   /* A club's fixed details, with anything you have changed about your own. */
   W.club = function (w, i) { var e = w.clubs[i] && w.clubs[i].edit; return e ? Object.assign({}, FL.CLUBS[i], e, { kit: Object.assign({}, FL.CLUBS[i].kit, e.kit) }) : FL.CLUBS[i]; };
   W.name = function (w, i) { return i < 0 ? 'No club' : W.club(w, i).name; };
-  W.rival = function (i) { var s = FL.CLUBS[i].rival; for (var j = 0; s && j < 32; j++) if (FL.CLUBS[j].short === s) return j; return -1; };
+  W.rival = function (i) { var s = FL.CLUBS[i].rival; for (var j = 0; s && j < FL.CLUBS.length; j++) if (FL.CLUBS[j].short === s) return j; return -1; };
   W.derby = function (a, b) { return W.rival(a) === b || W.rival(b) === a; };
   W.mine = function (w) { return w.you.club >= 0 ? w.clubs[w.you.club] : null; };
 
@@ -222,7 +222,8 @@
   /* How good a club's scouts are when nobody has spent money on them. */
   W.sc = function (w, c) { return clamp(Math.round(1.6 + (w.clubs[c].rep - 52) / 3.9 + (W.fixed(w, c, 'scouts') - 0.5) * 2), 1, 9); };
 
-  W.person0 = function (r) { return FL.makeName(r, FL.HOME); };
+  /* A name for a new manager: most are from where the club is. */
+  W.person0 = function (r, nation) { return FL.makeName(r, nation || FL.HOME); };
 
   /* o: seed, first, last, club, level (match difficulty), style */
   W.create = function (o) {
