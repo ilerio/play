@@ -200,6 +200,7 @@
   };
   W.START = 1.6;
 
+  W.BOY = 100;          // what a boy in the academy gets a week
   /* A youngster for a club's academy. */
   W.kid = function (w, r, c, age, lean, o) {
     // o: what your academy adds. { plus: rating points, find: true for a boy in a thousand, pos: who it looks for, nat: where he is from }
@@ -211,7 +212,7 @@
     // talent is born anywhere: what he could be hardly depends on how grand the club is, and he starts a long way off it
     if (o.find) { pot = clamp(q.rep * 0.5 + 49 + r.range(-4, 8), q.rep + 10, 95); back = r.range(20, 27); }
     var p = W.person(w, r, { pos: r.pick(o.pos || ['GK', 'CB', 'CB', 'FB', 'FB', 'CM', 'CM', 'CM', 'WM', 'WM', 'ST', 'ST']), level: clamp(pot - back - (17 - age) * 2.2, 26, 72), age: age, nation: o.nat || (r.chance(0.9) ? FL.CLUBS[c].nation : W.nation(r, c)), club: c, kid: true, pot: pot });
-    p.wage = 100; p.until = W.season(w) + 2; p.role = 4; p.play = 0.2; p.home = c;
+    p.wage = W.BOY; p.until = W.season(w) + 2; p.role = 4; p.play = 0.2; p.home = c;
     if (o.find) p.gem = 1;
     return p;
   };

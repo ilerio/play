@@ -66,8 +66,10 @@
      backwards and the leg comes up, 7 his boot meets it (A.OVER_IN in
      match/actions.js), 8 to 12 it goes on over his head and he drops, 13 he
      lands on his back, 14 and 15 he lies there. Drawn for five ways he can
-     face; the other three are those in a mirror. */
-  var OVER = [0.040, 0.110, 0.150, 0.195, 0.235, 0.275, 0.305, 0.375, 0.420, 0.465, 0.530, 0.580, 0.630, 0.700, 0.780];
+     face; the other three are those in a mirror. In picture 7 his boot is
+     straight over him, A.OVER_BOOT up: that is where the match has the ball
+     when he strikes it, so the packer lines the pictures up on it. */
+  var OVER = [0.040, 0.110, 0.150, 0.215, 0.280, 0.345, 0.410, 0.480, 0.525, 0.570, 0.635, 0.685, 0.735, 0.805, 0.885];
   function over(t, d) { var turn = d > 3 && d < 7; return ['o', 'overhead', since(OVER, t), turn ? MIRROR[d] : d, turn]; }
 
   /* q is a pose from the renderer, p the player. Gives [who, clip, picture,

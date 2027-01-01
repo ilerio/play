@@ -74,21 +74,23 @@
     var l = w.you.trips;
     return O.panel('Youth scouts', l.length ? l.map(function (t, i) {
       var next = V.letter(w, t), where = V.land(t.at).t;
-      return el('div.trip', el('div', el('strong', 'In ' + where), el('span.dim', 'Until ' + W.when(V.home(w, t)) + '. ' + (next ? 'Next report ' + W.when(next) + '.' : 'No more reports before then.'))),
+      return el('div.trip', el('div', el('strong', 'In ' + where), el('span.dim', 'Looking for ' + looking(V.want(t)) + '. Until ' + W.when(V.home(w, t)) + '. ' + (next ? 'Next report ' + W.when(next) + '.' : 'No more reports before then.'))),
         el('button.small', { onclick: function () { UI.ask({ title: 'Call your scout home from ' + where + '?', text: 'He comes back today. The money for the trip is spent.', options: [{ t: 'Leave him there', v: 0, back: true }, { t: 'Call him home', v: 1, primary: true }] }, function (y) { if (y) { V.recall(w, t); O.fresh(); } }); }, 'data-key': 'home' + i }, 'Call him home'), UI.bar(t.weeks / t.of * 100, 'mid'));
     }) : el('p.dim', 'Send a scout to another country. He tells you every four weeks who he has found.'),
       l.length < V.AWAY ? el('button.small' + (l.length ? '' : '.primary'), { onclick: O.sendOut, 'data-key': 'sendout' }, l.length ? 'Send another' : 'Send a scout') : null, 'scouting');
   }
 
-  /* For how long, and where. Pressing a country sends somebody. */
+  /* Who a scout is after, in words. */
+  function looking(pos) { return V.LOOK.filter(function (x) { return x.v === pos; })[0].t.toLowerCase(); }
+  /* For how long, for whom, and where. Pressing a country sends somebody. */
   O.sendOut = function () {
-    var w = O.w, m = V.TRIPS[1].v, box;
+    var w = O.w, m = V.TRIPS[1].v, pos = '', box;
     box = O.sheet('Send a youth scout', function () {
-      return [el('div.options', UI.choice({ label: 'For', list: V.TRIPS, get: function () { return m; }, set: function (v) { m = v; box.paint(); } })),
-        el('p.dim', 'You hear from him ' + UI.count(Math.floor(m / V.EVERY), 'time') + '. The better your scouts, the better the chance of a star. Yours are at level ' + M.eyes(w) + ' of 10.'),
+      return [el('div.options', UI.choice({ label: 'For', list: V.TRIPS, get: function () { return m; }, set: function (v) { m = v; box.paint(); } }), UI.choice({ label: 'Looking for', list: V.LOOK, get: function () { return pos; }, set: function (v) { pos = v; box.paint(); } })),
+        el('p.dim', 'You hear from him ' + UI.count(Math.floor(m / V.EVERY), 'time') + ', about ' + (pos ? looking(pos) + ' only' : 'boys of every position') + '. The further he goes and the better your scouts, the better the chance of a star. Yours are at level ' + M.eyes(w) + ' of 10.'),
         el('div.bigopts.lands', V.LANDS.map(function (x) {
           var v = V.cost(w, x, m), no = V.poor(w, v);
-          return el('button.bigopt', { disabled: no, 'data-key': 'land-' + x.v, onclick: function () { var e = V.send(w, x, m); if (e) { UI.toast(e); return; } UI.close(); O.fresh(); } }, el('strong', x.t), el('em', UI.money(v)), el('span', x.say), el('span.odds', no ? 'Too dear' : 'A star: 1 in ' + Math.round(1 / V.odds(w, x, m))));
+          return el('button.bigopt', { disabled: no, 'data-key': 'land-' + x.v, onclick: function () { var e = V.send(w, x, m, pos); if (e) { UI.toast(e); return; } UI.close(); O.fresh(); } }, el('strong', x.t), el('em', UI.money(v)), el('span', x.say), el('span.odds', no ? 'Too dear' : 'A star: 1 in ' + Math.round(1 / V.odds(w, x, m))));
         }))];
     }, [O.back('Not now')], '.sendout');
   };

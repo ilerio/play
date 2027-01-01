@@ -9,11 +9,12 @@
   /* How long each state lasts, in seconds. */
   P.DUR = {
     tackle: 0.34, recover: 0.30, slide: 0.62, getup: 0.42, fall: 0.95, stumble: 0.35,
-    header: 0.56, overhead: 0.98, dive: 0.80, grab: 0.45
+    header: 0.56, overhead: 1.08, dive: 0.80, grab: 0.45
   };
 
-  // an overhead kick: when he leaves the ground, for how long, and how high
-  P.OVER = [0.15, 0.50, 0.52];
+  // an overhead kick: when he leaves the ground, for how long, and how high where nothing else is
+  // said (the ball's own height says, p.over.up). He is at the top of it as his boot meets the ball
+  P.OVER = [0.15, 0.60, 0.52];
 
   // leaps of joy: when he leaves the ground, for how long, and how high
   P.JUMPS = { starjump: [0.20, 0.54, 0.6], backflip: [0.22, 0.66, 1.15] };
@@ -172,15 +173,15 @@
       case 'overhead': {
         // he turns his back on goal as he goes up, and comes down on it
         var o = P.OVER, w0 = (p.stT - o[0]) / o[1];
-        if (p.over && p.stT < 0.2) turnTowards(p, p.over.face, 20 * dt);
-        // and throws himself where the ball is going to be
+        if (p.over && p.stT < 0.3) turnTowards(p, p.over.face, 14 * dt);
+        // and throws himself under where the ball is going to be, to be there when it is: his boot
+        // goes up over him, and that is where it has to meet it
         if (p.over && p.over.at && p.stT < FL.Actions.OVER_IN) {
-          var left = Math.max(0.05, FL.Actions.OVER_IN - p.stT), ex = (p.over.at.x - p.x) / left - p.vx, ey = (p.over.at.y - p.y) / left - p.vy, el = Math.sqrt(ex * ex + ey * ey), most = 16 * dt;
+          var left = Math.max(0.04, FL.Actions.OVER_IN - p.stT), ex = (p.over.at.x - p.x) / left - p.vx, ey = (p.over.at.y - p.y) / left - p.vy, el = Math.sqrt(ex * ex + ey * ey), most = 40 * dt;
           if (el > most) { ex *= most / el; ey *= most / el; }
           p.vx += ex; p.vy += ey;
-        }
-        p.z = w0 > 0 && w0 < 1 ? o[2] * 4 * w0 * (1 - w0) : 0;
-        slowDown(p, w0 < 1 ? 2.5 : 14, dt);
+        } else slowDown(p, w0 < 1 ? 2.5 : 14, dt);
+        p.z = w0 > 0 && w0 < 1 ? ((p.over && p.over.up) || o[2]) * 4 * w0 * (1 - w0) : 0;
         if (p.stT >= P.DUR.overhead) { p.z = 0; p.over = null; P.set(p, 'getup'); }
         break;
       }

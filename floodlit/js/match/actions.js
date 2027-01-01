@@ -535,9 +535,11 @@
 
   /* ---------- Overhead kicks ---------- */
 
-  A.OVER_IN = 0.35;     // seconds from sinking to spring to meeting it
+  A.OVER_IN = 0.45;     // seconds from sinking to spring to meeting it
   A.OVER_LOW = 1.2; A.OVER_HIGH = 2.2;      // metres: how high the ball may be then
-  A.OVER_HIT = [0.31, 0.46];                // seconds into it that his boot is up there (any later and a defender's head gets there first)
+  A.OVER_HIT = [0.41, 0.56];                // seconds into it that his boot is up there (any later and a defender's head gets there first)
+  A.OVER_BOOT = 1.66;   // metres: how high his boot is in the picture he meets it with, before any leap (tests/foot.js holds the pictures to it)
+  A.OVER_UP = [0.3, 0.75];                  // metres: the least and the most he leaves the grass by
 
   /* How good he is at them. */
   A.acrobat = function (p) { return 0.7 * p.n.shooting + 0.3 * p.n.dribbling; };
@@ -546,8 +548,17 @@
      where the ball will be when he gets to it. */
   A.goOver = function (m, p, aim, at) {
     P.set(p, 'overhead'); p.touchCd = Math.min(p.touchCd, 0);
-    p.over = { aim: aim, at: at, face: Math.atan2(p.y - aim.goal.y * 0.5, p.x - m.teams[p.team].dir * F.HL) };
+    // he leaps as high as it takes for his boot to be where the ball is
+    p.over = { aim: aim, at: at, face: Math.atan2(p.y - aim.goal.y * 0.5, p.x - m.teams[p.team].dir * F.HL), up: at && at.z !== undefined ? clamp(at.z + 0.06 - A.OVER_BOOT, A.OVER_UP[0], A.OVER_UP[1]) : 0 };
     m.emit('overhead', { p: p });
+  };
+
+  /* His boot goes up over him, so that is where it meets the ball: not a
+     metre to one side of him, as soon as it is near. Is it still on its way
+     there? */
+  A.overWaits = function (m, p) {
+    var b = m.ball, x = b.x - p.x, y = b.y - p.y;
+    return p.stT < A.OVER_HIT[1] - 0.02 && b.z > 1 && x * x + y * y > 0.04 && x * (b.vx - p.vx) + y * (b.vy - p.vy) < 0;
   };
 
   /* His boot meets it. Struck with the foot it goes harder than a header, but

@@ -520,6 +520,11 @@
   M.contacts = function () {
     var b = this.ball, c = this.carrier, best = null, bs = 9, i, p, d;
     if (this.holder) return;
+    // an overhead kick that has won it waits until it is over him, where his boot is
+    if ((p = this.overDue)) {
+      if (p.st === 'overhead' && p.over && p.over.mine === this.kickId && !c) { if (A.overWaits(this, p)) return; this.overDue = null; this.found(p); this.noTouch = null; A.overhead(this, p); return; }
+      this.overDue = null;
+    }
     var dc = c ? dist(c.x, c.y, b.x, b.y) : 0, sp = len(b.vx, b.vy), high = b.z >= 1.5;
     for (i = 0; i < this.players.length; i++) {
       p = this.players[i];
@@ -554,7 +559,7 @@
     if (best && high && !c && this.kind !== 'shot' && this.duel !== this.kickId) best = this.contest(best);
     if (!best) return;
     p = best;
-    if (p.st === 'overhead') { this.found(p); this.noTouch = null; A.overhead(this, p); return; }
+    if (p.st === 'overhead') { if (A.overWaits(this, p)) { p.over.mine = this.kickId; this.overDue = p; return; } this.found(p); this.noTouch = null; A.overhead(this, p); return; }
 
     var foe = this.kicker && this.kicker.team !== p.team, rel = Math.sqrt(Math.pow(b.vx - p.vx, 2) + Math.pow(b.vy - p.vy, 2) + b.vz * b.vz);
     // a fast ball struck by the other side is cut out, deflected or missed

@@ -3,7 +3,8 @@
    or wait while the numbers get closer, and then another club may have him
    first. How good he is goes by the level of your scouts (M.skill).
 
-   Trips are in w.you.trips: { at, of: weeks, weeks: gone, n: boys found }.
+   Trips are in w.you.trips: { at, of: weeks, weeks: gone, n: boys found,
+   pos: who he looks for, '' for anybody }.
    Boys nobody has signed yet live in w.you.finds and not among the players:
    { p, k: how well he is known 0 to 100, from, weeks: known for }. */
 (function (root) {
@@ -16,20 +17,30 @@
   V.EVERY = 4;          // weeks between two letters home
   V.STAY = 16;          // weeks a boy waits for your answer
   V.TRIPS = [{ v: 13, t: '3 months' }, { v: 26, t: '6 months' }, { v: 39, t: '9 months' }];
-  /* Where he can go. pos: what most of the boys there play. cost: what a year
-     of it would take of all the club earns. star: the chance of one in each
-     letter home, for a scout with two stars. */
+  /* Where he can go, the nearest first. Boys of every position are found
+     everywhere: who he looks for is yours to say (V.LOOK). What a country
+     changes is the price and the talent: the further, the dearer and the
+     likelier a star. cost: what a year of it would take of all the club
+     earns. star: the chance of one in each letter home, for a scout with two
+     stars. Until 1 January 2027 six of them were each known for a position
+     and were otherwise the same. */
   V.LANDS = [
-    { v: 'Merrow', t: 'Merrow', say: 'All sorts, close to home.', pos: null, cost: 0.012, star: 0.005 },
-    { v: 'Castravia', t: 'Castravia', say: 'Mostly midfielders.', pos: ['CM'], cost: 0.03, star: 0.011 },
-    { v: 'Tavaro', t: 'Tavaro', say: 'Mostly full-backs.', pos: ['FB'], cost: 0.03, star: 0.011 },
-    { v: 'Lirien', t: 'Lirien', say: 'Mostly wingers.', pos: ['WM'], cost: 0.03, star: 0.011 },
-    { v: 'Ostrel', t: 'Ostrel', say: 'Mostly goalkeepers.', pos: ['GK'], cost: 0.03, star: 0.011 },
-    { v: 'Drennow', t: 'Drennow', say: 'Mostly strikers.', pos: ['ST'], cost: 0.03, star: 0.011 },
-    { v: 'Haldmark', t: 'Haldmark', say: 'Mostly centre-backs.', pos: ['CB'], cost: 0.03, star: 0.011 },
-    { v: 'Kassandu', t: 'Kassandu', say: 'Wingers and strikers, and the most talent.', pos: ['WM', 'ST'], cost: 0.045, star: 0.016 }
+    { v: 'Merrow', t: 'Merrow', say: 'Close to home.', cost: 0.012, star: 0.005 },
+    { v: 'Haldmark', t: 'Haldmark', say: '', cost: 0.018, star: 0.007 },
+    { v: 'Ostrel', t: 'Ostrel', say: '', cost: 0.022, star: 0.0085 },
+    { v: 'Castravia', t: 'Castravia', say: '', cost: 0.026, star: 0.0098 },
+    { v: 'Tavaro', t: 'Tavaro', say: '', cost: 0.03, star: 0.011 },
+    { v: 'Drennow', t: 'Drennow', say: '', cost: 0.034, star: 0.0122 },
+    { v: 'Lirien', t: 'Lirien', say: '', cost: 0.039, star: 0.014 },
+    { v: 'Kassandu', t: 'Kassandu', say: 'The furthest, and the most talent.', cost: 0.045, star: 0.016 }
   ];
   V.land = function (v) { return V.LANDS.filter(function (x) { return x.v === v; })[0]; };
+  /* Who he can be told to look for. Anybody, unless you say. */
+  V.LOOK = [{ v: '', t: 'Anybody' }].concat(['GK', 'CB', 'FB', 'CM', 'WM', 'ST'].map(function (k) { return { v: k, t: FL.POS_NAME[k] + 's' }; }));
+  /* A scout who left before that looks for what his country was known for. */
+  var WAS = { Castravia: 'CM', Tavaro: 'FB', Lirien: 'WM', Ostrel: 'GK', Drennow: 'ST', Haldmark: 'CB' };
+  /* The position he is after, or '' for anybody. */
+  V.want = function (t) { return t.pos === undefined ? WAS[t.at] || '' : t.pos; };
 
   /* ---------- Sending him ---------- */
 
@@ -41,13 +52,14 @@
   function poor(w, v) { return Y.pot(w) < v; }
   V.poor = poor;
 
-  /* Returns what is in the way, or '' if he has gone. */
-  V.send = function (w, land, weeks) {
+  /* Returns what is in the way, or '' if he has gone. pos: who to look for,
+     nothing for anybody. */
+  V.send = function (w, land, weeks, pos) {
     var v = V.cost(w, land, weeks);
     if (w.you.trips.length >= V.AWAY) return 'Two scouts can be away looking for boys at once.';
     if (poor(w, v)) return 'The club does not have the money.';
     Y.spend(w, 'youth', v);
-    w.you.trips.push({ at: land.v, of: weeks, weeks: 0, n: 0 });
+    w.you.trips.push({ at: land.v, of: weeks, weeks: 0, n: 0, pos: pos || '' });
     return '';
   };
   V.recall = function (w, t) { w.you.trips = w.you.trips.filter(function (x) { return x !== t; }); };
@@ -90,9 +102,10 @@
 
   /* ---------- Every Monday ---------- */
 
-  /* A boy he thinks is worth a letter. The hopeless ones he does not mention. */
-  function boy(w, r, land, star) {
-    var c = w.you.club, p, n = 0, lean = clamp(W.tide(w) * 1.5, -8, 10), o = { find: star, plus: M.skill(w) - 6, nat: land.v, pos: land.pos && r.chance(0.7) ? land.pos : null };
+  /* A boy he thinks is worth a letter. The hopeless ones he does not mention,
+     nor anybody who is not what he was sent for. */
+  function boy(w, r, land, star, pos) {
+    var c = w.you.club, p, n = 0, lean = clamp(W.tide(w) * 1.5, -8, 10), o = { find: star, plus: M.skill(w) - 6, nat: land.v, pos: pos ? [pos] : null };
     do { p = W.kid(w, r, c, r.int(15, 16), lean, o); delete w.players[p.id]; } while (!star && p.pot < w.clubs[c].rep - 10 && ++n < 20);
     p.club = -1; W.moved();
     return { p: p, k: Math.round(10 + 8 * M.skill(w)), from: land.v, weeks: 0 };
@@ -120,13 +133,13 @@
       out.push({ k: f.weeks < V.STAY ? 'taken' : 'left', f: f, c: c });
     });
     w.you.trips.slice().forEach(function (t) {
-      var land = V.land(t.at), l = [], n, i;
+      var land = V.land(t.at), l = [], n, i, pos = V.want(t);
       t.weeks++;
       if (t.weeks >= t.of) { V.recall(w, t); out.push({ k: 'home', land: land, n: t.n }); return; }
       if (t.weeks % V.EVERY) return;
-      if (r.chance(luck(w, land))) l.push(boy(w, r, land, true));
+      if (r.chance(luck(w, land))) l.push(boy(w, r, land, true, pos));
       n = r.next() < 0.3 ? 0 : r.next() < 0.22 ? 2 : 1;
-      for (i = 0; i < n && l.length < 2; i++) l.push(boy(w, r, land, false));
+      for (i = 0; i < n && l.length < 2; i++) l.push(boy(w, r, land, false, pos));
       t.n += l.length; w.you.finds = V.finds(w).concat(l);
       out.push(l.length ? { k: 'found', land: land, l: l } : { k: 'none', land: land });
     });

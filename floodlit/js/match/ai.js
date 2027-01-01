@@ -648,7 +648,7 @@
     var over = AI.overhead(m, p);
     if (over) {
       q = m.path[Math.round((A.OVER_IN + m.pathAge) / FL.Ball.PATH_DT)];
-      if (q && q.z > A.OVER_LOW && q.z < A.OVER_HIGH && dist(q.x, q.y, p.x + p.vx * A.OVER_IN * 0.8, p.y + p.vy * A.OVER_IN * 0.8) < 0.85) A.goOver(m, p, over, { x: q.x, y: q.y });
+      if (q && q.z > A.OVER_LOW && q.z < A.OVER_HIGH && dist(q.x, q.y, p.x + p.vx * A.OVER_IN * 0.8, p.y + p.vy * A.OVER_IN * 0.8) < 0.85) A.goOver(m, p, over, { x: q.x, y: q.y, z: q.z });
       return;
     }
     // told nothing he lets it come down to him, unless somebody is there to take it off his head

@@ -104,12 +104,13 @@
     return v > 1 ? Math.max(0, d - (m.carrier ? 1.1 : 0.82)) / v : 9;
   }
 
-  /* Going up for a header or an overhead kick he leans his whole body at the ball, up to half a
-     metre, and has come back to himself by the time he lands. */
+  /* Going up for a header he leans his whole body at the ball, up to half a metre, and has come
+     back to himself by the time he lands. (Not for an overhead kick: there the match puts him
+     under the ball, and his boot is drawn straight over him.) */
   function reach(m, p, s) {
     var x = 0, y = 0, most = 1.7 * DT, b = m.ball, d;
     s.lx0 = s.lx; s.ly0 = s.ly;
-    if ((p.st === 'header' && s.met < 0 && p.stT < 0.28) || (p.st === 'overhead' && m.kicker !== p && p.stT > FL.Player.OVER[0] && p.stT < FL.Actions.OVER_HIT[1])) {
+    if (p.st === 'header' && s.met < 0 && p.stT < 0.28) {
       x = b.x - p.x; y = b.y - p.y; d = len(x, y);
       if (d > 1.7 || b.z < 1.4) x = y = 0; else { var k = clamp(d - 0.25, 0, 0.5) / (d || 1); x *= k; y *= k; most = 3.6 * DT; }
     }
@@ -279,7 +280,7 @@
         if (s.met < 0 && t < 0.32) return head(t < 0.034 ? 'dip' : t < 0.09 ? 'rise' : t < 0.25 ? 'arch' : 'hit', turned);
         return head('down', turned);
       }
-      case 'overhead': { var q = pic('fall', t < 0.2 ? 0 : t < 0.65 ? 1 : 2, d); q.over = true; return q; }      // the coded figure just goes over
+      case 'overhead': { var q = pic('fall', t < 0.2 ? 0 : t < 0.75 ? 1 : 2, d); q.over = true; return q; }      // the coded figure just goes over
       case 'move':
         if (m.holder === p || p.hands || p.throwT < 0.26) return null;
         if (s.act) return stood(s.act.a, at(K.KICK, p.kickT), K.KICKS, s, p.x - s.act.x, p.y - s.act.y);

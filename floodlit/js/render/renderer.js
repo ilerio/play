@@ -358,7 +358,7 @@
     var key = function (o) {
       if (o === 'ball') return held ? held.ry - held.rx + (facingAway(held) ? -0.05 : 0.05) : by - bx + 0.02;
       // one going over backwards is up above the men around him, not behind them
-      return o.ry - o.rx + (o.st === 'overhead' && o.stT > FL.Player.OVER[0] && o.stT < 0.6 ? 1.6 : 0);
+      return o.ry - o.rx + (o.st === 'overhead' && o.stT > FL.Player.OVER[0] && o.stT < FL.Player.OVER[0] + FL.Player.OVER[1] ? 1.6 : 0);
     };
     items.sort(function (a, d) { return key(a) - key(d); });
     var nearDone = false;

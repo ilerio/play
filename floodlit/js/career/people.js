@@ -265,7 +265,10 @@
     return mine;
   };
 
-  P.firstWage = function (w, p) { return W.round(W.pay(w, p.r) * 0.75); };
+  /* His first wage as a professional: never less than he had as a boy. Until
+     1 January 2027 the weakest were offered 50 a week, half of it, and the
+     button said a contract cost less than nothing. */
+  P.firstWage = function (w, p) { return Math.max(W.BOY, W.round(W.pay(w, p.r) * 0.75)); };
   P.ready = function (w, p) { return p.r >= w.clubs[p.club].rep - 7; };       // would not look lost in the squad
   /* Will the next 1 July be the end of his time in the academy? */
   P.lastSummer = function (w, p) { return Math.floor((w.day - W.sday(w) + W.YEAR - p.born) / W.YEAR) >= 19 || p.until < W.season(w) + 1; };

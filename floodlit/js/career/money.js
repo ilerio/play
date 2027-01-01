@@ -203,7 +203,7 @@
     var q = W.mine(w), v = Y.sponsor(q.rep) * Y.fame(w), n = r.shuffle(MAKERS.slice()), was = q.spon, l = Y.offers(w, n);
     if (was && was.n) {
       l.forEach(function (x, i) { if (x.n === was.n) x.n = n[3 + i]; });
-      if (was.ok) { l[0].n = was.n; l[0].now = W.round(v * 0.08); l[0].same = 1; }
+      if (was.ok) { l[0].n = was.n; l[0].now = Y.stay(w); l[0].same = 1; }
     }
     return l;
   };
@@ -262,6 +262,21 @@
   Y.setGoal = function (w, g) { var q = W.mine(w); w.you.goal = { place: g.place, bold: g.bold, t: g.t, s: W.season(w), cup: q.rep > 72 ? 3 : q.rep > 62 ? 2 : 1 }; q.bill = Y.bill(w, g); q.fees = g.b.fees + (q.spon && q.spon.now && q.spon.on >= W.season(w) * W.YEAR ? q.spon.now : 0); w.you.conf = clamp(w.you.conf + [3, 0, -2][g.bold + 1], 30, 90); };
 
   Y.word = function (v) { return v >= 80 ? 'Delighted' : v >= 62 ? 'Pleased' : v >= 45 ? 'Satisfied' : v >= 30 ? 'Worried' : v >= 16 ? 'Losing patience' : 'About to act'; };
+  /* The stands, in a word (a club's mood). */
+  Y.fans = function (v) { return v >= 78 ? 'Singing' : v >= 63 ? 'Happy' : v >= 48 ? 'Content' : v >= 34 ? 'Grumbling' : 'Angry'; };
+  /* How the name on your shirts sees the season, 0 to 100: by the table and
+     your target, which is what decides in July whether they pay to stay
+     (Y.bonus, Y.sponsors). Y.STAY and over: they would. null while there is
+     nothing to go by: no sponsor, no target, or no league match played. */
+  Y.STAY = 58;
+  Y.backer = function (w) {
+    var q = W.mine(w), g = w.you.goal;
+    if (!q || !q.spon || !g || !w.fx.some(function (f) { return f.c === 'L' + q.div && f.s; })) return null;
+    return clamp(Y.STAY + (g.place - C.place(w, q.id)) * 2.6 * step(w, q.div), 5, 99);
+  };
+  Y.backerWord = function (v) { return v === null ? 'Hopeful' : v >= 68 ? 'Delighted' : v >= Y.STAY ? 'Pleased' : v >= 47 ? 'Uneasy' : 'Unhappy'; };
+  /* What they would pay on signing to stay another year, if it ends well. */
+  Y.stay = function (w) { return W.round(Y.sponsor(W.mine(w).rep) * Y.fame(w) * 0.08); };
 
   /* How strong a side is, for working out what was expected. */
   function might(w, c) { var men = W.squad(w, c).map(function (p) { return p.r; }).sort(function (a, b) { return b - a; }).slice(0, 14); return men.reduce(function (s, v) { return s + v; }, 0) / (men.length || 1); }
