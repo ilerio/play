@@ -90,6 +90,56 @@
     over.addEventListener('touchend', end); over.addEventListener('touchcancel', end);
   };
 
+  /* Drag a card sideways for the one before it or after it. It follows the
+     finger. Let go far enough, or with a flick, and it slides off and the
+     other slides in from the other side; if not, it slides back. go(n) draws
+     the other one in the same card: 1 for the next, -1 for the one before.
+     A drag that begins up or down is a scroll or the pull that puts the card
+     away (UI.swipe), and one on something that scrolls sideways is left to
+     that. can() says whether there is another to turn to: with none, a drag
+     does nothing. Returns a way to do the same without a finger, for a button. */
+  UI.turn = function (over, card, go, can) {
+    var s = null, busy = false, still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches, ACROSS = 70;
+    function put(x, ms) {
+      card.style.animation = 'none'; card.style.transition = ms ? 'transform ' + ms + 'ms ease-out, opacity ' + ms + 'ms ease-out' : 'none';
+      card.style.transform = x ? 'translateX(' + Math.round(x) + 'px)' : ''; card.style.opacity = x ? Math.max(0.2, 1 - Math.abs(x) / window.innerWidth).toFixed(2) : '';
+    }
+    function flip(n) {
+      if (busy) return;
+      if (still) { put(0); go(n); return; }
+      busy = true; over.style.overflowX = 'hidden'; put(-n * window.innerWidth, SLIDE);
+      setTimeout(function () {
+        go(n); put(n * window.innerWidth * 0.6);
+        card.getBoundingClientRect();           // or the two would be one change, and nothing would move
+        put(0, SLIDE);
+        setTimeout(function () { busy = false; over.style.overflowX = ''; card.style.transition = 'none'; }, SLIDE);
+      }, SLIDE);
+    }
+    function sideways(n) { for (; n && n !== card; n = n.parentNode) if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; }
+    over.addEventListener('touchstart', function (e) {
+      var t = e.touches[0];
+      if (s && s.on && !busy) put(0, SLIDE);
+      s = !busy && e.touches.length === 1 && card.contains(e.target) && !sideways(e.target) && (!can || can()) ? { x: t.clientX, y: t.clientY, d: 0, v: 0, t: e.timeStamp, on: false } : null;
+    }, { passive: true });
+    over.addEventListener('touchmove', function (e) {
+      if (!s || busy) return;
+      var t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+      if (!s.on) { if (!dx && !dy) return; if (Math.abs(dx) <= Math.abs(dy) || !e.cancelable) { s = null; return; } s.on = true; over.style.overflowX = 'hidden'; }
+      s.v = s.v * 0.4 + (dx - s.d) / Math.max(1, e.timeStamp - s.t) * 0.6; s.d = dx; s.t = e.timeStamp;
+      if (e.cancelable) e.preventDefault();
+      put(dx);
+    }, { passive: false });
+    function end(e) {
+      if (!s || busy) { s = null; return; }
+      var v = e.timeStamp - s.t > 90 ? 0 : s.v, n = !s.on || e.type !== 'touchend' ? 0 : s.d < -ACROSS || (s.d < -24 && v < -FLICK) ? 1 : s.d > ACROSS || (s.d > 24 && v > FLICK) ? -1 : 0;
+      if (s.on && e.cancelable) e.preventDefault();
+      if (n) flip(n); else if (s.on) { put(0, SLIDE); over.style.overflowX = ''; }
+      s = null;
+    }
+    over.addEventListener('touchend', end); over.addEventListener('touchcancel', end);
+    return flip;
+  };
+
   /* Draw part of the screen again without losing the cursor: it goes back to
      the same thing if that is still there, else to what now stands in its
      place. away is where to go when it is a different page altogether. */

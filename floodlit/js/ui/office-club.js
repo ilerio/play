@@ -54,7 +54,7 @@
   };
 
   /* What a deal pays, a line for each thing. */
-  function deal(s) { return [['On the shirts', s.n], ['Every match', UI.money(s.per)], s.win ? ['Every win', '+' + UI.money(s.win) + ' to spend'] : null, s.end ? ['Finish ' + UI.nth(s.at) + (s.at > 1 ? ' or better' : ''), '+' + UI.money(s.end) + ' to spend'] : null, ['Until', s.yrs > 1 ? UI.count(s.yrs, 'season') + ' from now' : 'the end of this season']]; }
+  function deal(s) { return [['On the shirts', s.n], ['After every match', UI.money(s.per)], s.win ? ['Every win', '+' + UI.money(s.win) + ' to spend'] : null, s.end ? ['Finish ' + UI.nth(s.at) + (s.at > 1 ? ' or better' : ''), '+' + UI.money(s.end) + ' to spend'] : null, ['Until', s.yrs > 1 ? UI.count(s.yrs, 'season') + ' from now' : 'the end of this season']]; }
   /* The name on the shirts: what they make of the season, and what rides on it. */
   O.sponsor = function () {
     O.sheet('The sponsor', function () {
@@ -72,7 +72,15 @@
   /* Who is on the shirts and what they pay. */
   function shirts(q) {
     var s = q.spon; if (!s) return O.panel('Shirt sponsor', el('p.dim', 'Nobody yet. Their offers are on Home.'));
-    return O.panel('Shirt sponsor', O.facts(deal(s)));
+    return O.panel('Shirt sponsor', O.facts(deal(s).concat([['Paid so far this season', UI.money(q.book.spon || 0)]])));
+  }
+  /* Last week's money, a line for each thing that moved, and what it did to
+     the bank: where the sponsor's pay and the gate went. */
+  function week(w) {
+    var x = Y.lastWeek(w); if (!x) return null;
+    return O.panel('Last week', [el('table.grid.ledger.week', el('tbody', x.l.map(function (l) { return el('tr', el('td', l[1]), el('td.num' + (l[2] < 0 ? '.out' : ''), UI.money(l[2]))); }),
+      el('tr.sum', el('td', x.sum < 0 ? 'The bank went down by' : 'The bank went up by'), el('td.num.' + (x.sum < 0 ? 'bad' : 'good'), UI.money(Math.abs(x.sum)))))),
+      el('p.dim', 'Monday to Sunday. Your sponsor pays after every match, the gate after every home match. Wages and running costs go out every Monday.')]);
   }
   function money(w, q) {
     var a = 0, b = 0, sum = function (book, up) { return Y.LINES.reduce(function (s, l) { var v = (book || {})[l[0]] || 0; return s + (up ? Math.max(0, v) : Math.min(0, v)); }, 0); }, owe = w.owed.filter(function (o) { return o.f === q.id; }), due = w.owed.filter(function (o) { return o.t === q.id; }), bill = Y.wages(w, q.id), held = Y.held(w), line = function (o, to) { return el('li', el('span', W.when(o.d, true)), el('span', UI.money(o.v) + (to ? ' to ' + W.name(w, o.t) : ' from ' + W.name(w, o.f)) + ' for ' + o.n)); };
@@ -80,7 +88,7 @@
     return el('div.split.even.purse-first', O.panel('The books', el('table.grid.ledger', el('thead', el('tr', el('th', ''), el('th.num', 'This season'), el('th.num', 'Last season'))), el('tbody', Y.LINES.map(function (l) { var v = q.book[l[0]] || 0, z = q.last ? q.last[l[0]] || 0 : null; return v || z ? el('tr', el('td', l[1]), el('td.num' + (v < 0 ? '.out' : ''), v ? UI.money(v) : '\u2013'), el('td.num.dim', z ? UI.money(z) : '\u2013')) : null; }), el('tr.sum', el('td', a + b < 0 ? 'Loss so far' : 'Profit so far'), el('td.num.' + (a + b < 0 ? 'bad' : 'good'), UI.money(a + b)), el('td.num.dim', q.last ? UI.money(sum(q.last, true) + sum(q.last, false)) : '\u2013'))))),
       el('div.sidecol', O.panel('What you can spend', [el('p.tospend', el('b', UI.money(Y.pot(w))), ' to spend'),
         el('p', 'It pays for players, contracts, buildings and scouting trips. A man costs his fee and a year of his wages.'), el('p.dim', 'The board decide it every July. Selling a man adds to it, and so can your sponsor.' + (held ? ' They would allow ' + UI.money(held) + ', but the club cannot pay that much today. It grows as money comes in.' : '')),
-        O.facts([['In the bank', el('span' + (q.cash < -Y.credit(w, q.id) ? '.bad' : ''), UI.money(q.cash))], ['Wages', UI.money(bill) + ' a week']])]),
+        O.facts([['In the bank', el('span' + (q.cash < -Y.credit(w, q.id) ? '.bad' : ''), UI.money(q.cash))], ['Wages', UI.money(bill) + ' a week']])]), week(w),
         owe.length || due.length ? O.panel('Still to pay and be paid', el('ul.notes', owe.map(function (o) { return line(o, true); }), due.map(function (o) { return line(o, false); }))) : null, shirts(q)));
   }
 

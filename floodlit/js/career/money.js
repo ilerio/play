@@ -125,7 +125,9 @@
   /* ---------- Every Monday ---------- */
 
   Y.weekly = function (w) {
-    var done = [], r = W.rng(w);
+    var done = [], r = W.rng(w), me = W.mine(w);
+    // your books as they stand this Monday and stood the last, for Y.lastWeek
+    if (me) { me.wk0 = me.wk || null; me.wk = { d: w.day, c: me.cash, b: Object.assign({}, me.book) }; }
     w.clubs.forEach(function (q) {
       Y.book(w, q.id, 'wages', -Y.wages(w, q.id)); Y.book(w, q.id, 'staff', -Y.staff(w, q.id) / 52);
       // your own sponsor pays by the match
@@ -175,7 +177,7 @@
   };
   Y.newYear = function (w) {
     w.clubs.forEach(function (q) {
-      q.last = q.book; q.book = {};
+      q.last = q.book; q.book = {}; if (q.wk) { q.wk = { d: w.day, c: q.cash, b: {} }; q.wk0 = null; }
       if (q.id !== w.you.club) {
         // somebody rich turns up before a club goes under
         var e = Y.expect(w, q.id);
@@ -185,6 +187,19 @@
         var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees; q.spon = null;
       }
     });
+  };
+
+  /* What came in and went out in the last whole week, Monday to Sunday: a line
+     of the books at a time, [[key, what, how much], ...] with nothing left out
+     that moved, and what that did to the bank. null until two Mondays running
+     have been seen, and for the week in which the books start again. */
+  Y.lastWeek = function (w) {
+    var q = W.mine(w), a = q && q.wk0, b = q && q.wk, sum = 0, l;
+    if (!a || !b || b.d - a.d !== 7) return null;
+    l = Y.LINES.map(function (x) { var v = (b.b[x[0]] || 0) - (a.b[x[0]] || 0); sum += v; return [x[0], x[1], v]; }).filter(function (x) { return x[2]; });
+    // the bank is what counts: anything the lines do not account for is said too
+    if (b.c - a.c !== sum) l.push(['', 'Other', b.c - a.c - sum]);
+    return { l: l, sum: b.c - a.c, from: a.d };
   };
 
   /* ---------- The name on the shirts ---------- */

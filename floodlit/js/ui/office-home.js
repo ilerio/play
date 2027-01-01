@@ -29,7 +29,9 @@
     if (a.k === 'boys') return w.you.club >= 0 && V.finds(w).length > 0;
     return false;
   }
-  O.waiting = live;
+  /* Waiting, and not put away: what Home lists and counts. Put away, it can
+     still be answered from the news, or wherever else it is to be found. */
+  O.waiting = function (w, m) { return live(w, m) && !m.away; };
   /* On to the next thing that cannot wait, if there is one. */
   function onward(w) { var m = N.must(w)[0]; if (m) { m.read = 1; O.see.home.m = m.i; } O.fresh(); if (m) reach(); else UI.focus(O.node.querySelector('.go')); }
 
@@ -155,10 +157,11 @@
     c = a.k === 'result' && C.find(w, a.id); c = c ? (c.h === w.you.club ? c.a : c.h) : m.c;
     return c >= 0 && a.k !== 'start' ? el('button.pic', { 'aria-label': W.name(w, c), 'data-key': 'pic' + m.i, onclick: function () { O.club(c); } }, FL.crest(W.club(w, c), 44)) : null;
   }
-  /* Something that only tells you a thing, and wants no answer, can be put
-     away. It is still in the news. */
-  function away(m) { return el('button.away', { 'aria-label': 'Put this away', title: 'Put this away', 'data-key': 'away', onclick: function () { O.see.home.m = 0; m.read = 1; O.fresh(); UI.focus(O.node.querySelector('.go')); } }, '\u00d7'); }
-  function card(w, m, open) { return el('article.todo' + (open ? '.open' : '') + (m.must ? '.must' : ''), el('header', pic(w, m), el('div', open && !m.must && !live(w, m) ? away(m) : null, el('strong', heading(w, m)), says(w, m))), answer(w, m)); }
+  /* Anything but what the calendar stopped for can be put away with the cross
+     in its corner. Nothing is decided by that: it is still in the news, and if
+     it wanted an answer it still does there (m.away), until it lapses by itself. */
+  function away(w, m) { return el('button.away', { 'aria-label': 'Put this away', title: 'Put this away', 'data-key': 'away' + m.i, onclick: function () { var see = O.see.home || (O.see.home = {}); if (live(w, m)) m.away = 1; if (see.m === m.i) see.m = 0; m.read = 1; O.fresh(); UI.focus(O.node.querySelector('.todo button:not([disabled])') || O.node.querySelector('.go')); } }, '\u00d7'); }
+  function card(w, m, open) { return el('article.todo' + (open ? '.open' : '') + (m.must ? '.must' : ''), el('header', pic(w, m), el('div', m.must ? null : away(w, m), el('strong', heading(w, m)), says(w, m))), answer(w, m)); }
 
   O.versus = function (f, size, runs) {
     var w = O.w, one = function (c) { return el('button.side', { onclick: O.open(function () { O.club(c); }), 'data-key': 'side' + c }, FL.crest(W.club(w, c), size || 40), el('strong', W.name(w, c)), el('small.dim', O.where(c, true)), runs && w.clubs[c].run.length ? O.chips(O.runOf(c)) : null); };
@@ -182,7 +185,7 @@
   /* What the calendar stopped for comes first. Then two things to do at most:
      the others wait their turn. Something that cannot wait stands alone. */
   O.page('home', 'Home', function (w, see) {
-    var must = N.must(w)[0], now = see.m && N.find(w, see.m), l = w.news.filter(function (m) { return live(w, m); }).reverse(), rest;
+    var must = N.must(w)[0], now = see.m && N.find(w, see.m), l = w.news.filter(function (m) { return O.waiting(w, m); }).reverse(), rest;
     if (now && now.done) now = null;
     if (must) return el('div', el('h1', 'Home'), el('div.front', el('div', card(w, must, true)), lines(w)));
     if (now && l.indexOf(now) >= 0) { l.splice(l.indexOf(now), 1); l.unshift(now); }
