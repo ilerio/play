@@ -12,7 +12,7 @@
   var FL = root.FL = root.FL || {};
   var W = FL.World = {}, clamp = FL.clamp;
 
-  W.VERSION = 7;
+  W.VERSION = 8;
   W.YEAR = 364;          // fifty-two whole weeks, so Saturdays stay Saturdays
   W.FIRST = 2027;        // the summer the first season starts
 
@@ -163,8 +163,10 @@
 
   /* ---------- Making the world ---------- */
 
-  var NEAR = ['Castravia', 'Tavaro', 'Lirien', 'Ostrel', 'Drennow', 'Haldmark', 'Kassandu'];
-  W.nation = function (r, c) { var home = FL.CLUBS[c].nation; return r.chance(FL.CLUBS[c].division < 0 ? 0.76 : FL.CLUBS[c].division ? 0.90 : 0.80) ? home : r.pick(home === 'Merrow' ? NEAR : NEAR.concat(['Merrow'])); };
+  /* Where a club's men come from: mostly its own country, the rest from
+     anywhere that football is played. */
+  var NEAR = FL.NATIONS.filter(function (n) { return n !== FL.HOME; });
+  W.nation = function (r, c) { var home = FL.CLUBS[c].nation; return r.chance(FL.CLUBS[c].division < 0 ? 0.76 : FL.CLUBS[c].division ? 0.90 : 0.80) ? home : r.pick(home === FL.HOME ? NEAR : NEAR.concat([FL.HOME])); };
   var FIRSTS = { GK: 1, CB: 2, FB: 2, CM: 3, WM: 2, ST: 2 };
 
   /* Pay for a man on the books before the story starts. */
@@ -220,7 +222,7 @@
   /* How good a club's scouts are when nobody has spent money on them. */
   W.sc = function (w, c) { return clamp(Math.round(1.6 + (w.clubs[c].rep - 52) / 3.9 + (W.fixed(w, c, 'scouts') - 0.5) * 2), 1, 9); };
 
-  W.person0 = function (r) { return FL.makeName(r, 'Merrow'); };
+  W.person0 = function (r) { return FL.makeName(r, FL.HOME); };
 
   /* o: seed, first, last, club, level (match difficulty), style */
   W.create = function (o) {
@@ -230,20 +232,25 @@
       you: { f: o.first || 'Alex', l: o.last || 'Marsh', look: o.look || { skin: 1, hair: 1, style: 0 }, club: o.club === undefined ? -1 : o.club, since: 0, rep: 40, conf: 60, goal: null, warn: 0, st: { p: 0, w: 0, d: 0, l: 0 }, spells: [], cups: [], know: {}, seek: { pos: '', age: 0, men: [], not: {} }, eyes: [], trips: [], stars: [], plans: [], offers: [] },
       clubs: [], players: {}, fx: [], cup: null, mer: null, news: [], deals: [], owed: [], hist: [], rec: {}, best: []
     };
-    for (i = 0; i < FL.CLUBS.length; i++) {
-      c = FL.CLUBS[i]; n = W.person0(r);
-      w.clubs.push({
-        id: i, div: c.division, rep: c.level, base: c.level, cash: 0, mood: 60, tac: FL.Tactics.forStyle(c.style, c.formation), xi: [], bench: [], take: { corner: 0, freekick: 0, penalty: 0 }, cap: 0,
-        fac: { seats: Math.round(7500 * Math.exp((c.level - 54) * 0.066) / 500) * 500, tr: clamp(Math.round(1 + (c.level - 52) / 3.6 + r.gauss() * 0.7), 1, 9), yo: clamp(Math.round(1 + (c.level - 52) / 3.8 + r.gauss() * 1.2), 1, 9), md: clamp(Math.round(1 + (c.level - 52) / 4 + r.gauss() * 0.8), 1, 9) },
-        works: [], book: {}, last: null, spon: null, fees: 0, bill: 0, run: [], boss: { f: n.first, l: n.last, on: 0, hot: 0 }, plan: 'even', hard: 1
-      });
-      w.clubs[i].fac.sc = W.sc(w, i);
-    }
+    for (i = 0; i < FL.CLUBS.length; i++) W.found(w, r, i);
     for (i = 0; i < w.clubs.length; i++) W.fillClub(w, r, i);
-    for (i = 0; i < 46; i++) {
-      var p = W.person(w, r, { pos: r.pick(FL.POSITIONS), level: r.range(48, 64), age: r.int(19, 34), nation: r.chance(0.7) ? 'Merrow' : r.pick(NEAR) });
-      p.mor = 50;
-    }
+    W.adrift(w, r, Math.round(w.clubs.length * 1.05), 6);
     return w;
+  };
+  /* The next club of the list takes its place in the world, with a ground
+     and a manager and nobody to play for it yet. */
+  W.found = function (w, r, i) {
+    var c = FL.CLUBS[i], n = FL.makeName(r, c.nation);
+    w.clubs.push({
+      id: i, div: c.division, rep: c.level, base: c.level, cash: 0, mood: 60, tac: FL.Tactics.forStyle(c.style, c.formation), xi: [], bench: [], take: { corner: 0, freekick: 0, penalty: 0 }, cap: 0,
+      fac: { seats: Math.round(7500 * Math.exp((c.level - 54) * 0.066) / 500) * 500, tr: clamp(Math.round(1 + (c.level - 52) / 3.6 + r.gauss() * 0.7), 1, 9), yo: clamp(Math.round(1 + (c.level - 52) / 3.8 + r.gauss() * 1.2), 1, 9), md: clamp(Math.round(1 + (c.level - 52) / 4 + r.gauss() * 0.8), 1, 9) },
+      works: [], book: {}, last: null, spon: null, fees: 0, bill: 0, run: [], boss: { f: n.first, l: n.last, on: w.day, hot: 0 }, plan: 'even', hard: 1
+    });
+    w.clubs[i].fac.sc = W.sc(w, i);
+  };
+  /* Men without a club, for whoever has a gap. low: how far below the usual
+     they may be, for the small clubs abroad. */
+  W.adrift = function (w, r, n, low) {
+    for (var i = 0; i < n; i++) { var p = W.person(w, r, { pos: r.pick(FL.POSITIONS), level: r.range(48 - (i % 3 ? 0 : low || 0), 64), age: r.int(19, 34), nation: r.chance(0.7) ? FL.HOME : r.pick(NEAR) }); p.mor = 50; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

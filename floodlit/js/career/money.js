@@ -34,7 +34,12 @@
     return n;
   };
 
-  Y.TV = { 0: 1.9e6, 1: 0.9e6, 2: 0.5e6, '-1': 3.2e6 };
+  Y.TV = { 0: 1.9e6, 1: 0.9e6, 2: 0.5e6 };
+  /* What a club abroad earns in a year from its own league and from Europe:
+     as much as ever for the great ones, and less the smaller the club, down
+     to what a village side lives on. Until the real world there were twelve
+     clubs abroad, all great, and they all got the top figure. */
+  Y.away = function (rep) { return clamp(0.5e6 * exp((rep - 50) * 0.12), 0.3e6, 6.2e6); };
   /* What a name on the shirts is worth in a year. The biggest single thing a
      small club earns: between the smallest and the biggest it differs far
      less than gates do. */
@@ -46,7 +51,7 @@
   /* What a normal year brings in. */
   Y.expect = function (w, c) {
     var q = w.clubs[c], gate = Math.min(q.fac.seats, 7500 * exp((q.rep - 54) * 0.066) * 0.86) * Y.ticket(w, q) * (home(w, q.div) + 1.5);
-    return gate + Y.sponsor(q.rep) + Y.TV[q.div] + (q.div < 0 ? 3e6 : Y.LEAGUE[q.div] * 0.53) + (q.rep > 72 ? 1.4e6 : 60000);
+    return gate + Y.sponsor(q.rep) + (q.div < 0 ? Y.away(q.rep) : Y.TV[q.div] + Y.LEAGUE[q.div] * 0.53) + (q.rep > 72 ? 1.4e6 : 60000);
   };
 
   /* ---------- Going out ---------- */
@@ -132,8 +137,8 @@
       Y.book(w, q.id, 'wages', -Y.wages(w, q.id)); Y.book(w, q.id, 'staff', -Y.staff(w, q.id) / 52);
       // your own sponsor pays by the match
       if (q.id !== w.you.club) Y.book(w, q.id, 'spon', Y.sponsor(q.rep) / 52);
-      Y.book(w, q.id, 'tv', Y.TV[q.div] / 52);
-      if (q.div < 0) Y.book(w, q.id, 'gate', Math.min(q.fac.seats, 7500 * exp((q.rep - 54) * 0.066) * 0.86) * Y.ticket(w, q) * 17 / 52 + 3e6 / 52);
+      Y.book(w, q.id, 'tv', (q.div < 0 ? Y.away(q.rep) * 3.2 / 6.2 : Y.TV[q.div]) / 52);
+      if (q.div < 0) Y.book(w, q.id, 'gate', Math.min(q.fac.seats, 7500 * exp((q.rep - 54) * 0.066) * 0.86) * Y.ticket(w, q) * 17 / 52 + Y.away(q.rep) * 3 / 6.2 / 52);
       q.works = q.works.filter(function (x) { if (--x.left > 0) return true; q.fac[x.k] = x.to; if (q.id === w.you.club) done.push(x); return false; });
       // fans drift back to an even temper, and prices nudge them
       q.mood = Math.round(clamp(q.mood + (58 - q.mood) * 0.02, 5, 99) * 10) / 10;
@@ -353,7 +358,7 @@
         c.rep = Math.round(clamp(c.rep + clamp((want - c.rep) * 0.12, -1.5, 1.5) + (c.base - c.rep) * 0.05 + (w.cup.won === c.id ? 0.7 : 0) + (w.mer.won === c.id ? 1 : 0), 48, 88) * 100) / 100;
       });
     });
-    w.clubs.forEach(function (c) { if (c.div < 0) c.rep = Math.round(clamp(c.rep + (c.base - c.rep) * 0.15 + (w.mer.won === c.id ? 0.8 : 0), 60, 90) * 100) / 100; });
+    w.clubs.forEach(function (c) { if (c.div < 0) c.rep = Math.round(clamp(c.rep + (c.base - c.rep) * 0.15 + (w.mer.won === c.id ? 0.8 : 0), 40, 90) * 100) / 100; });
   };
 
   /* ---------- Jobs ---------- */

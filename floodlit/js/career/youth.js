@@ -25,20 +25,20 @@
      stars. Until 1 January 2027 six of them were each known for a position
      and were otherwise the same. */
   V.LANDS = [
-    { v: 'Merrow', t: 'Merrow', say: 'Close to home.', cost: 0.012, star: 0.005 },
-    { v: 'Haldmark', t: 'Haldmark', say: '', cost: 0.018, star: 0.007 },
-    { v: 'Ostrel', t: 'Ostrel', say: '', cost: 0.022, star: 0.0085 },
-    { v: 'Castravia', t: 'Castravia', say: '', cost: 0.026, star: 0.0098 },
-    { v: 'Tavaro', t: 'Tavaro', say: '', cost: 0.03, star: 0.011 },
-    { v: 'Drennow', t: 'Drennow', say: '', cost: 0.034, star: 0.0122 },
-    { v: 'Lirien', t: 'Lirien', say: '', cost: 0.039, star: 0.014 },
-    { v: 'Kassandu', t: 'Kassandu', say: 'The furthest, and the most talent.', cost: 0.045, star: 0.016 }
+    { v: 'England', t: 'England', say: 'Close to home.', cost: 0.012, star: 0.005 },
+    { v: 'Norway', t: 'Norway', say: '', cost: 0.018, star: 0.007 },
+    { v: 'Germany', t: 'Germany', say: '', cost: 0.022, star: 0.0085 },
+    { v: 'Spain', t: 'Spain', say: '', cost: 0.026, star: 0.0098 },
+    { v: 'Italy', t: 'Italy', say: '', cost: 0.03, star: 0.011 },
+    { v: 'Serbia', t: 'Serbia', say: '', cost: 0.034, star: 0.0122 },
+    { v: 'France', t: 'France', say: '', cost: 0.039, star: 0.014 },
+    { v: 'Nigeria', t: 'Nigeria', say: 'The furthest, and the most talent.', cost: 0.045, star: 0.016 }
   ];
   V.land = function (v) { return V.LANDS.filter(function (x) { return x.v === v; })[0]; };
   /* Who he can be told to look for. Anybody, unless you say. */
   V.LOOK = [{ v: '', t: 'Anybody' }].concat(['GK', 'CB', 'FB', 'CM', 'WM', 'ST'].map(function (k) { return { v: k, t: FL.POS_NAME[k] + 's' }; }));
   /* A scout who left before that looks for what his country was known for. */
-  var WAS = { Castravia: 'CM', Tavaro: 'FB', Lirien: 'WM', Ostrel: 'GK', Drennow: 'ST', Haldmark: 'CB' };
+  var WAS = { Spain: 'CM', Italy: 'FB', France: 'WM', Germany: 'GK', Serbia: 'ST', Norway: 'CB' };
   /* The position he is after, or '' for anybody. */
   V.want = function (t) { return t.pos === undefined ? WAS[t.at] || '' : t.pos; };
 

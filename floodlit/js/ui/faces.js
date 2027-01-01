@@ -51,7 +51,7 @@
   }
   // the second colour of a striped shirt, or the first?
   function second(style, x, y) {
-    return style === 'stripes' ? Math.floor((x + 1) / 6) & 1 : style === 'hoops' ? Math.floor((y + 1) / 4) & 1 : style === 'halves' ? x > 31 : style === 'sash' ? Math.abs(x - 46 + (y - 54) * 1.2) < 5 : 0;
+    return style === 'stripes' ? Math.floor((x + 1) / 6) & 1 : style === 'hoops' ? Math.floor((y + 1) / 4) & 1 : style === 'halves' ? x > 31 : style === 'sash' ? Math.abs(x - 46 + (y - 54) * 1.2) < 5 : style === 'band' ? Math.abs(x - 31.5) < 8 : 0;
   }
   function paint(set, f, kit) {
     var d = new Uint8ClampedArray(S * S * 4), boss = set === 'BOSSES', shirt = rgb(kit.shirt), alt = rgb(kit.alt || kit.shirt), C, hair, i, x, y, p, z, c, at = f.n * S * S;

@@ -40,7 +40,16 @@
       var l = w.fx.filter(function (f) { return f.c === 'MER' && f.rd === rd; }), first = l.filter(function (f) { return f.leg !== 2; });
       return first.length ? [el('h3', C.ROUND[rd], el('span.dim', C.MER[rd].map(function (d) { return W.when(W.season(w) * W.YEAR + d); }).join(' and '))), el('div.ties', first.map(function (f) { return tie(w, f.leg ? [f].concat(l.filter(function (q) { return q.leg === 2 && q.t === f.t; })) : [f]); }))] : null;
     }), g = [0, 1, 2, 3].map(function (n) { return el('div', el('h3', 'Group ' + 'ABCD'[n]), el('table.grid.mini', el('tbody', C.table(w, 'MER', n).map(function (r, i) { return el('tr' + (r.c === w.you.club ? '.me' : '') + (i < 2 ? '.top4' : ''), el('td', O.team(r.c)), el('td.num', r.p), el('td.num', O.plus(r.f - r.a)), el('td.num', el('b', r.pts))); })))); });
-    return el('div', w.mer.won >= 0 ? el('p.lampy', W.name(w, w.mer.won) + ' won the Meridian Cup.') : el('p.dim', 'Four clubs from home and twelve from abroad. The top two in each group go through.'), ko, el('div.cols.groups', g));
+    return el('div', w.mer.won >= 0 ? el('p.lampy', W.name(w, w.mer.won) + ' won the European Cup.') : el('p.dim', 'Four clubs from home and twelve from abroad. The top two in each group go through.'), ko, el('div.cols.groups', g));
+  }
+  /* The leagues abroad: pick a country and see its table. They play out of
+     sight on the days the league at home plays. */
+  function abroad(w, see) {
+    var lands = C.lands().filter(function (n) { return n !== FL.HOME; }), land = lands.indexOf(see.land) >= 0 ? see.land : lands[0], rows = C.away(w, land), last = w.hist.length ? (w.hist[w.hist.length - 1].away || {})[land] : undefined;
+    return el('div', UI.pick(lands.map(function (n) { return { v: n, t: n }; }), land, function (v) { O.set('land', v); }, 'Country'),
+      el('p.dim', FL.LEAGUES[land] + ': ' + rows.length + ' clubs. ' + (last !== undefined ? 'Champions last season: ' + W.name(w, last) + '. ' : '') + 'They buy, sell and lend players like the clubs at home.'),
+      el('div.scroller', el('table.grid.standings', el('thead', el('tr', el('th.num', ''), el('th', 'Club'), [['Played', 'P'], ['Won', 'W'], ['Drawn', 'D'], ['Lost', 'L'], ['+/\u2212'], ['Points', 'Pts']].map(function (t) { return el('th.num', { title: t[0] }, UI.both(t[0], t[1] || t[0])); }))),
+        el('tbody', rows.map(function (r, i) { return el('tr', el('td.num.dim', i + 1), el('td', O.team(r.c)), [r.p, r.w, r.d, r.l, O.plus(r.f - r.a)].map(function (v) { return el('td.num', v); }), el('td.num', el('b', r.pts))); })))));
   }
   function leagues(w) { return C.divs(w).map(function (d) { return { v: 'L' + d, t: C.SHORT['L' + d] }; }); }
   function scorers(w, see) {
@@ -50,9 +59,9 @@
   }
 
   O.page('matches', 'Matches', function (w, see) {
-    var c = w.you.club, tab = see.tab || (c >= 0 ? 'mine' : 'L0'), T = [{ v: 'mine', t: 'Your matches' }].concat(leagues(w), [{ v: 'CUP', t: 'Copper Cup' }, { v: 'MER', t: 'Meridian Cup' }, { v: 'top', t: 'Scorers' }]);
+    var c = w.you.club, tab = see.tab || (c >= 0 ? 'mine' : 'L0'), T = [{ v: 'mine', t: 'Your matches' }].concat(leagues(w), [{ v: 'CUP', t: 'English Cup' }, { v: 'MER', t: 'European Cup' }, { v: 'away', t: 'Abroad' }, { v: 'top', t: 'Scorers' }]);
     if (c < 0) T.shift();
-    return el('div', UI.pick(T, tab, function (v) { O.set('tab', v); }, 'Competition'), tab === 'mine' ? fixtures(w, c) : tab === 'CUP' ? cup(w) : tab === 'MER' ? mer(w) : tab === 'top' ? scorers(w, see) : O.standings(C.table(w, tab), +tab.charAt(1)));
+    return el('div', UI.pick(T, tab, function (v) { O.set('tab', v); }, 'Competition'), tab === 'mine' ? fixtures(w, c) : tab === 'CUP' ? cup(w) : tab === 'MER' ? mer(w) : tab === 'away' ? abroad(w, see) : tab === 'top' ? scorers(w, see) : O.standings(C.table(w, tab), +tab.charAt(1)));
   }, false);
 
   /* ---------- Any club ---------- */

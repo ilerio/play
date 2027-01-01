@@ -73,7 +73,7 @@
     c.width = 7; c.height = 8; c.className = 'kit'; c.setAttribute('aria-hidden', 'true');
     for (var py = 0; py < 8; py++) for (var px = 0; px < 7; px++) {
       if (!((px > 0 && px < 6) || py < 3) || (py === 0 && px === 3)) continue;
-      var alt = kit.style === 'hoops' ? py & 1 : kit.style === 'stripes' ? px & 1 : kit.style === 'halves' ? px > 3 : kit.style === 'sash' ? Math.abs(px - py * 0.75) < 0.9 : false;
+      var alt = kit.style === 'hoops' ? py & 1 : kit.style === 'stripes' ? px & 1 : kit.style === 'halves' ? px > 3 : kit.style === 'sash' ? Math.abs(px - py * 0.75) < 0.9 : kit.style === 'band' ? px > 1 && px < 5 && py > 0 : false;
       x.fillStyle = alt ? kit.alt : kit.shirt; x.fillRect(px, py, 1, 1);
     }
     return c;

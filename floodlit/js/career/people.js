@@ -164,13 +164,35 @@
   };
   function v3(c, v) { c.run.push(v); if (c.run.length > 5) c.run.shift(); }
 
-  /* Clubs abroad play their own league out of sight, so their men stay fit,
-     sharp and with some football behind them. */
+  /* Clubs abroad play their own leagues out of sight, so their men stay fit,
+     sharp and with some football behind them. On every league day each club
+     meets another of its country, turn and turn about, and the score goes
+     into that league's table: w.away[club] = [won, drawn, lost, for,
+     against] (C.away reads it). The better fit eleven is the likelier to
+     win, with the luck of any match. */
+  function goals(r, mean) { var low = Math.exp(-mean), k = 0, p = 1; do { k++; p *= r.next(); } while (p > low && k < 9); return k - 1; }
   P.abroad = function (w) {
-    var r = W.rng(w);
+    var r = W.rng(w), by = {}, fit = {}, good = {}, won = {}, t = w.away || (w.away = {}), round = w.awayn || 0;
+    w.awayn = round + 1;
     w.clubs.forEach(function (c) {
       if (c.div >= 0) return;
-      var men = P.fit(w, c.id).sort(function (a, b) { return b.r - a.r; }), n = { GK: 1, CB: 2, FB: 2, CM: 3, WM: 2, ST: 1 }, res = r.chance(0.55) ? 1 : r.chance(0.45) ? 0 : -1;
+      var k = FL.CLUBS[c.id].nation, men = fit[c.id] = P.fit(w, c.id).sort(function (a, b) { return b.r - a.r; }), top = men.slice(0, 11);
+      (by[k] = by[k] || []).push(c.id); good[c.id] = top.length ? top.reduce(function (s, p) { return s + p.r; }, 0) / top.length - (11 - top.length) * 2 : c.rep - 12;
+    });
+    Object.keys(by).forEach(function (k) {
+      // everybody but the first moves one place round each day, and the ends of the line meet
+      var l = by[k], n = l.length - (l.length & 1), turn = round % (n - 1 || 1), back = Math.floor(round / (n - 1 || 1)) & 1, line = [l[0]], i;
+      for (i = 0; i < n - 1; i++) line.push(l[1 + (i + turn) % (n - 1)]);
+      for (i = 0; i < n / 2; i++) {
+        var h = line[i], v = line[n - 1 - i], swap = (i + turn + back) & 1, gap, a, b;
+        if (swap) { a = h; h = v; v = a; }
+        gap = clamp((good[h] - good[v]) * 0.035, -0.8, 0.8); a = goals(r, 1.5 * Math.exp(gap)); b = goals(r, 1.15 * Math.exp(-gap));
+        [[h, a, b], [v, b, a]].forEach(function (x) { var q = t[x[0]] || (t[x[0]] = [0, 0, 0, 0, 0]); q[x[1] > x[2] ? 0 : x[1] === x[2] ? 1 : 2]++; q[3] += x[1]; q[4] += x[2]; won[x[0]] = x[1] > x[2] ? 1 : x[1] === x[2] ? 0 : -1; });
+      }
+    });
+    w.clubs.forEach(function (c) {
+      if (c.div >= 0) return;
+      var men = fit[c.id], n = { GK: 1, CB: 2, FB: 2, CM: 3, WM: 2, ST: 1 }, res = won[c.id] || 0;
       W.squad(w, c.id).forEach(function (p) { p.play *= 0.88; });
       men.forEach(function (p) {
         if (!n[p.pos]) return;
@@ -286,29 +308,32 @@
 
   /* ---------- The end of the season ---------- */
 
-  /* The chance a man gives up the game on a 1 July. Nothing until he is past
-     33 on that day (36 for a keeper), then a fifth for each year past it, and
-     certain six years on. A fifth more if he is well short of his club's
-     level, and two fifths more with no club. day is the 1 July meant, the
-     next one if left out. r is the rating to judge him by, for somebody whose
-     own is not known to you. */
-  P.retires = function (w, p, day, r) {
-    var age = Math.floor(((day === undefined ? (W.season(w) + 1) * W.YEAR : day) - p.born) / W.YEAR), limit = p.pos === 'GK' ? 36 : 33, c = w.clubs[p.club];
-    if (p.kid || age <= limit) return 0;
-    return age >= limit + 6 ? 1 : Math.min(1, (age - limit) * 0.2 + (c && (r === undefined ? p.r : r) < c.rep - 7 ? 0.2 : 0) + (p.club < 0 ? 0.4 : 0));
-  };
+  /* The age at which a man gives up the game. It is his own and fixed for
+     life, so that his page can simply say it: 34 to 38, three years later
+     for a keeper. Nothing moves it, not his club, his form or his luck. The
+     shares are about those who went at each age when it was a chance a year:
+     three in ten at 34, and three in a hundred last to 38. */
+  P.QUIT = [0.30, 0.66, 0.88, 0.97];
+  function quits(w, p) { var x = W.fixed(w, p.id, 'quit'), i = 0; while (i < P.QUIT.length && x >= P.QUIT[i]) i++; return (p.pos === 'GK' ? 37 : 34) + i; }
+  function julyAge(w, p, day) { return Math.floor(((day === undefined ? (W.season(w) + 1) * W.YEAR : day) - p.born) / W.YEAR); }
+  /* Does he give it up on a 1 July: is he the age by then? day is the 1 July
+     meant, the next one if left out. A boy in the academy never does. */
+  P.retires = function (w, p, day) { return !p.kid && julyAge(w, p, day) >= quits(w, p); };
+  /* The age he will be on the day he goes. His own age to retire at, unless
+     he is past it already (a man made old, or a career from before every man
+     had one): then he goes on the coming 1 July, at the age he is by then. */
+  P.retireAge = function (w, p) { return Math.max(quits(w, p), julyAge(w, p)); };
 
   /* How far a player's own summer goes: retire, be let go, step up. Runs on
      1 July. Returns { retired, left } for your club, and everybody notable. */
   P.yearly = function (w) {
-    var r = W.rng(w), out = { retired: [], left: [], stars: [], kids: [] }, id, p, age, c, s = W.season(w) - 1, list = Object.keys(w.players), go;
+    var r = W.rng(w), out = { retired: [], left: [], stars: [], kids: [] }, id, p, age, c, s = W.season(w) - 1, list = Object.keys(w.players);
     list.forEach(function (id) {
       p = w.players[id];
       if (p.st.ap || p.club >= 0) { if (p.st.ap && !p.kid) p.hist.push([s, p.club, p.st.ap, p.st.go, p.st.as, Math.round(W.mean(p) * 100)]); p.st = W.blank(); }
       p.yel = 0; p.ban = 0; p.r0 = p.r;
       age = W.age(w, p); c = w.clubs[p.club];
-      go = P.retires(w, p, w.day);
-      if (go > 0 && r.chance(go)) {
+      if (P.retires(w, p, w.day)) {
         if (p.club === w.you.club) out.retired.push(p); else if (p.r > 74 || p.hist.length > 12) out.stars.push(p);
         remember(w, p); delete w.players[p.id]; return;
       }

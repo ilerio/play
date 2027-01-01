@@ -158,6 +158,7 @@
         else if (style === 'hoops') on = !!(Math.floor((y - top) / 4) & 1);
         else if (style === 'halves') on = u * mid[1] > 0;
         else if (style === 'sash') on = Math.abs(u / half * mid[1] - (v * 2 - 1)) < 0.42;
+        else if (style === 'band') on = Math.abs(u / half) < 0.42;
         if (on) c = I.alt[n - SHIRT];
       }
       out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;

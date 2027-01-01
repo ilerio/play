@@ -69,7 +69,7 @@
 
   M.log = function (w, p, from, to, fee, loan) {
     w.moves = w.moves || []; w.moves.push({ d: w.day, p: p.id, n: W.full(p), pos: p.pos, r: Math.round(p.r), a: W.age(w, p), f: from, t: to, v: fee, l: loan ? 1 : 0 });
-    if (w.moves.length > 140) w.moves.splice(0, w.moves.length - 140);
+    if (w.moves.length > 320) w.moves.splice(0, w.moves.length - 320);
     var c = Math.max(0, fee);
     if (!loan && c && c > ((w.rec.fee || {}).v || 0)) w.rec.fee = { v: c, t: W.full(p) + ', ' + W.name(w, from) + ' to ' + W.name(w, to), s: W.season(w) };
   };
@@ -526,6 +526,8 @@
     for (id in w.players) {
       p = w.players[id];
       if (p.kid || p.loan || p.club === you || M.watcher(w, p) || (q.pos && p.pos !== q.pos) || W.age(w, p) > (q.age || 33)) continue;
+      // nor a man who has only just moved: his club would not hear of it (M.barred)
+      if (p.club >= 0 && w.day - p.came < 90 && p.paid) continue;
       l.push([W.fixed(w, p.id, 'look' + week), p]);
     }
     function get(p) { if (cost[p.id] === undefined) { cost[p.id] = M.interest(w, p, you).ok ? M.price(w, p).all : 1e12; } return cost[p.id] <= pot; }

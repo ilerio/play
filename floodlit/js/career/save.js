@@ -80,6 +80,26 @@
       mine = FL.World.squad(w, you).filter(function (p) { return p.tr; }).sort(function (a, b) { return b.r - a.r; });
       FL.News.put(w, { k: 'board', h: 'What players are known for', t: 'About one player in three has a trait now: one thing he does better than his ratings say. It is on his page, in the lists and on his card in a match.' + (mine.length ? ' Yours: ' + mine.map(function (p) { return p.l + ' (' + FL.Traits.names(p.tr).join(', ') + ')'; }).join(', ') + '.' : ' Nobody in your squad has one yet.'), show: 1 });
     }
+,
+    // the real world: England for the invented country, every club a real place in its real colours, and sixty-two more clubs abroad who buy and borrow
+    7: function (w) {
+      var W = FL.World, Y = FL.Money, M = FL.Market, was = FL.ONCE, r = W.rng(w), you = w.you, from = w.clubs.length, id, i, q, b, c;
+      function now(o, k) { if (o && was[o[k]]) o[k] = was[o[k]]; }
+      for (id in w.players) now(w.players[id], 'nat');
+      (you.trips || []).forEach(function (t) { now(t, 'at'); });
+      (you.finds || []).forEach(function (f) { now(f, 'from'); now(f.p, 'nat'); });
+      (you.cups || []).forEach(function (t) { t[1] = { 'Copper Cup': 'English Cup', 'Meridian Cup': 'European Cup' }[t[1]] || t[1]; });
+      for (i = from; i < FL.CLUBS.length; i++) W.found(w, r, i);
+      for (i = from; i < w.clubs.length; i++) {
+        W.fillClub(w, r, i); q = w.clubs[i];
+        q.cash = W.round(Y.expect(w, i) * r.range(0.10, 0.22)); b = Y.budget(w, i); q.bill = Math.max(b.bill, Y.wages(w, i) * 1.02); q.fees = b.fees; M.sort(w, i);
+      }
+      if (w.clubs.length > from) W.adrift(w, r, Math.round((w.clubs.length - from) * 0.6), 6);
+      W.moved();
+      if (you.club < 0) return;
+      c = W.club(w, you.club);
+      FL.News.put(w, { k: 'board', c: you.club, h: (c.was && c.was !== c.name ? c.was + ' is ' + c.name + ' now' : 'The clubs are real places now'), t: 'Every club at home is an English town, or a part of one, in the colours it wears in real life, and the clubs abroad are real cities too. Your players, your money and your results are as they were. ' + (w.clubs.length - from) + ' more clubs have joined from eleven countries, down to the small ones, and they buy and borrow players like anybody else. To call your club something else, or change its colours: Club, then Name and colours.', show: 1 });
+    }
   };
   /* The steps above use the rules of today, and those cannot do without a level
      for every club's scouts, so this comes before any of them. */
@@ -164,7 +184,12 @@
     return out.join('');
   };
   function utf8(t) { return unescape(encodeURIComponent(t)); }
-  function text8(a) { if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(a); var s = ''; for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return decodeURIComponent(escape(s)); }
+  function text8(a) {
+    if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(a);
+    // a browser without one: a few thousand letters at a time, or a long career takes seconds to open
+    var l = [], i; for (i = 0; i < a.length; i += 8192) l.push(String.fromCharCode.apply(null, a.subarray(i, i + 8192)));
+    return decodeURIComponent(escape(l.join('')));
+  }
 
   /* ---------- Slots ---------- */
 

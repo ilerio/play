@@ -347,7 +347,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 }
 /* room for his age among the rest */
 @media (max-width: 440px) { .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 3px; padding-right: 3px; } }
-@media (max-width: 400px) { .grid.v-now { font-size: 14px; } }
+@media (max-width: 400px) { .grid.v-now { font-size: 14px; } .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 2px; padding-right: 2px; } }
 @media (max-width: 380px) { .grid th, .grid td { padding-left: 3px; padding-right: 3px; } .t-club .k-pos { display: none; } }
 @media (max-width: 380px) { .grid.v-now { font-size: 13.5px; } .v-now th, .v-now td, .v-season th, .v-season td { padding-left: 2px; padding-right: 2px; } }
 @media (max-width: 400px) { .v-now .k-name, .v-now .name { padding-left: 0; } .v-now .k-mor { padding-right: 0; } }

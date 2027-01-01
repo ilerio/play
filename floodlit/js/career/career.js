@@ -77,7 +77,7 @@
     return {
       name: id.name, short: id.short, club: id, kit: id.kit, keeper: id.keeper, formation: q.tac.formation, tactics: t, cid: c,
       // a side that cannot raise eleven borrows a local lad for the day
-      players: l.xi.map(function (p, i) { if (p) return W.def(p); var n = FL.makeName(r, 'Merrow'), pos = FL.FORMATIONS[q.tac.formation][i][0]; return { id: -1 - i, first: n.first, last: n.last, pos: pos, attrs: FL.makeAttrs(r, pos, 38), num: 40 + i, look: FL.makeLook(r), cond: 90, morale: 60, form: 0, temper: 8 }; }),
+      players: l.xi.map(function (p, i) { if (p) return W.def(p); var n = FL.makeName(r, FL.HOME), pos = FL.FORMATIONS[q.tac.formation][i][0]; return { id: -1 - i, first: n.first, last: n.last, pos: pos, attrs: FL.makeAttrs(r, pos, 38), num: 40 + i, look: FL.makeLook(r), cond: 90, morale: 60, form: 0, temper: 8 }; }),
       bench: l.bench.map(W.def)
     };
   };
@@ -175,8 +175,8 @@
         if (f) N.put(w, { k: 'draw', h: C.SHORT[e.c] + ' draw: ' + W.name(w, f.h === you ? f.a : f.h), t: C.roundName(f) + ', ' + W.when(f.d) + (f.n ? ', on neutral ground' : f.h === you ? ', at home' : ', away') + '.', c: f.h === you ? f.a : f.h });
       } else {
         w.you.cups = w.you.cups || [];
-        if (e.c === you) { w.you.cups.push([W.season(w), e.k === 'cup' ? 'Copper Cup' : 'Meridian Cup', you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; }
-        N.put(w, { k: 'award', h: W.name(w, e.c) + ' win the ' + (e.k === 'cup' ? 'Copper Cup' : 'Meridian Cup'), t: e.c === you ? 'Your name goes on the trophy. The town will be up all night.' : 'They beat ' + W.name(w, e.k === 'cup' ? w.cup.lost : w.mer.lost) + ' in the final.', c: e.c });
+        if (e.c === you) { w.you.cups.push([W.season(w), e.k === 'cup' ? 'English Cup' : 'European Cup', you]); var sp = w.you.spells[w.you.spells.length - 1]; if (sp) sp.cups++; }
+        N.put(w, { k: 'award', h: W.name(w, e.c) + ' win the ' + (e.k === 'cup' ? 'English Cup' : 'European Cup'), t: e.c === you ? 'Your name goes on the trophy. The town will be up all night.' : 'They beat ' + W.name(w, e.k === 'cup' ? w.cup.lost : w.mer.lost) + ' in the final.', c: e.c });
       }
     });
     if (s === C.LAST) N.put(w, champions(w));
@@ -331,6 +331,9 @@
       you: you.club < 0 ? null : { c: you.club, place: C.place(w, you.club), cup: C.cupRun(w, you.club).t, mer: (C.merRun(w, you.club) || {}).t || '', goal: you.goal ? you.goal.t : '', ok: v ? v.ok : false, conf: Math.round(you.conf), best: name(K.star(w, you.club)) }
     };
     if (t.length < 3) y.split = 1;
+    // the champions abroad, and their leagues start again
+    y.away = {}; C.lands().forEach(function (n) { var l = C.away(w, n); if (l.length && l[0].p) y.away[n] = l[0].c; });
+    w.away = {}; w.awayn = 0;
     w.hist.push(y);
     if (gun && gun.st.go > ((w.rec.gun || {}).v || 0)) w.rec.gun = { v: gun.st.go, t: W.full(gun) + ', ' + W.name(w, gun.club), s: y.s };
     if (v) N.put(w, { k: 'board', h: v.ok ? 'The board are happy with the season' : 'The board had hoped for more', t: v.t, act: { k: 'season', s: y.s }, stop: 1 });

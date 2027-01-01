@@ -15,12 +15,13 @@
   /* ---------- Small things shared by every screen ---------- */
 
   O.own = function (p) { return W.owner(p) === O.w.you.club; };
-  /* A line for a man of an age to give up the game: how likely he is to when
-     this season ends, as far as you know him (P.retires). Nothing for anybody
-     younger. */
+  /* The age a man gives up the game at, which is his own and sure
+     (P.retireAge), and in his last season that this is it. Nothing for a boy
+     in the academy. */
   O.retires = function (p) {
-    var w = O.w, q = M.rated(w, p, true), ch = P.retires(w, p, undefined, O.own(p) ? p.r : (q[0] + q[1]) / 2);
-    return ch > 0 ? el('p.lampy.retires', ch >= 1 ? 'Will retire when the season ends.' : 'May retire when the season ends: ' + Math.round(ch * 100) + '% likely.') : null;
+    var w = O.w;
+    if (p.kid) return null;
+    return P.retires(w, p) ? el('p.lampy.retires', 'Retires at ' + P.retireAge(w, p) + ', when this season ends.') : el('p.dim.retires', 'Retires at ' + P.retireAge(w, p) + '.');
   };
   O.open = function (fn) { return function (e) { if (e) e.stopPropagation(); fn(); }; };
   O.man = function (p, text) { return el('button.link', { onclick: O.open(function () { O.player(p.id); }), 'data-key': 'p' + p.id }, text || W.full(p)); };
@@ -41,7 +42,11 @@
   O.chips = function (run) { return el('span.run', { role: 'img', 'aria-label': 'Last matches: ' + run.join(' ') }, run.slice(-5).map(function (r) { return el('i.' + { W: 'w', D: 'd', L: 'l' }[r], r); })); };
   /* His division and, once a ball has been kicked, his place in it. */
   O.begun = function (d) { return O.w.fx.some(function (f) { return f.c === 'L' + d && f.s; }); };
-  O.where = function (c, short) { var q = O.w.clubs[c], n = q.div < 0 ? '' : C.SHORT['L' + q.div]; return q.div < 0 ? FL.CLUBS[c].nation : O.begun(q.div) ? (short ? n.split(' ')[0] : n) + ', ' + UI.nth(C.place(O.w, c)) : n; };
+  O.where = function (c, short) {
+    var q = O.w.clubs[c], n = q.div < 0 ? '' : C.SHORT['L' + q.div], land = FL.CLUBS[c].nation, at = q.div < 0 ? C.awayPlace(O.w, c) : 0;
+    if (q.div < 0) return short ? land : FL.LEAGUES[land] + (at ? ', ' + UI.nth(at) : '');
+    return O.begun(q.div) ? (short ? n.split(' ')[0] : n) + ', ' + UI.nth(C.place(O.w, c)) : n;
+  };
   O.runOf = function (c) { return O.w.clubs[c].run.map(function (v) { return v > 0 ? 'W' : v < 0 ? 'L' : 'D'; }); };
   /* A line that leads to a page of its own, with a word on what is there. */
   O.line = function (t, v, go, key) { return el('button.line', { onclick: go, 'data-key': 'line-' + key }, el('span', t), v ? el('span.value', v) : null, el('b', '\u203a')); };

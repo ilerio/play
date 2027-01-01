@@ -172,6 +172,7 @@
       case 'stripes': return function (t, e) { return (Math.floor((e + 1) * 2.49) & 1) ? b : a; };
       case 'halves': return function (t, e) { return e > 0 ? b : a; };
       case 'sash': return function (t, e) { return Math.abs(e - (t * 2 - 1)) < 0.42 ? b : a; };
+      case 'band': return function (t, e) { return Math.abs(e) < 0.36 ? b : a; };
       default: return solid(a);
     }
   }

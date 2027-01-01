@@ -1,11 +1,56 @@
-/* Invented people: names, attributes, looks, and whole squads. */
+/* Made-up people: names, attributes, looks, and whole squads. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
 
-  /* Names are assembled from made-up syllables, so nobody real is intended.
-     Each country has its own sound: first halves, first ends, last halves,
-     last ends. */
+  /* Names are drawn from the everyday first names and surnames of each
+     country, one of each at random, so nobody real is intended. Kept to plain
+     letters: the match writes them in its own small alphabet. */
+  var NAMES = {
+    England: ['Jack Harry Tom Ben Luke Joe Sam Dan Callum Connor Ryan Kyle Jamie Lewis Adam Josh Ollie Charlie George Liam Nathan Aaron Reece Jordan Mason Tyler Alfie Marcus Ethan Declan Kieran Curtis Danny Billy Harvey Freddie Max Louis Scott Ashley',
+      'Smith Jones Taylor Brown Wilson Walker Wright Robinson Thompson White Hughes Edwards Green Hall Wood Harris Clarke Jackson Turner Hill Cooper Ward Morris Baker King Carter Parker Bennett Shaw Cook Bailey Mills Fisher Barnes Palmer Holmes Knight Chapman Ellis Fox Webb Marsh Dawson Pearce Barker Fletcher Hunt Lowe Nash Rowe Sutton Hardy Booth Dixon Brooks Chambers Gibbs Hartley Lacey Mellor Ridley Whitlock Yates'],
+    Scotland: ['Callum Fraser Angus Rory Euan Jamie Craig Scott Ross Greg Stuart Kieran Lewis Blair Finlay Gavin Iain Murray Duncan Cameron Hamish Kenny Allan Ryan',
+      'McDonald Campbell Stewart Robertson Murray Reid Ross Fraser Henderson Graham Kerr McKenzie Sinclair Cameron Duncan Forbes Gordon Grant McLeod Munro Paterson Ritchie Wallace Burns Crawford Donaldson Ferguson Gillespie Hamilton Irvine Johnston Lindsay MacKay McAllister McGregor McLean Morrison Rennie Sutherland Tennant'],
+    Wales: ['Rhys Dylan Owen Gareth Ieuan Tomos Aled Gethin Ioan Harri Osian Cai Dafydd Emyr Carwyn Morgan Huw Geraint Ellis Llyr',
+      'Davies Evans Williams Thomas Roberts Lewis Morgan Griffiths Owen Price Rees Jenkins Powell Lloyd Pugh Bevan Vaughan Howells Parry Prosser Bowen Pritchard Maddox Probert Gwynne Hopkins Llewellyn Meredith Rowlands Tudor'],
+    Ireland: ['Conor Sean Cian Darragh Eoin Niall Shane Ronan Padraig Declan Liam Oisin Fionn Cillian Aidan Brendan Colm Daire Kevin Cathal Tadhg Ruairi Dara Kieran',
+      'Murphy Kelly Byrne Ryan Walsh Doyle Brennan Gallagher Doherty Kennedy Lynch Quinn Nolan Farrell Duffy Daly Moran Foley Keane Power Hayes Sheehan Fitzgerald Kavanagh Maguire Boyle Casey Cullen Dunne Flynn Hogan Kearney Molloy Rooney Tierney Whelan Brady Coyle Devlin Egan'],
+    Spain: ['Alvaro Pablo Sergio Diego Javier Carlos Adrian Marcos Ivan Ruben Hugo Mario Dani Jorge Raul Victor Oscar Iker Unai Pau Alejandro Miguel Manu Gonzalo',
+      'Garcia Lopez Martinez Sanchez Fernandez Gomez Ruiz Moreno Romero Navarro Torres Dominguez Vazquez Ramos Gil Serrano Molina Castro Ortega Delgado Marin Rubio Iglesias Medina Cortes Herrera Vidal Pascual Soler Aguirre Campos Fuentes Reyes Cabrera Nieto Pardo Vega Bravo Lozano Carmona'],
+    Italy: ['Marco Luca Andrea Matteo Davide Simone Federico Alessandro Lorenzo Riccardo Stefano Giacomo Nicolo Pietro Gianluca Tommaso Daniele Filippo Emanuele Antonio Giovanni Paolo Salvatore Vincenzo',
+      'Rossi Russo Ferrari Bianchi Romano Colombo Ricci Marino Greco Bruno Gallo Conti Costa Giordano Mancini Rizzo Lombardi Moretti Barbieri Fontana Santoro Mariani Rinaldi Caruso Ferrara Galli Martini Leone Longo Gentile Vitale Serra Coppola Marchetti Parisi Villa Bellini Fabbri Pellegrini Sala'],
+    France: ['Lucas Hugo Theo Maxime Antoine Julien Quentin Romain Bastien Clement Florian Kevin Mathieu Nicolas Adrien Baptiste Corentin Damien Enzo Gael Yanis Ibrahim Moussa Mamadou',
+      'Martin Bernard Dubois Durand Moreau Laurent Simon Michel Lefebvre Leroy Roux David Bertrand Morel Fournier Girard Bonnet Dupont Lambert Fontaine Rousseau Vincent Faure Mercier Blanc Guerin Boyer Garnier Chevalier Francois Legrand Gauthier Perrin Robin Masson Diallo Traore Camara Sissoko Marchand'],
+    Germany: ['Lukas Jonas Felix Leon Max Niklas Tim Florian Jan Moritz Julian Philipp Tobias Simon Fabian Kevin Marcel Dennis Sebastian Robin Nico Lars Timo Kai',
+      'Muller Schmidt Schneider Fischer Weber Meyer Wagner Becker Schulz Hoffmann Koch Bauer Richter Klein Wolf Schroder Neumann Schwarz Zimmermann Braun Kruger Hofmann Hartmann Lange Werner Krause Lehmann Kohler Herrmann Konig Walter Maier Huber Kaiser Fuchs Peters Lang Scholz Moller Weiss'],
+    Netherlands: ['Daan Sven Luuk Thijs Jesse Bram Ruben Lars Niels Stijn Joris Wout Jasper Milan Finn Tim Sem Kees Pim Gijs Bas Koen Rick Teun',
+      'Jansen Bakker Janssen Visser Smit Meijer Mulder Bos Vos Peters Hendriks Dekker Brouwer Dijkstra Smits Kok Jacobs Vermeulen Hoekstra Koster Prins Huisman Kuiper Veenstra Postma Schouten Willems Maas Verhoeven Blom Timmermans Wouters Groen Hermans Driessen Kramer Scholten Zwart Boersma Terpstra'],
+    Portugal: ['Joao Pedro Tiago Diogo Ruben Andre Goncalo Miguel Bruno Ricardo Nuno Rafael Bernardo Duarte Francisco Tomas Rui Hugo Fabio Vitor Helder Nelson Sergio Luis',
+      'Silva Santos Ferreira Pereira Oliveira Costa Rodrigues Martins Sousa Fernandes Goncalves Gomes Lopes Marques Almeida Ribeiro Pinto Carvalho Teixeira Moreira Correia Mendes Nunes Soares Vieira Monteiro Cardoso Rocha Neves Coelho Cruz Cunha Pires Ramos Reis Simoes Antunes Matos Fonseca Machado'],
+    Norway: ['Anders Bjorn Einar Fredrik Gunnar Hakon Jonas Kjetil Lars Magnus Nils Olav Sigurd Torstein Erik Henrik Kristian Mats Ole Sander Stian Tobias Vegard Even',
+      'Hansen Johansen Olsen Larsen Andersen Pedersen Nilsen Kristiansen Jensen Karlsen Johnsen Pettersen Eriksen Berg Haugen Hagen Johannessen Andreassen Jacobsen Dahl Jorgensen Halvorsen Lund Solberg Moen Strand Bakken Sorensen Lie Amundsen Knutsen Nygaard Aasen Brekke Fjeld Holm Ruud Sandvik Tveit Vik'],
+    Serbia: ['Nikola Marko Stefan Luka Milos Aleksandar Nemanja Dusan Filip Lazar Uros Vuk Milan Dragan Bogdan Ivan Petar Zoran Darko Goran Vladimir Nenad Predrag Srdjan',
+      'Jovanovic Petrovic Nikolic Markovic Djordjevic Stojanovic Ilic Stankovic Pavlovic Milosevic Kovacevic Tomic Popovic Zivkovic Ristic Lazic Savic Kostic Simic Vasic Radovanovic Milenkovic Obradovic Bogdanovic Vukovic Maric Lukic Babic Jankovic Todorovic Antic Cvetkovic Krstic Peric Rakic Stevanovic Arsic Bozic Djukic Filipovic'],
+    USA: ['Tyler Brandon Cody Austin Jordan Chase Hunter Logan Mason Caleb Dylan Ethan Noah Trevor Wyatt Cole Blake Garrett Zach Miles Jalen Darius Diego Mateo',
+      'Johnson Williams Miller Davis Anderson Thomas Moore Martin Thompson Harris Clark Lewis Robinson Young Allen Scott Adams Nelson Mitchell Roberts Campbell Phillips Evans Collins Stewart Morris Rogers Reed Cook Morgan Bell Murphy Rivera Ramirez Torres Flores Gutierrez Hernandez Sullivan Brooks'],
+    Nigeria: ['Chidi Emeka Tunde Kelechi Obinna Segun Femi Ikenna Uche Ayo Kunle Nnamdi Sani Musa Bayo Chuka Dele Efe Gbenga Ifeanyi Jide Kayode Lanre Tobi',
+      'Okafor Adeyemi Balogun Eze Okonkwo Adebayo Nwosu Ibrahim Obi Olawale Chukwu Bello Okoro Uzor Ajayi Lawal Onyeka Babatunde Ogunleye Akande Danjuma Egbuna Ekwueme Idowu Nnadi Odion Ogbonna Oladipo Olatunji Onuoha Oyelaran Salami Sanusi Udoh Ugwu Yusuf Abiodun Afolabi Akinola Emenike'],
+    Brazil: ['Lucas Gabriel Matheus Rafael Bruno Felipe Thiago Gustavo Leandro Vinicius Caio Diego Danilo Renan Igor Murilo Wesley Jefferson Everton Douglas Henrique Marcelo Rodrigo Fabricio',
+      'Silva Santos Oliveira Souza Lima Pereira Costa Ferreira Rodrigues Almeida Nascimento Araujo Ribeiro Carvalho Gomes Martins Barbosa Rocha Dias Moreira Cardoso Teixeira Cavalcanti Mendes Nunes Vieira Freitas Batista Campos Pinheiro Moura Ramos Rezende Tavares Macedo Xavier Farias Andrade Borges Guimaraes'],
+    Argentina: ['Matias Facundo Nicolas Agustin Gonzalo Franco Lautaro Joaquin Ezequiel Maximiliano Santiago Tomas Emiliano Leandro Ignacio Federico Nahuel Ramiro Cristian Mariano Rodrigo Julian Bruno Ivan',
+      'Gonzalez Rodriguez Fernandez Lopez Martinez Diaz Perez Sanchez Romero Sosa Alvarez Torres Ruiz Ramirez Flores Acosta Benitez Medina Herrera Aguirre Pereyra Gimenez Molina Silva Castro Rojas Ortiz Nunez Luna Cabrera Rios Godoy Ledesma Ojeda Quiroga Vera Villalba Paz Correa Maidana']
+  };
+  var READY = {};
+  function real(n) { return NAMES[n] ? n : (FL.ONCE && NAMES[FL.ONCE[n]]) ? FL.ONCE[n] : 'England'; }
+  function names(n) { n = real(n); return READY[n] || (READY[n] = NAMES[n].map(function (s) { return s.split(' '); })); }
+  FL.NATIONS = Object.keys(NAMES);
+
+  /* Until the real world a name was four made-up syllables in the sound of
+     an invented country. It still is, out of sight: the four numbers are
+     drawn as they always were and make his key, and his real name is looked
+     up with the key. So whoever is made after a name is the man he always
+     was, and a practice side is the same eleven it was under another name:
+     every check on the matches was tuned on those men. */
   var SOUNDS = {
     Merrow: ['Bra Cal Den El Fen Gar Hol Iv Jor Kel Lor Mar Nev Os Per Quil Ror Sev Tam Ul Ves Wil Yor Zan', 'an ek in o ric us en ard il ov am eth is or',
       'Ald Bram Cor Dray Esk Farn Gris Hask Inver Jast Kest Lund Mor Nor Ost Pell Quen Rav Stav Thorn Umber Vant Wex Yarr Zell', 'ick ane or by holt ley en mere ova ski row well ard ish oke ano ett une dale ix'],
@@ -17,9 +62,11 @@
     Haldmark: ['An Bjo Ei Fre Gun Ha Jon Kje Lar Mag Ni Ol Sig Tor', 'ders rn nar drik nar kon as til s nus ls af urd stein', 'Aas Berg Dahl Ek Fjel Hol Kron Lind Nor Sand Skar Vik', 'sen gaard strom vik lund moen heim dal nes by'],
     Kassandu: ['Ka Odu Te Ma Se Ba Yo Da Ne Ju Ako Zu', 'ndo kari mba la bo sso ye ku ri ma', 'Mban Oso Kwa Dia Tan Ado Balo Chi Ngu Sema Okan Faye', 'da ro sha llo ko wu gun mbe ru ti la ne']
   };
-  var READY = {};
-  function sounds(n) { return READY[n] || (READY[n] = (SOUNDS[n] || SOUNDS.Merrow).map(function (s) { return s.split(' '); })); }
-  FL.NATIONS = Object.keys(SOUNDS);
+  var KEY = { England: 'Merrow', Spain: 'Castravia', Italy: 'Tavaro', France: 'Lirien', Germany: 'Ostrel', Serbia: 'Drennow', Norway: 'Haldmark', Nigeria: 'Kassandu' }, HEARD = {};
+  function sounds(n) { n = KEY[real(n)] || 'Merrow'; return HEARD[n] || (HEARD[n] = SOUNDS[n].map(function (s) { return s.split(' '); })); }
+  function hash(s) { var h = 2166136261, i; for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return (h ^ (h >>> 13)) >>> 0; }
+  /* The name that goes with a key. again: the next one, when a team-mate has it already. */
+  FL.nameOf = function (nation, key, again) { var l = names(nation), h = hash(key + (again ? '+' + again : '')); return { first: l[0][h % l[0].length], last: l[1][(h >>> 9) % l[1].length] }; };
 
   var ATTRS = ['pace', 'stamina', 'strength', 'passing', 'shooting', 'dribbling', 'tackling', 'positioning', 'heading', 'keeping'];
   FL.ATTRS = ATTRS;
@@ -79,8 +126,9 @@
   FL.SQUAD_PLAN = { GK: 2, CB: 4, FB: 4, CM: 5, WM: 4, ST: 3 };
 
   FL.makeName = function (rng, nation) {
-    var s = sounds(nation || 'Merrow');
-    return { first: rng.pick(s[0]) + rng.pick(s[1]), last: rng.pick(s[2]) + rng.pick(s[3]) };
+    var s = sounds(nation), key = rng.pick(s[0]) + rng.pick(s[1]) + ' ' + rng.pick(s[2]) + rng.pick(s[3]), n = FL.nameOf(nation, key);
+    n.key = key;
+    return n;
   };
 
   FL.makeLook = function (rng) { return { skin: rng.int(0, 4), hair: rng.int(0, 4), style: rng.int(0, 3) }; };
@@ -99,17 +147,21 @@
     var a = FL.makeAttrs(rng, pos, level + rng.gauss() * 4), n = FL.makeName(rng, nation);
     for (var k in a) a[k] = Math.round(a[k]);
     // what he is known for goes by his name, and takes nothing from the dice everything else is made with
-    var known = FL.Traits.deal(pos, a, FL.rate(a, pos), function (k) { return new FL.Rng('trait:' + n.first + n.last + pos + k).next(); });
-    return { first: n.first, last: n.last, pos: pos, attrs: a, look: FL.makeLook(rng), traits: known };
+    var known = FL.Traits.deal(pos, a, FL.rate(a, pos), function (k) { return new FL.Rng('trait:' + n.key.replace(' ', '') + pos + k).next(); });
+    return { first: n.first, last: n.last, key: n.key, pos: pos, attrs: a, look: FL.makeLook(rng), traits: known };
   };
 
   /* A match-ready side for a one-off game: eleven to start and seven spare. */
   FL.makeTeam = function (club, seed) {
-    var rng = new FL.Rng(club.name + ':' + seed), slots = FL.FORMATIONS[club.formation], used = {};
+    // a club that stands where one of the invented world stood is made from that one's name, so its men are the same men
+    var rng = new FL.Rng((club.was || club.name) + ':' + seed), slots = FL.FORMATIONS[club.formation], used = {}, taken = {};
     function man(pos, level, num) {
-      var p = FL.makePlayer(rng, pos, level, club.nation);
-      while (used[p.last]) { var n = FL.makeName(rng, club.nation); p.first = n.first; p.last = n.last; }
-      used[p.last] = true; p.num = num;
+      var p = FL.makePlayer(rng, pos, level, club.nation), n, k;
+      while (used[p.key.split(' ')[1]]) { n = FL.makeName(rng, club.nation); p.key = n.key; p.first = n.first; p.last = n.last; }
+      used[p.key.split(' ')[1]] = true; p.num = num;
+      // and no two of a side have the same surname
+      for (k = 1; taken[p.last] && k < 60; k++) { n = FL.nameOf(club.nation, p.key, k); p.first = n.first; p.last = n.last; }
+      taken[p.last] = true;
       return p;
     }
     var players = slots.map(function (s) { return man(s[0], club.level, s[3]); });

@@ -1,60 +1,157 @@
-/* Every club in the invented world: 32 at home, 12 abroad.
-   One line each, so names and colours are easy to change.
+/* Every club in the world: 32 in England, 74 abroad in eleven countries.
+   Each is a real place in its real colours, and is called after the place:
+   never a club's own name, and never its badge. Where a town has two clubs
+   they are told apart by their colour or their part of town. One line each,
+   so names and colours are easy to change.
    name | short | nickname | ground | level | formation | kit style |
-   shirt | second colour | shorts | socks | badge | rival | style of play */
+   shirt | second colour | shorts | socks | badge | rival | style of play
+   Levels are the game's own scale, so that a season is as hard as it was:
+   the first twelve are the First Division, the next ten the Second, the
+   last ten the Third. Each of the first forty-four stands where a club of
+   the invented world stood and has its formation and way of playing (and at
+   home its level), so that the matches play as they did. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
 
   var HOME = [
-    'Wexmoor City|WEX|The Kestrels|Skyline Park|79|4-2-3-1|plain|#6cc3e8|#f4f7fa|#f4f7fa|#6cc3e8|bird|RAV|possession',
-    'Ravensholt|RAV|The Ravens|Rookery Lane|77|4-3-3|stripes|#262b38|#e6e9f0|#262b38|#262b38|feather|WEX|pressing',
-    'Stavering United|STA|The Herons|Heron Quay|76|4-3-3|plain|#cf2f3a|#f4f4f4|#f4f4f4|#cf2f3a|reed|THO|balanced',
-    'Thornmoor Albion|THO|The Moorhens|The Thornfield|75|4-4-2|halves|#2460b0|#eef2f6|#eef2f6|#2460b0|thorn|STA|direct',
-    'Norbeck Steel|NOR|The Rivets|Furnace Park|74|3-5-2|plain|#e8662c|#2b2b33|#2b2b33|#e8662c|hammer|BRF|pressing',
-    'Pellam Dock|PEL|The Dockers|The Dry Dock|72|4-4-2|hoops|#1c3f6e|#f0c33c|#1c3f6e|#f0c33c|anchor|ZEL|direct',
-    'Brackwell Forge|BRF|The Anvils|Hammerfield|71|4-4-2|stripes|#c33a35|#2a1c22|#2a1c22|#c33a35|anvil|NOR|counter',
-    'Harrowick|HAR|The Ploughmen|Furrow Lane|70|4-5-1|plain|#2e9a5e|#f2f2f2|#f2f2f2|#2e9a5e|wheat|YAR|balanced',
-    'Corrin Vale|COR|The Lanterns|Lantern Road|69|4-4-2|halves|#e8b230|#c8791c|#1d2340|#e8b230|lantern|LIN|balanced',
-    'Morrowfield|MOR|The Daybreakers|Sunrise Park|69|4-2-3-1|sash|#f4f0f0|#e23f6b|#e23f6b|#f4f0f0|sun|TAR|possession',
-    'Ostmere Town|OST|The Tidemen|Tidewall|68|4-3-3|hoops|#e9eef2|#2f86c9|#2f86c9|#e9eef2|wave|DUN|possession',
-    'Quenholt Rovers|QUE|The Drovers|Drovers Green|67|4-4-2|plain|#7a1f3d|#8fc7e8|#f2f2f2|#7a1f3d|horn|GRI|direct',
-    'Zelland Port|ZEL|The Puffins|Harbour Wall|67|5-3-2|plain|#f2f2f2|#1b1b22|#1b1b22|#ff8a2a|ship|PEL|counter',
-    'Lindhollow|LIN|The Woodsiders|Hollow Wood|66|4-3-3|sash|#f0ead6|#7a3b9c|#7a3b9c|#f0ead6|tree|COR|balanced',
-    'Grisholt County|GRI|The Badgers|Sett Lane|65|4-5-1|halves|#6b3fa0|#f0e14a|#6b3fa0|#f0e14a|paw|QUE|counter',
-    'Dunsmere|DUN|The Boatmen|Mere Side|64|4-4-2|hoops|#2aa198|#f4f4f4|#14403c|#2aa198|boat|OST|direct',
-    'Eskmarsh|ESK|The Reeds|Marsh Road|65|4-3-3|plain|#9bc53d|#1e3a2b|#1e3a2b|#9bc53d|reed|FEN|possession',
-    'Invergarth|INV|The Beacons|Beacon Hill|64|4-4-2|sash|#1b2a49|#e8463a|#1b2a49|#1b2a49|flame|KES|pressing',
-    'Umberholm|UMB|The Rustmen|Ochre Park|63|3-5-2|plain|#b5651d|#f3e2c0|#3b2a1a|#b5651d|gear|HEX|balanced',
-    'Farnlow Athletic|FAR|The Farriers|Shoe Lane|63|4-4-2|stripes|#2456a6|#ffffff|#16305c|#2456a6|shoe|CAW|direct',
-    'Hexley Park|HEX|The Toolmakers|Park Works|62|4-2-3-1|plain|#f3c623|#20242c|#20242c|#f3c623|hex|UMB|possession',
-    'Tarnwold|TAR|The Otters|Tarnside|61|4-5-1|plain|#3b7a78|#e7d7b1|#e7d7b1|#3b7a78|drop|MOR|counter',
-    'Yarrowby|YAR|The Shepherds|Fold Gate|61|4-4-2|halves|#d64545|#f5e9d0|#5a2222|#d64545|flower|HAR|balanced',
-    'Cawder Mills|CAW|The Weavers|Loom Street|60|4-3-3|hoops|#6a4c93|#f7f3e8|#6a4c93|#6a4c93|cross|FAR|pressing',
-    'Kestrow|KES|The Falcons|Perch Road|59|3-4-3|plain|#1a2030|#f0b429|#f0b429|#1a2030|bird|INV|direct',
-    'Lunder Bay|LUN|The Lifeboats|Slipway|59|4-4-2|plain|#ff7f2a|#1f3b73|#1f3b73|#ff7f2a|ring|SAL|counter',
-    'Fennick Wharf|FEN|The Eels|Wharfside|58|5-3-2|stripes|#0f6e5c|#c9e265|#0f3b33|#0f6e5c|wave|ESK|counter',
-    'Glaston Hythe|GLA|The Ferrymen|Ferry Field|57|4-4-2|sash|#f0f0f0|#2c7be5|#2c7be5|#f0f0f0|ship|JAS|balanced',
-    'Saltersby|SAL|The Salters|Pan Lane|57|4-5-1|plain|#f6f1e5|#c0392b|#c0392b|#f6f1e5|star|LUN|direct',
-    'Ivorstead|IVO|The Tuskers|Great Field|56|4-4-2|plain|#8e2f5c|#f3e9d2|#f3e9d2|#8e2f5c|moon|ORS|balanced',
-    'Jastholm|JAS|The Rangers|Longacre|55|4-3-3|halves|#1d7a3e|#101820|#101820|#1d7a3e|arrow|GLA|pressing',
-    'Orsley Common|ORS|The Commoners|The Common|54|4-4-2|plain|#9aa3b2|#b3202a|#b3202a|#9aa3b2|leaf|IVO|direct'
+    'Manchester Blue|MNB|The Citizens|Eastlands|79|4-2-3-1|plain|#6cabdd|#f4f7fa|#f4f7fa|#6cabdd|ship|MNR|possession',
+    'Liverpool|LIV|The Reds|Anfield|77|4-3-3|plain|#c8102e|#f6eb61|#c8102e|#c8102e|bird|EVE|pressing',
+    'North London|NLN|The Gunners|Ashburton Grove|76|4-3-3|plain|#ef0107|#ffffff|#ffffff|#ef0107|arrow|TOT|balanced',
+    'Chelsea|CHE|The Blues|Stamford Bridge|75|4-4-2|plain|#034694|#ffffff|#034694|#ffffff|paw|FUL|direct',
+    'Manchester Red|MNR|The Red Devils|Old Trafford|74|3-5-2|plain|#da291c|#fbe122|#ffffff|#1b1b1b|flame|MNB|pressing',
+    'Tottenham|TOT|The Lilywhites|White Hart Lane|72|4-4-2|plain|#f4f6fa|#132257|#132257|#f4f6fa|feather|NLN|direct',
+    'Newcastle|NEW|The Magpies|Gallowgate|71|4-4-2|stripes|#241f20|#f5f5f5|#241f20|#241f20|bird|SUN|counter',
+    'Aston|AST|The Lions|Villa Park|70|4-5-1|plain|#670e36|#95bfe5|#f4f4f4|#95bfe5|paw|BIR|balanced',
+    'Brighton|BRI|The Seagulls|Falmer|69|4-4-2|stripes|#0057b8|#ffffff|#0057b8|#ffffff|wave|CRO|balanced',
+    'West Ham|WHM|The Hammers|Stratford|69|4-2-3-1|plain|#7a263a|#1bb1e7|#f4f4f4|#7a263a|hammer|CHE|possession',
+    'Everton|EVE|The Toffees|Bramley-Moore Dock|68|4-3-3|plain|#003399|#ffffff|#ffffff|#ffffff|lantern|LIV|possession',
+    'Nottingham|NOT|The Tricky Trees|City Ground|67|4-4-2|plain|#dd0000|#ffffff|#ffffff|#dd0000|tree|DER|direct',
+    'Croydon|CRO|The Eagles|Selhurst Park|67|5-3-2|stripes|#1b458f|#c4122e|#1b458f|#1b458f|feather|BRI|counter',
+    'Leeds|LEE|The Whites|Elland Road|66|4-3-3|plain|#f7f7f7|#1d428a|#f7f7f7|#f7f7f7|flower|SHE|balanced',
+    'Fulham|FUL|The Cottagers|Craven Cottage|65|4-5-1|plain|#f5f5f5|#1b1b1b|#1b1b1b|#f5f5f5|boat|BRE|counter',
+    'Brentford|BRE|The Bees|Lionel Road|64|4-4-2|stripes|#e30613|#ffffff|#1b1b1b|#1b1b1b|hex|FUL|direct',
+    'Bournemouth|BOU|The Cherries|Dean Court|65|4-3-3|stripes|#da291c|#1b1b1b|#1b1b1b|#1b1b1b|drop|SOU|possession',
+    'Wolverhampton|WOL|The Wolves|Molineux|64|4-4-2|plain|#fdb913|#231f20|#231f20|#fdb913|moon|WBA|pressing',
+    'Leicester|LEI|The Foxes|Filbert Way|63|3-5-2|plain|#003090|#fdbe11|#ffffff|#003090|horn|COV|balanced',
+    'Southampton|SOU|The Saints|St Marys|63|4-4-2|stripes|#d71920|#ffffff|#1b1b1b|#d71920|ring|POR|direct',
+    'Sunderland|SUN|The Black Cats|Stadium of Light|62|4-2-3-1|stripes|#eb172b|#ffffff|#211e1f|#211e1f|ship|NEW|possession',
+    'Burnley|BUR|The Clarets|Turf Moor|61|4-5-1|plain|#6c1d45|#99d6ea|#ffffff|#6c1d45|gear|BLA|counter',
+    'Sheffield|SHE|The Blades|Bramall Lane|61|4-4-2|stripes|#ee2737|#ffffff|#1b1b1b|#1b1b1b|anvil|LEE|balanced',
+    'Middlesbrough|MID|The Smoggies|Riverside|60|4-3-3|plain|#e11b22|#ffffff|#e11b22|#e11b22|anchor|SUN|pressing',
+    'West Bromwich|WBA|The Baggies|The Hawthorns|59|3-4-3|stripes|#122f67|#ffffff|#ffffff|#122f67|thorn|WOL|direct',
+    'Norwich|NOR|The Canaries|Carrow Road|59|4-4-2|plain|#fff200|#00a650|#00a650|#fff200|bird|IPS|counter',
+    'Ipswich|IPS|The Tractor Boys|Portman Road|58|5-3-2|plain|#0044a9|#ffffff|#ffffff|#0044a9|wheat|NOR|counter',
+    'Coventry|COV|The Sky Blues|Foleshill|57|4-4-2|plain|#7ab8e8|#ffffff|#7ab8e8|#7ab8e8|cross|LEI|balanced',
+    'Birmingham|BIR|The Bluenoses|St Andrews|57|4-5-1|plain|#183b90|#ffffff|#ffffff|#183b90|ring|AST|direct',
+    'Derby|DER|The Rams|Pride Park|56|4-4-2|plain|#f4f4f4|#1b1b1b|#1b1b1b|#f4f4f4|horn|NOT|balanced',
+    'Blackburn|BLA|The Riversiders|Ewood Park|55|4-3-3|halves|#009ee0|#ffffff|#ffffff|#009ee0|flower|BUR|pressing',
+    'Portsmouth|POR|Pompey|Fratton Park|54|4-4-2|plain|#001489|#ffffff|#ffffff|#e2001a|star|SOU|direct'
   ];
-  // abroad: the same, with the country instead of a rival
+
+  // abroad: the same, with the country instead of a rival. The first twelve
+  // stand where the twelve clubs abroad of the invented world stood, so that
+  // a career begun then finds its clubs again.
   var AWAY = [
-    'Sporta Montaro|MTO|The Bulls|Plaza Alta|83|4-3-3|plain|#f7f7f7|#c9a227|#f7f7f7|#f7f7f7|sun|Castravia|possession',
-    'Union Calvera|CAL|The Embers|Camino Rojo|77|4-4-2|stripes|#d1342f|#ffffff|#24407a|#d1342f|flame|Castravia|counter',
-    'Arda Montrevi|AMO|The Vipers|Arena Vecca|81|3-5-2|stripes|#1b2d6b|#0d0f16|#0d0f16|#0d0f16|moon|Tavaro|balanced',
-    'Vellano|VEL|The Lilies|Campo Verde|75|4-3-3|plain|#7b3fb0|#f2f2f2|#f2f2f2|#7b3fb0|flower|Tavaro|possession',
-    'Stade Morlieu|MLI|The Cocks|Parc Morlieu|78|4-2-3-1|plain|#1d3f94|#e23b3b|#f2f2f2|#e23b3b|star|Lirien|pressing',
-    'AS Corvenne|CVN|The Vines|La Treille|72|4-4-2|halves|#2f8f4e|#f3f3f3|#f3f3f3|#2f8f4e|leaf|Lirien|counter',
-    'Kesselheim 04|KSH|The Kettles|Kesselbau|80|4-2-3-1|plain|#e6c619|#17181c|#17181c|#e6c619|gear|Ostrel|pressing',
-    'Volten Rhode|VOL|The Sparks|Voltenhof|74|3-4-3|sash|#f4f4f4|#cc2a36|#f4f4f4|#cc2a36|arrow|Ostrel|direct',
-    'Slavna Krovec|KRO|The Wolves|Krovec Oval|76|5-3-2|hoops|#b3202a|#f4f4f4|#b3202a|#b3202a|paw|Drennow|direct',
-    'Torvo Belgrin|TOR|The Smiths|Iron Gate|73|4-4-2|plain|#20242c|#d9dde6|#20242c|#d9dde6|hammer|Drennow|counter',
-    'Skarnvik|SKV|The Gannets|Nordkai|74|4-3-3|plain|#2aa7c9|#122b45|#122b45|#2aa7c9|ship|Haldmark|balanced',
-    'Frostheim|FRO|The Icemen|Isbanen|71|4-5-1|stripes|#cfe6f5|#1d4e89|#1d4e89|#cfe6f5|star|Haldmark|counter'
+    'Madrid|MAD|The Whites|Bernabeu|83|4-3-3|plain|#f7f7f7|#c9a227|#f7f7f7|#f7f7f7|ring|Spain|possession',
+    'Madrid Red|MDR|The Mattress Makers|Metropolitano|75|4-4-2|stripes|#cb3524|#ffffff|#262e61|#cb3524|tree|Spain|counter',
+    'Milan Blue|MIB|The Black and Blues|San Siro|77|3-5-2|stripes|#0068a8|#0d0f16|#0d0f16|#0d0f16|moon|Italy|balanced',
+    'Florence|FLO|The Purples|Campo di Marte|67|4-3-3|plain|#592d8c|#f2f2f2|#592d8c|#592d8c|flower|Italy|possession',
+    'Paris|PAR|The Parisians|Parc des Princes|78|4-2-3-1|plain|#004170|#da291c|#004170|#004170|lantern|France|pressing',
+    'Saint-Etienne|STE|The Greens|Geoffroy-Guichard|61|4-4-2|plain|#009e60|#f3f3f3|#f3f3f3|#009e60|leaf|France|counter',
+    'Dortmund|DOR|The Black and Yellows|Westfalenstadion|74|4-2-3-1|plain|#fde100|#17181c|#17181c|#fde100|gear|Germany|pressing',
+    'Leipzig|LPZ|The Saxons|Zentralstadion|70|3-4-3|plain|#f4f4f4|#dd0741|#dd0741|#f4f4f4|arrow|Germany|direct',
+    'Belgrade Red|BGR|The Red and Whites|Marakana|63|5-3-2|stripes|#e1001a|#ffffff|#e1001a|#e1001a|star|Serbia|direct',
+    'Belgrade Black|BGB|The Black and Whites|Topcider|61|4-4-2|stripes|#1b1b1b|#f5f5f5|#1b1b1b|#1b1b1b|cross|Serbia|counter',
+    'Bodo|BOD|The Yellow Horde|Aspmyra|63|4-3-3|plain|#ffe600|#1b1b1b|#1b1b1b|#ffe600|sun|Norway|balanced',
+    'Trondheim|TRO|The Troll Children|Lerkendal|58|4-5-1|plain|#f5f5f5|#1b1b1b|#1b1b1b|#f5f5f5|star|Norway|counter',
+    // Spain
+    'Barcelona|BAR|The Blaugrana|Camp Nou|81|4-3-3|stripes|#a50044|#004d98|#004d98|#004d98|cross|Spain|possession',
+    'Bilbao|BIL|The Lions of Biscay|San Mames|69|4-2-3-1|stripes|#ee2523|#ffffff|#1b1b1b|#1b1b1b|paw|Spain|direct',
+    'Villarreal|VIL|The Yellow Submarine|El Madrigal|69|4-4-2|plain|#ffe667|#005187|#ffe667|#ffe667|ship|Spain|counter',
+    'San Sebastian|SSN|The White and Blues|Anoeta|68|4-3-3|stripes|#0067b1|#ffffff|#ffffff|#0067b1|wave|Spain|possession',
+    'Seville|SEV|The Nervion Men|Nervion|66|4-3-3|plain|#f5f5f5|#d4021d|#f5f5f5|#1b1b1b|flower|Spain|balanced',
+    'Valencia|VAL|The Bats|Mestalla|65|4-4-2|plain|#f5f5f5|#ee7623|#1b1b1b|#f5f5f5|feather|Spain|counter',
+    // Italy
+    'Naples|NAP|The Little Donkeys|Fuorigrotta|76|4-3-3|plain|#12a0d7|#ffffff|#ffffff|#12a0d7|wave|Italy|possession',
+    'Turin|TUR|The Old Lady|Continassa|74|3-5-2|stripes|#f5f5f5|#0d0f16|#f5f5f5|#f5f5f5|shoe|Italy|balanced',
+    'Milan Red|MIR|The Red and Blacks|San Siro|70|4-3-3|stripes|#fb090b|#0d0f16|#f5f5f5|#0d0f16|flame|Italy|counter',
+    'Rome|ROM|The Yellow and Reds|Stadio Olimpico|70|3-4-3|plain|#8e1f2f|#f0bc42|#8e1f2f|#8e1f2f|paw|Italy|balanced',
+    'Bergamo|BER|The Goddess|Stadio di Bergamo|70|3-4-3|stripes|#1e71b8|#0d0f16|#0d0f16|#0d0f16|bird|Italy|pressing',
+    'Bologna|BOL|The Red and Blues|Stadio Comunale|66|4-2-3-1|stripes|#a21c26|#1a2f48|#f5f5f5|#1a2f48|hammer|Italy|pressing',
+    // France
+    'Marseille|MAR|The Phocaeans|Velodrome|70|4-2-3-1|plain|#f5f5f5|#2faee0|#f5f5f5|#f5f5f5|star|France|pressing',
+    'Monaco|MON|The Monegasques|Fontvieille|69|4-4-2|halves|#e51b22|#f5f5f5|#e51b22|#f5f5f5|ring|France|counter',
+    'Lille|LIL|The Mastiffs|Grand Stade|68|4-2-3-1|plain|#e01e13|#20325f|#20325f|#e01e13|paw|France|balanced',
+    'Lyon|LYO|The Kids|Decines|67|4-3-3|plain|#f5f5f5|#da001a|#f5f5f5|#f5f5f5|sun|France|possession',
+    'Nice|NIC|The Eaglets|Saint-Isidore|66|3-4-3|stripes|#cc0000|#0d0f16|#0d0f16|#0d0f16|bird|France|counter',
+    'Lens|LEN|The Blood and Gold|Bollaert|65|3-4-3|stripes|#ec1c24|#fff200|#1b1b1b|#ec1c24|lantern|France|pressing',
+    // Germany
+    'Munich|MUN|The Bavarians|Frottmaning|80|4-2-3-1|plain|#dc052d|#ffffff|#dc052d|#dc052d|hex|Germany|possession',
+    'Leverkusen|LEV|The Works Eleven|Bismarckstrasse|73|3-4-3|plain|#e32221|#0d0f16|#0d0f16|#e32221|cross|Germany|possession',
+    'Frankfurt|FRA|The Eagles of the Main|Waldstadion|69|3-4-3|plain|#1b1b1b|#e1000f|#1b1b1b|#1b1b1b|feather|Germany|direct',
+    'Stuttgart|STU|The Swabians|Neckarstadion|68|4-2-3-1|plain|#f5f5f5|#e32219|#f5f5f5|#f5f5f5|horn|Germany|pressing',
+    'Bremen|BRM|The River Islanders|Weserstadion|64|3-5-2|plain|#1d9053|#ffffff|#ffffff|#1d9053|drop|Germany|balanced',
+    'Hamburg|HAM|The Red Shorts|Volksparkstadion|63|4-3-3|plain|#f5f5f5|#0a3f86|#e2001a|#0a3f86|anchor|Germany|direct',
+    // Serbia
+    'Novi Sad|NSD|The Old Lady of the North|Karadjordje|54|4-4-2|halves|#e2231a|#ffffff|#ffffff|#e2231a|flower|Serbia|balanced',
+    'Backa Topola|TOP|The Dairymen|Gradski Stadion|52|4-4-2|plain|#1d4ea0|#ffffff|#1d4ea0|#1d4ea0|wheat|Serbia|counter',
+    // Norway
+    'Molde|MOL|The Blue and Whites|Reknes|60|4-4-2|plain|#005baa|#ffffff|#ffffff|#005baa|wave|Norway|possession',
+    'Bergen|BGN|The Fire|Nymark|59|4-3-3|plain|#e2001a|#ffffff|#ffffff|#e2001a|flame|Norway|direct',
+    'Stavanger|STV|The Dark Blues|Jattavagen|57|4-3-3|plain|#1b2a5b|#ffffff|#1b2a5b|#1b2a5b|ship|Norway|counter',
+    'Oslo|OSL|The Bohemians|Valle Hovin|55|4-4-2|plain|#0a3f86|#e2001a|#ffffff|#e2001a|boat|Norway|balanced',
+    // The Netherlands
+    'Eindhoven|EIN|The Farmers|Frederiklaan|69|4-3-3|stripes|#ed1c24|#ffffff|#1b1b1b|#ffffff|lantern|Netherlands|possession',
+    'Rotterdam|ROT|The Pride of the South|De Kuip|68|4-3-3|halves|#e2001a|#ffffff|#1b1b1b|#1b1b1b|anchor|Netherlands|pressing',
+    'Amsterdam|AMS|The Sons of the Gods|Bijlmer|67|4-3-3|band|#f5f5f5|#d2122e|#f5f5f5|#f5f5f5|star|Netherlands|possession',
+    'Alkmaar|ALK|The Cheese Heads|Kooimeer|64|4-3-3|plain|#e2001a|#ffffff|#ffffff|#e2001a|hex|Netherlands|balanced',
+    'Enschede|ENS|The Tukkers|Diekman|63|4-2-3-1|plain|#d6001c|#ffffff|#ffffff|#d6001c|shoe|Netherlands|direct',
+    'Heerenveen|HEE|The Frisians|Abe Lenstra|60|4-3-3|stripes|#0055a4|#ffffff|#ffffff|#0055a4|leaf|Netherlands|counter',
+    // Portugal
+    'Lisbon Green|LSG|The Lions of Lisbon|Alvalade|72|3-4-3|hoops|#00843d|#ffffff|#1b1b1b|#00843d|paw|Portugal|pressing',
+    'Lisbon Red|LSR|The Eagles of Lisbon|Estadio da Luz|71|4-4-2|plain|#e30613|#ffffff|#ffffff|#e30613|feather|Portugal|possession',
+    'Porto|OPO|The Dragons|Estadio do Dragao|70|4-3-3|stripes|#00428c|#ffffff|#00428c|#ffffff|flame|Portugal|direct',
+    'Braga|BRA|The Warriors of Minho|Pedreira|65|4-3-3|plain|#d10a11|#ffffff|#ffffff|#d10a11|arrow|Portugal|balanced',
+    'Guimaraes|GUI|The Conquerors|Afonso Henriques|61|4-3-3|plain|#f5f5f5|#1b1b1b|#1b1b1b|#f5f5f5|cross|Portugal|counter',
+    'Funchal|FUN|The Green and Reds|Barreiros|57|4-4-2|stripes|#00843d|#d10a11|#ffffff|#00843d|wave|Portugal|counter',
+    // Scotland
+    'Glasgow Green|GLG|The Hoops|Parkhead|65|4-3-3|hoops|#018749|#ffffff|#ffffff|#ffffff|leaf|Scotland|possession',
+    'Glasgow Blue|GLB|The Light Blues|Ibrox|63|4-2-3-1|plain|#1b458f|#ffffff|#ffffff|#1b1b1b|paw|Scotland|direct',
+    'Edinburgh Maroon|EDM|The Jam Tarts|Tynecastle|58|3-5-2|plain|#7d1631|#ffffff|#ffffff|#7d1631|ring|Scotland|balanced',
+    'Edinburgh Green|EDG|The Cabbage|Easter Road|57|4-4-2|plain|#00843d|#ffffff|#ffffff|#00843d|horn|Scotland|pressing',
+    'Aberdeen|ABE|The Dons|Pittodrie|57|4-2-3-1|plain|#e2001a|#ffffff|#e2001a|#e2001a|thorn|Scotland|balanced',
+    'Dundee|DUN|The Tangerines|Tannadice|55|4-4-2|plain|#f58220|#1b1b1b|#1b1b1b|#f58220|sun|Scotland|counter',
+    'Motherwell|MOT|The Steelmen|Fir Park|54|4-4-2|plain|#f9a01b|#7b1c3a|#f9a01b|#f9a01b|anvil|Scotland|direct',
+    'Kilmarnock|KIL|Killie|Rugby Park|53|4-4-2|stripes|#0a3f86|#ffffff|#ffffff|#0a3f86|gear|Scotland|direct',
+    // Ireland
+    'Dublin Green|DBG|The Southsiders|Tallaght|54|4-3-3|hoops|#00843d|#ffffff|#ffffff|#00843d|leaf|Ireland|possession',
+    'Dublin Red|DBR|The Northsiders|Dalymount|52|4-4-2|stripes|#e2001a|#1b1b1b|#1b1b1b|#1b1b1b|star|Ireland|pressing',
+    'Derry|DRY|The Candystripes|Brandywell|51|4-4-2|stripes|#e2001a|#ffffff|#1b1b1b|#1b1b1b|tree|Ireland|balanced',
+    'Cork|CRK|The Rebel Army|Turners Cross|49|4-4-2|plain|#00843d|#e2001a|#ffffff|#00843d|ship|Ireland|direct',
+    'Galway|GAL|The Tribesmen|Terryland|48|4-5-1|plain|#7d1631|#ffffff|#7d1631|#7d1631|boat|Ireland|counter',
+    'Sligo|SLI|The Bit of Red|The Showgrounds|46|4-4-2|plain|#e2001a|#ffffff|#ffffff|#e2001a|wave|Ireland|direct',
+    // The United States
+    'Miami|MIA|The Herons|Fort Lauderdale|62|4-3-3|plain|#f7b5cd|#231f20|#231f20|#f7b5cd|bird|USA|possession',
+    'Los Angeles|LAX|The Black and Gold|Exposition Park|62|4-3-3|plain|#111111|#c39e6d|#111111|#111111|feather|USA|pressing',
+    'Columbus|CLB|The Hard Hats|Arena District|60|3-4-3|plain|#fef200|#1b1b1b|#1b1b1b|#fef200|gear|USA|possession',
+    'Seattle|SEA|The Rave Green|Pioneer Square|60|4-2-3-1|plain|#5d9741|#005595|#005595|#5d9741|wave|USA|balanced',
+    'New York|NYC|The Pigeons|The Bronx|59|4-3-3|plain|#6cace4|#041e42|#6cace4|#6cace4|lantern|USA|possession',
+    'Atlanta|ATL|The Five Stripes|Downtown|58|3-4-3|stripes|#80000a|#221f1f|#221f1f|#221f1f|star|USA|counter'
   ];
+
+  /* The league each country plays, and the countries in the order they are
+     shown. England's three divisions have names of their own (the calendar). */
+  FL.LEAGUES = { England: 'English League', Spain: 'Spanish League', Italy: 'Italian League', Germany: 'German League', France: 'French League', Portugal: 'Portuguese League', Netherlands: 'Dutch League', Scotland: 'Scottish League', Norway: 'Norwegian League', Serbia: 'Serbian League', USA: 'American League', Ireland: 'Irish League' };
+  FL.HOME = 'England';
+  /* What the countries of the invented world are called now. A career begun
+     before the real world is brought over with this (the saves). */
+  FL.ONCE = { Merrow: 'England', Castravia: 'Spain', Tavaro: 'Italy', Lirien: 'France', Ostrel: 'Germany', Drennow: 'Serbia', Haldmark: 'Norway', Kassandu: 'Nigeria' };
+
+  /* What the first forty-four were called in the invented world. A career of
+     then is told what its club is called now (the saves), and a practice
+     side is still made from the old name, so that it is the same eleven. */
+  var WAS = 'Wexmoor City|Ravensholt|Stavering United|Thornmoor Albion|Norbeck Steel|Pellam Dock|Brackwell Forge|Harrowick|Corrin Vale|Morrowfield|Ostmere Town|Quenholt Rovers|Zelland Port|Lindhollow|Grisholt County|Dunsmere|Eskmarsh|Invergarth|Umberholm|Farnlow Athletic|Hexley Park|Tarnwold|Yarrowby|Cawder Mills|Kestrow|Lunder Bay|Fennick Wharf|Glaston Hythe|Saltersby|Ivorstead|Jastholm|Orsley Common|Sporta Montaro|Union Calvera|Arda Montrevi|Vellano|Stade Morlieu|AS Corvenne|Kesselheim 04|Volten Rhode|Slavna Krovec|Torvo Belgrin|Skarnvik|Frostheim'.split('|');
 
   /* Keeper and change shirts are picked to stand apart from the home shirt. */
   var KEEPER = ['#58b56a', '#d86a9c', '#7fd0d8', '#f08c3a', '#e8e04a', '#a58be0'];
@@ -68,7 +165,7 @@
     return Math.sqrt(light * light * 2.2 + (dr * dr + dg * dg + db * db) * 0.22);
   }
   function body(k) {
-    if (k.style === 'plain' || k.style === 'sash') return k.shirt;
+    if (k.style === 'plain' || k.style === 'sash' || k.style === 'band') return k.shirt;
     var a = rgb(k.shirt), b = rgb(k.alt), h = '#';
     for (var i = 0; i < 3; i++) h += ('0' + Math.round((a[i] + b[i]) / 2).toString(16)).slice(-2);
     return h;
@@ -97,7 +194,7 @@
     var q = line.split('|'), kit = kitOf(q[6], q[7], q[8], q[9], q[10]), more = FL.spares(kit, i);
     return {
       id: i, name: q[0], short: q[1], nick: q[2], ground: q[3], level: +q[4], formation: q[5], kit: kit, change: more.change, keeper: more.keeper,
-      badge: q[11], rival: abroad ? '' : q[12], nation: abroad ? q[12] : 'Merrow', style: q[13], division: abroad ? -1 : i < 12 ? 0 : i < 22 ? 1 : 2
+      badge: q[11], rival: abroad ? '' : q[12], nation: abroad ? q[12] : FL.HOME, style: q[13], division: abroad ? -1 : i < 12 ? 0 : i < 22 ? 1 : 2, was: WAS[i] || ''
     };
   }
   FL.CLUBS = HOME.map(function (l, i) { return build(l, i, false); }).concat(AWAY.map(function (l, i) { return build(l, i + 32, true); }));

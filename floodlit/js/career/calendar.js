@@ -8,8 +8,8 @@
   var FL = root.FL = root.FL || {};
   var C = FL.Calendar = {}, W = FL.World;
 
-  C.COMPS = { L0: 'Beacon League First Division', L1: 'Beacon League Second Division', L2: 'Beacon League Third Division', CUP: 'Copper Cup', MER: 'Meridian Cup', FR: 'Friendly' };
-  C.SHORT = { L0: 'First Division', L1: 'Second Division', L2: 'Third Division', CUP: 'Copper Cup', MER: 'Meridian Cup', FR: 'Friendly' };
+  C.COMPS = { L0: 'English First Division', L1: 'English Second Division', L2: 'English Third Division', CUP: 'English Cup', MER: 'European Cup', FR: 'Friendly' };
+  C.SHORT = { L0: 'First Division', L1: 'Second Division', L2: 'Third Division', CUP: 'English Cup', MER: 'European Cup', FR: 'Friendly' };
 
   /* ---------- The shape of a season, in days from 1 July ---------- */
 
@@ -54,7 +54,7 @@
      from the next 1 July. */
   C.size = function (w, div) { var n = 0; w.clubs.forEach(function (c) { if (c.div === div) n++; }); return n; };
   C.divs = function (w) { return C.size(w, 2) ? [0, 1, 2] : [0, 1]; };
-  /* What the places are worth: the Meridian Cup, a way up, a way down. old:
+  /* What the places are worth: the European Cup, a way up, a way down. old:
      the season in which two divisions become three. */
   C.stakes = function (w, div, old) {
     if (old === undefined) old = C.divs(w).length < 3;
@@ -63,7 +63,7 @@
   /* The same in words, for under a table. */
   C.fate = function (w, div) {
     var z = C.stakes(w, div), n = z.old ? ['six', 'ten'][div] : 'two';
-    return (z.cup ? 'The top four play in next season\u2019s Meridian Cup. ' : '') + (z.up ? 'The top two go up. ' : '') + (z.down ? 'The bottom ' + n + ' go down' + (z.old && div ? ' into the new Third Division' : '') + '.' : '');
+    return (z.cup ? 'The top four play in next season\u2019s European Cup. ' : '') + (z.up ? 'The top two go up. ' : '') + (z.down ? 'The bottom ' + n + ' go down' + (z.old && div ? ' into the new Third Division' : '') + '.' : '');
   };
   /* Who goes where on 1 July: [{ c, from, to }]. */
   C.moves = function (w) {
@@ -128,6 +128,18 @@
   }
 
   /* ---------- Tables ---------- */
+
+  /* A league abroad as it stands: its clubs, the best placed first. Before a
+     ball is kicked they stand in order of their names in the game. */
+  C.away = function (w, nation) {
+    var t = w.away || {};
+    return w.clubs.filter(function (c) { return c.div < 0 && FL.CLUBS[c.id].nation === nation; }).map(function (c) { var q = t[c.id] || [0, 0, 0, 0, 0]; return { c: c.id, p: q[0] + q[1] + q[2], w: q[0], d: q[1], l: q[2], f: q[3], a: q[4], pts: q[0] * 3 + q[1], rep: c.rep }; })
+      .sort(function (a, b) { return b.pts - a.pts || (b.f - b.a) - (a.f - a.a) || b.f - a.f || b.rep - a.rep || a.c - b.c; });
+  };
+  /* Where a club abroad stands in its league, from 1, or 0 before it has played. */
+  C.awayPlace = function (w, c) { var l = C.away(w, FL.CLUBS[c].nation), i; for (i = 0; i < l.length; i++) if (l[i].c === c) return l[i].p ? i + 1 : 0; return 0; };
+  /* The countries with a league, England first. */
+  C.lands = function () { return Object.keys(FL.LEAGUES); };
 
   C.table = function (w, comp, group) {
     var by = {}, rows = [], ids = comp === 'MER' ? w.mer.g[group] : w.clubs.filter(function (c) { return 'L' + c.div === comp; }).map(function (c) { return c.id; });
