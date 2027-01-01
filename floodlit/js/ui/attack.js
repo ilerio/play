@@ -204,12 +204,18 @@
     if (this.guess && i === this.guessAt) m.guess = this.guess;
     m.step([this.frames[i] || NONE, null]);
   };
+  /* How long until the next kick you asked for, among the frames still to be
+     shown. The picture may know what is coming: his leg goes back for it. */
+  K.due = function (i) {
+    for (var k = 0, c; k < 9; k++) if ((c = this.frames[i + k]) && c.kick) return k * DT;
+    return 9;
+  };
   K.replay = function (dt) {
     var m = this.m2, left = (this.endAt - this.i) * DT, pace = left > 1.5 ? 0.75 : left > 0.75 ? 0.5 : left > -0.35 ? 0.28 : 0.6, n = 0, ev;
     this.after += dt;
     this.acc += dt * pace;
     while (this.acc >= DT && n++ < 6) {
-      this.again(m, this.i++); this.acc -= DT; this.r.step(m);
+      this.again(m, this.i++); this.acc -= DT; if (this.r.motion) this.r.motion.due = this.due(this.i); this.r.step(m);
       if (FL.Sound) FL.Sound.watch(m, true);
       if (m.events.length) { ev = m.events.splice(0); this.r.events(m, ev.filter(function (e) { return e.type !== 'cut'; })); if (FL.Sound) FL.Sound.events(m, ev, true); }
     }

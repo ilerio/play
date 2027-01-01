@@ -343,6 +343,17 @@
     return { y: y - s * pull, side: clamp(side - dir * s * 2 * pull / (d * T), -K.spin, K.spin) };
   };
 
+  /* A man who can pass gives less away, and his ball is past a defender
+     before there is a foot in the way. For a ball along the ground, the side
+     you play against is slower to read where it is going than it is with
+     anybody else's, by late seconds on top of what their level takes anyway
+     (AI.unread), and a man it goes past cuts it out less often, by foot off
+     his chance (M.contacts in engine.js). Nothing of either up to a passing
+     of 55 (from), all of it from 90 (full). Who is taken in: fooled, in
+     AI.LEVEL. */
+  A.FEINT = { from: 0.385, full: 0.923, late: 0.12, foot: 0.25 };
+  A.disguise = function (p) { return clamp((p.n.passing - A.FEINT.from) / (A.FEINT.full - A.FEINT.from), 0, 1); };
+
   /* Work out an aimed kick. aim holds where it should go:
        goal { y, z }   a spot in the goalmouth
        power           0 to 1, how hard to shoot; left out, about 0.4

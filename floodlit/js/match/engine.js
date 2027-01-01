@@ -561,7 +561,7 @@
     if (foe && !c && this.kickT < 2.5 && !high) {
       if (this.kind === 'shot' && rel > 14) { this.deflect(p, r2(this.rng)); return; }
       if (rel > 11) {
-        var roll = this.rng.next(), cut = 0.30 + 0.42 * p.n.positioning - (rel - 11) * 0.018 + AI.LEVEL[this.teams[p.team].level].read;
+        var L = AI.LEVEL[this.teams[p.team].level], roll = this.rng.next(), cut = 0.30 + 0.42 * p.n.positioning - (rel - 11) * 0.018 + L.read - (this.kind === 'pass' ? A.FEINT.foot * L.fooled * A.disguise(this.kicker) : 0);
         if (roll > cut + 0.25) { p.touchCd = 0.35; return; }
         if (roll > cut) { this.deflect(p, 0.45); return; }
       }

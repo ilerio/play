@@ -9,11 +9,13 @@
   /* Difficulty changes how quickly and how well the AI thinks. It never
      touches speed, stamina or attributes. */
   AI.LEVEL = [
-    { think: 0.85, react: 0.90, noise: 0.52, tackle: 0.05, pressGap: 7.0, gk: 0.23, loose: 1.3, read: -0.14, see: 0.48 },
-    { think: 0.52, react: 0.46, noise: 0.25, tackle: 0.36, pressGap: 3.1, gk: 0.06, loose: 0.5, read: -0.05, see: 0.27 },
-    { think: 0.20, react: 0.10, noise: 0.05, tackle: 0.95, pressGap: 1.1, gk: -0.05, loose: 0, read: 0.10, see: 0.20 },
-    // nobody's opponent: your own team-mates, and two computer sides
-    { think: 0.36, react: 0.26, noise: 0.13, tackle: 0.50, pressGap: 2.3, gk: 0.02, loose: 0.1, read: 0, see: 0.24 }
+    { think: 0.85, react: 0.90, noise: 0.52, tackle: 0.05, pressGap: 7.0, gk: 0.23, loose: 1.3, read: -0.14, see: 0.48, fooled: 1 },
+    { think: 0.52, react: 0.46, noise: 0.25, tackle: 0.36, pressGap: 3.1, gk: 0.06, loose: 0.5, read: -0.05, see: 0.27, fooled: 1 },
+    { think: 0.20, react: 0.10, noise: 0.05, tackle: 0.95, pressGap: 1.1, gk: -0.08, loose: 0, read: 0.10, see: 0.20, fooled: 1 },
+    // nobody's opponent: your own team-mates, and two computer sides. A good passer's ball does not
+    // take them in (fooled, see A.FEINT): that is for the side you play against, and the wide view,
+    // where the computer plays both sides and your tactics are to be seen, goes on as it did
+    { think: 0.36, react: 0.26, noise: 0.13, tackle: 0.50, pressGap: 2.3, gk: 0.02, loose: 0.1, read: 0, see: 0.24, fooled: 0 }
   ];
 
   var THINK = 0.1;      // seconds between a team's thoughts
@@ -22,10 +24,12 @@
 
   /* Nobody sets off for a pass the instant it is struck: the other side has
      to see where it is going first. Weaker sides take longer over it, and
-     men who read the game well are quicker. Seconds still to go. */
+     men who read the game well are quicker. A good passer's ball along the
+     ground takes them longer still (A.disguise). Seconds still to go. */
   AI.unread = function (m, p) {
     if (!m.kicker || m.kicker.team === p.team || (m.kind !== 'pass' && m.kind !== 'lob')) return 0;
-    return Math.max(0, AI.LEVEL[m.teams[p.team].level].see * (1.2 - 0.4 * p.n.positioning) - m.kickT);
+    var L = AI.LEVEL[m.teams[p.team].level];
+    return Math.max(0, L.see * (1.2 - 0.4 * p.n.positioning) + (m.kind === 'pass' ? A.FEINT.late * L.fooled * A.disguise(m.kicker) : 0) - m.kickT);
   };
 
   /* In front of either goal a high ball is there to be headed. Anywhere else

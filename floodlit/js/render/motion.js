@@ -13,6 +13,8 @@
   // speeds at which each gait gives way to the next, in metres a second
   var UP = { walk: 2.2, jog: 4.4, run: 7.0, sprint: 99 }, NEXT = { walk: 'jog', jog: 'run', run: 'sprint' }, PREV = { sprint: 'run', run: 'jog', jog: 'walk' };
   var SLACK = 0.35;
+  var STAND = 1.0;      // metres a second: slower than this he is standing over the ball, not running with it
+  var BACK = 0.12;      // seconds before a kick that is known to be coming that the leg goes back
 
   function Motion(m) {
     this.notes = m.players.map(function (p) {
@@ -34,8 +36,11 @@
 
   Motion.prototype.of = function (p) { return this.notes[p.id]; };
 
+  /* due: seconds until the kick you asked for, where that is known, which is
+     when an attack is shown again (ui/attack.js). Otherwise nobody can tell. */
   Motion.prototype.step = function (m) {
-    for (var i = 0; i < m.players.length; i++) one(m, m.players[i], this.notes[i]);
+    var due = this.due === undefined ? 9 : this.due;
+    for (var i = 0; i < m.players.length; i++) one(m, m.players[i], this.notes[i], due);
   };
 
   function sideOf(p, x, y, a) { return (y - p.y) * Math.cos(a) - (x - p.x) * Math.sin(a); }
@@ -136,7 +141,7 @@
     }
   }
 
-  function one(m, p, s) {
+  function one(m, p, s, due) {
     var dx = p.x - s.x, dy = p.y - s.y, gone = len(dx, dy), speed = len(p.vx, p.vy);
     s.x = p.x; s.y = p.y; s.was = s.phase; s.dirT += DT; s.gaitT += DT;
     s.hot = Math.max(speed, s.hot - 14 * DT);
@@ -156,8 +161,12 @@
     s.thrown = p.throwT;
     // drawing the leg back, either while you aim or for a ball on its way
     var near = struck || p.st !== 'move' ? 9 : soon(m, p), ready = near < 0.20;
-    // (on the run as well: the match hardly moves while you aim)
-    s.wound = !struck && !p.hands && aiming(m, p);
+    // Standing, he holds it back for as long as you aim. On the run he keeps running: the match
+    // hardly moves while you aim, and a man who slid along for seconds with one leg in the air
+    // looked wrong. Shown again, the kick is known to be coming, and the leg goes back just before it
+    var still = speed < STAND + (s.wound && !s.late ? 0.6 : 0);
+    s.wound = !struck && !p.hands && aiming(m, p) && (still || due < BACK);
+    s.late = s.wound && !still;       // on the run, and only because the kick is about to come
     if (ready || s.wound) {
       // he turns to where you aim as the leg goes back
       var q = stance(p, s, m.ball.x, m.ball.y, s.wound ? aimed(m, p, s) : s.body, s.wound && !!m.teams[p.team].human.aim.goal);
@@ -274,7 +283,8 @@
       case 'move':
         if (m.holder === p || p.hands || p.throwT < 0.26) return null;
         if (s.act) return stood(s.act.a, at(K.KICK, p.kickT), K.KICKS, s, p.x - s.act.x, p.y - s.act.y);
-        if (s.wound) return pic('wind' + s.foot, clamp(Math.floor(m.teams[p.team].human.aimT / 0.035), 0, 2), s.to);
+        // back it goes as you begin to aim, or, where the kick is known to be coming, in time for that
+        if (s.wound) return pic('wind' + s.foot, s.late ? 2 - Math.min(2, Math.floor(this.due / (BACK / 3))) : clamp(Math.floor(m.teams[p.team].human.aimT / 0.035), 0, 2), s.to);
         if (s.load) { u = stood('load' + s.foot, 0, 1, s, p.x - s.tx, p.y - s.ty); u.near = s.near; return u; }
         if (s.land > 0 && len(p.vx, p.vy) < 3) return head('land', s.dir);
     }
