@@ -15,6 +15,13 @@
   /* ---------- Small things shared by every screen ---------- */
 
   O.own = function (p) { return W.owner(p) === O.w.you.club; };
+  /* A line for a man of an age to give up the game: how likely he is to when
+     this season ends, as far as you know him (P.retires). Nothing for anybody
+     younger. */
+  O.retires = function (p) {
+    var w = O.w, q = M.rated(w, p, true), ch = P.retires(w, p, undefined, O.own(p) ? p.r : (q[0] + q[1]) / 2);
+    return ch > 0 ? el('p.lampy.retires', ch >= 1 ? 'Will retire when the season ends.' : 'May retire when the season ends: ' + Math.round(ch * 100) + '% likely.') : null;
+  };
   O.open = function (fn) { return function (e) { if (e) e.stopPropagation(); fn(); }; };
   O.man = function (p, text) { return el('button.link', { onclick: O.open(function () { O.player(p.id); }), 'data-key': 'p' + p.id }, text || W.full(p)); };
   O.team = function (c, short) { if (c < 0) return el('span.dim', 'No club'); var q = W.club(O.w, c); return el('button.link.club' + (c === O.w.you.club ? '.mine' : ''), { onclick: O.open(function () { O.club(c); }), 'data-key': 'c' + c }, FL.crest(q, 20), el('span', short ? q.short : q.name)); };

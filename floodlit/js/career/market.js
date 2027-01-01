@@ -233,16 +233,34 @@
       else { d.st = 'no'; return { t: buyer + ' walk away.' }; }
     }
     if (W.squad(w, you).length <= M.MIN) return { t: 'You cannot let anybody go with only ' + M.MIN + ' men.' };
-    if (d.loan) { d.st = 'done'; M.lend(w, p, d.buy, d.share, d.fee); return { gone: 1, t: p.l + ' joins ' + buyer + ' for the rest of the season.' }; }
+    if (d.loan) { d.st = 'done'; M.lend(w, p, d.buy, d.share, d.fee); M.trim(w, d.buy); return { gone: 1, t: p.l + ' joins ' + buyer + ' for the rest of the season.' }; }
     if (!M.interest(w, p, d.buy).ok && !p.list) { d.st = 'no'; return { t: p.l + ' turns them down. He wants to stay.' }; }
     var t = M.wants(w, p, d.buy); d.st = 'done';
-    M.move(w, p, d.buy, { v: d.fee, now: d.now, yrs: d.yrs, on: 0 }, { wage: t.open, years: t.years, role: t.role });
+    M.move(w, p, d.buy, { v: d.fee, now: d.now, yrs: d.yrs, on: 0 }, { wage: t.open, years: t.years, role: t.role }); M.trim(w, d.buy);
     return { gone: 1, t: p.l + ' joins ' + buyer + ' for ' + M.cash(d.fee) + '.' };
   };
 
   /* ---------- Computer clubs ---------- */
 
   M.paid = function (w, c) { return FL.Money.wages(w, c); };
+
+  /* A full squad is not a shut door to one of your men. With M.CROWD men a
+     club can still take him if there is somebody it can do without: the
+     weakest man, not on loan, where it has more than it keeps (a young one
+     counts for more than he is yet). Yours comes in and he goes out (M.trim,
+     when you say yes). Without this, clubs filled up over a season or two and
+     then took nobody ever again, so a man put up for sale or loan drew no
+     offer at all. What the computer clubs buy by themselves is as it was:
+     with M.CROWD men they do not go shopping, or they would all keep getting
+     better at the cost of whoever plays a small club. */
+  M.CROWD = 26;
+  M.spare = function (w, cid) {
+    var count = {}, men = W.squad(w, cid), worth = function (p) { return p.r + (W.age(w, p) < 22 ? 6 : 0); };
+    men.forEach(function (p) { count[p.pos] = (count[p.pos] || 0) + 1; });
+    return men.filter(function (p) { return !p.loan && count[p.pos] > M.KEEP[p.pos]; }).sort(function (a, b) { return worth(a) - worth(b) || a.id - b.id; })[0] || null;
+  };
+  M.room = function (w, cid) { return W.squad(w, cid).length < M.CROWD || !!M.spare(w, cid); };
+  M.trim = function (w, cid) { var p, guard = 0; while (W.squad(w, cid).length > M.CROWD && guard++ < 6 && (p = M.spare(w, cid))) M.release(w, p); };
 
   /* Who is for sale, and who could do with a season elsewhere. */
   M.sort = function (w, c) {
@@ -261,7 +279,7 @@
   /* One club looks for one man. */
   M.shop = function (w, r, cid, hurry) {
     var c = w.clubs[cid], pos, best = null, gap = 1.2 + (hurry ? -1 : 0), bpos = '', short = false, room, floor, list = [], id, p, i, own, you = w.you.club, n, size = W.squad(w, cid).length;
-    if (size >= 26) return null;
+    if (size >= M.CROWD) return null;
     for (pos in M.KEEP) {
       var men = M.line(w, cid, pos), f = M.FIRST[pos], sum = 0; n = men.length;
       for (i = 0; i < f; i++) sum += men[i] ? men[i].r - (W.age(w, men[i]) > 32 ? 1.5 : 0) : c.rep - 14;
@@ -294,19 +312,34 @@
     return null;
   };
 
-  /* Ring round for one of your men. Clubs that could use him may bid, most of
-     them low. Returns how many are interested. */
-  M.hawk = function (w, p, loan) {
-    var r = W.rng(w), you = w.you.club, v = W.value(w, p), l = [], n = 0;
-    p.rang = w.day;
+  /* The clubs that would take one of your men today, to buy or to borrow:
+     { l: their ids, why: what stops the rest if there are none }. A club wants
+     a man who is near its own level and about as good as the last of its
+     first choices; to borrow, it must also be no bigger than you, since a
+     loan is for playing. why is 'good' when he is not good enough for any club
+     that could use him, and 'means' when some would have him but cannot: no
+     money, no wages to spare, no room, or he will not go. */
+  M.takers = function (w, p, loan) {
+    var you = w.you.club, v = W.value(w, p), l = [], liked = 0;
     w.clubs.forEach(function (c) {
-      if (c.id === you || W.squad(w, c.id).length >= 26) return;
-      var men = M.line(w, c.id, p.pos), last = men[Math.min(men.length, M.FIRST[p.pos]) - 1], t = M.wants(w, p, c.id);
-      if (loan ? p.r < c.rep - 7 || (last && last.r > p.r + 2) || c.rep > w.clubs[you].rep + 3 : p.r < c.rep - 5 || (last && last.r > p.r + 1.5) || c.fees < v * 0.6) return;
-      if (M.paid(w, c.id) + (loan ? p.wage * 0.5 : t.wage) > c.bill * 1.06 || !M.interest(w, p, c.id, loan).ok) return;
+      if (c.id === you) return;
+      var men = M.line(w, c.id, p.pos), last = men[Math.min(men.length, M.FIRST[p.pos]) - 1], t;
+      if (loan ? p.r < c.rep - 7 || (last && last.r > p.r + 2) || c.rep > w.clubs[you].rep + 3 : p.r < c.rep - 5 || (last && last.r > p.r + 1.5)) return;
+      liked++; t = M.wants(w, p, c.id);
+      if (!M.room(w, c.id) || (!loan && c.fees < v * 0.6) || M.paid(w, c.id) + (loan ? p.wage * 0.5 : t.wage) > c.bill * 1.06 || !M.interest(w, p, c.id, loan).ok) return;
       l.push(c.id);
     });
-    r.shuffle(l).slice(0, 3).forEach(function (c) { if (!r.chance(0.8)) return; var b = M.approach(w, r, c, p, loan).bid; if (!loan && !b.clause) b.fee = W.round(Math.min(w.clubs[c].fees, v * r.range(0.62, 1))); n++; });
+    return { l: l, why: l.length ? '' : liked ? 'means' : 'good' };
+  };
+
+  /* Ring round for one of your men. Up to three of the clubs that would take
+     him bid, most of them low, and if there is one at all, one does. Returns
+     how many. quiet is an enquiry nobody rang for: it does not count as your
+     call, so you can still ring round yourself. */
+  M.hawk = function (w, p, loan, quiet) {
+    var r = W.rng(w), v = W.value(w, p), n = 0;
+    if (quiet) p.peek = w.day; else p.rang = w.day;
+    r.shuffle(M.takers(w, p, loan).l).slice(0, 3).forEach(function (c, i) { if (i && !r.chance(0.8)) return; var b = M.approach(w, r, c, p, loan).bid; if (!loan && !b.clause) b.fee = W.round(Math.min(w.clubs[c].fees, v * r.range(0.62, 1))); n++; });
     return n;
   };
 
@@ -344,7 +377,7 @@
   M.trade = function (w) {
     var r = W.rng(w), out = { moves: [], bids: [] }, left = C.shuts(w), i, q, k = left === 0 ? 0.7 : left < 4 ? 0.34 : 0.15, order;
     // men you have put up for sale draw the odd enquiry by themselves
-    if (left >= 0 && w.you.club >= 0) W.squad(w, w.you.club).slice().forEach(function (p) { if (p.list && !p.loan && !M.live(w, p) && w.day - (p.rang || -99) > 6 && r.chance(0.05)) M.hawk(w, p, p.list === 2); });
+    if (left >= 0 && w.you.club >= 0) W.squad(w, w.you.club).slice().forEach(function (p) { if (p.list && !p.loan && !M.live(w, p) && w.day - Math.max(p.rang || -99, p.peek || -99) > 6 && r.chance(0.05)) M.hawk(w, p, p.list === 2, true); });
     if (left < 0) {
       // out of the window only free agents move, and only to fill gaps
       if (w.day % 7 === 2) w.clubs.forEach(function (c) { if (c.id !== w.you.club) M.fill(w, r, c.id, false); });

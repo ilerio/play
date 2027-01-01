@@ -286,17 +286,29 @@
 
   /* ---------- The end of the season ---------- */
 
+  /* The chance a man gives up the game on a 1 July. Nothing until he is past
+     33 on that day (36 for a keeper), then a fifth for each year past it, and
+     certain six years on. A fifth more if he is well short of his club's
+     level, and two fifths more with no club. day is the 1 July meant, the
+     next one if left out. r is the rating to judge him by, for somebody whose
+     own is not known to you. */
+  P.retires = function (w, p, day, r) {
+    var age = Math.floor(((day === undefined ? (W.season(w) + 1) * W.YEAR : day) - p.born) / W.YEAR), limit = p.pos === 'GK' ? 36 : 33, c = w.clubs[p.club];
+    if (p.kid || age <= limit) return 0;
+    return age >= limit + 6 ? 1 : Math.min(1, (age - limit) * 0.2 + (c && (r === undefined ? p.r : r) < c.rep - 7 ? 0.2 : 0) + (p.club < 0 ? 0.4 : 0));
+  };
+
   /* How far a player's own summer goes: retire, be let go, step up. Runs on
      1 July. Returns { retired, left } for your club, and everybody notable. */
   P.yearly = function (w) {
-    var r = W.rng(w), out = { retired: [], left: [], stars: [], kids: [] }, id, p, age, c, s = W.season(w) - 1, list = Object.keys(w.players);
+    var r = W.rng(w), out = { retired: [], left: [], stars: [], kids: [] }, id, p, age, c, s = W.season(w) - 1, list = Object.keys(w.players), go;
     list.forEach(function (id) {
       p = w.players[id];
       if (p.st.ap || p.club >= 0) { if (p.st.ap && !p.kid) p.hist.push([s, p.club, p.st.ap, p.st.go, p.st.as, Math.round(W.mean(p) * 100)]); p.st = W.blank(); }
       p.yel = 0; p.ban = 0; p.r0 = p.r;
       age = W.age(w, p); c = w.clubs[p.club];
-      var limit = p.pos === 'GK' ? 36 : 33;
-      if (!p.kid && age > limit && r.chance(age >= limit + 6 ? 1 : (age - limit) * 0.2 + (c && p.r < c.rep - 7 ? 0.2 : 0) + (p.club < 0 ? 0.4 : 0))) {
+      go = P.retires(w, p, w.day);
+      if (go > 0 && r.chance(go)) {
         if (p.club === w.you.club) out.retired.push(p); else if (p.r > 74 || p.hist.length > 12) out.stars.push(p);
         remember(w, p); delete w.players[p.id]; return;
       }
