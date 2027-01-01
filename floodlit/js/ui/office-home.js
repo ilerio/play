@@ -155,7 +155,10 @@
     c = a.k === 'result' && C.find(w, a.id); c = c ? (c.h === w.you.club ? c.a : c.h) : m.c;
     return c >= 0 && a.k !== 'start' ? el('button.pic', { 'aria-label': W.name(w, c), 'data-key': 'pic' + m.i, onclick: function () { O.club(c); } }, FL.crest(W.club(w, c), 44)) : null;
   }
-  function card(w, m, open) { return el('article.todo' + (open ? '.open' : '') + (m.must ? '.must' : ''), el('header', pic(w, m), el('div', el('strong', heading(w, m)), says(w, m))), answer(w, m)); }
+  /* Something that only tells you a thing, and wants no answer, can be put
+     away. It is still in the news. */
+  function away(m) { return el('button.away', { 'aria-label': 'Put this away', title: 'Put this away', 'data-key': 'away', onclick: function () { O.see.home.m = 0; m.read = 1; O.fresh(); UI.focus(O.node.querySelector('.go')); } }, '\u00d7'); }
+  function card(w, m, open) { return el('article.todo' + (open ? '.open' : '') + (m.must ? '.must' : ''), el('header', pic(w, m), el('div', open && !m.must && !live(w, m) ? away(m) : null, el('strong', heading(w, m)), says(w, m))), answer(w, m)); }
 
   O.versus = function (f, size, runs) {
     var w = O.w, one = function (c) { return el('button.side', { onclick: O.open(function () { O.club(c); }), 'data-key': 'side' + c }, FL.crest(W.club(w, c), size || 40), el('strong', W.name(w, c)), el('small.dim', O.where(c, true)), runs && w.clubs[c].run.length ? O.chips(O.runOf(c)) : null); };

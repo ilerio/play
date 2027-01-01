@@ -10,8 +10,7 @@
   var DEF = { club: 8, opp: 10, level: 0, replays: true, tips: true, pace: 1, assistant: false, sound: 60, drill: 'any', aim: 'pull', offside: true, zoom: 0, first: '', last: '' };
   FL.options = Object.assign({}, DEF);
   try { var kept = JSON.parse(localStorage.getItem('floodlit.options') || '{}'), k; for (k in DEF) if (typeof kept[k] === typeof DEF[k]) FL.options[k] = kept[k]; } catch (e) { /* storage may be blocked */ }
-  FL.keepOptions = function () { try { localStorage.setItem('floodlit.options', JSON.stringify(FL.options)); } catch (e) { /* not essential */ } FL.Hud.hints = FL.options.tips; if (FL.Sound) FL.Sound.volume(FL.options.sound / 100); };
-  FL.Hud.hints = FL.options.tips;
+  FL.keepOptions = function () { try { localStorage.setItem('floodlit.options', JSON.stringify(FL.options)); } catch (e) { /* not essential */ } if (FL.Sound) FL.Sound.volume(FL.options.sound / 100); };
 
   FL.LEVELS = [{ v: 0, t: 'Sunday', say: 'Defenders give you time.' }, { v: 1, t: 'Semi-pro', say: 'Quicker to close you down.' }, { v: 2, t: 'Top flight', say: 'They read you early.' }];
   FL.DRILLS = [['any', 'Anything'], ['build', 'Build-up'], ['wing', 'Down the wing'], ['counter', 'Counter-attack'], ['edge', 'Edge of the box'], ['through', 'Through on goal'], ['corner', 'Corner'], ['freekick', 'Free kick'], ['penalty', 'Penalty'], ['save', 'Save a penalty']];
@@ -177,7 +176,7 @@
       FL.Sound ? opt('sound', 'Sound', [0, 20, 40, 60, 80, 100].map(function (n) { return { v: n, t: n ? n + '%' : 'Off' }; })) : null,
       opt('aim', 'Aiming', [{ v: 'pull', t: 'Pull back', say: 'Draw back from where the ball should go, like a catapult.' }, { v: 'push', t: 'Push forward', say: 'Move towards where the ball should go.' }]),
       opt('offside', 'Offside', [{ v: true, t: 'On', say: 'A flag goes up over your men who are too far forward. From the next attack.' }, { v: false, t: 'Off', say: 'Your men can wait behind their defence. From the next attack.' }]),
-      opt('replays', 'Show goals again', onoff), opt('tips', 'Button prompts', onoff), opt('pace', 'Speed between attacks', [{ v: 0.7, t: 'Slow' }, { v: 1, t: 'Normal' }, { v: 1.6, t: 'Fast' }]),
+      opt('replays', 'Show goals again', onoff), opt('tips', 'Tips in practice', onoff), opt('pace', 'Speed between attacks', [{ v: 0.7, t: 'Slow' }, { v: 1, t: 'Normal' }, { v: 1.6, t: 'Fast' }]),
       opt('assistant', 'Changes in a match', [{ v: false, t: 'Mine', say: 'You decide who comes on.' }, { v: true, t: 'Assistant', say: 'He swaps tired men and chases the game. From the next match.' }])), el('div.actions', back()))), true);
   };
 
@@ -197,7 +196,7 @@
   P.start = function (same) {
     var o = FL.options, kinds = ['build', 'build', 'wing', 'wing', 'counter', 'edge', 'through', 'corner', 'freekick'], self = this, save = o.drill === 'save';
     if (!same) { this.seed++; this.kind = save ? 'penalty' : o.drill === 'any' ? kinds[Math.floor(Math.random() * kinds.length)] : o.drill; }
-    this.attack = new FL.Attack(this.app, { seed: this.seed, teams: save ? [this.opp, this.you] : [this.you, this.opp], level: o.level, type: this.kind, by: -1, human: !save, ground: this.ground, replay: o.replays, offside: o.offside, onOver: function (q) { self.n++; if (q.goal !== save) self.scored++; self.tally(); } });
+    this.attack = new FL.Attack(this.app, { seed: this.seed, teams: save ? [this.opp, this.you] : [this.you, this.opp], level: o.level, type: this.kind, by: -1, human: !save, learn: true, ground: this.ground, replay: o.replays, offside: o.offside, onOver: function (q) { self.n++; if (q.goal !== save) self.scored++; self.tally(); } });
     this.tally(); this.app.canvas.focus();
   };
   P.tally = function () { this.bar.querySelector('.tally').textContent = this.n ? (FL.options.drill === 'save' ? 'Kept out ' : 'Scored ') + this.scored + ' of ' + this.n : 'Practice'; };

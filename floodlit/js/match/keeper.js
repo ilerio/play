@@ -53,10 +53,11 @@
       return meetShot(m, p, th);
     }
 
-    /* 2. A loose ball or cross he can reach first. */
-    if (!m.carrier && m.phase === 'play' && m.passFrom !== p) {
+    /* 2. A loose ball or cross he can reach first. Not one that has gone out
+       of play, or will have by the time he gets there: he stays at home. */
+    if (!m.carrier && !m.restart && m.phase === 'play' && m.passFrom !== p) {
       var mineT = p.eta, opp = m.bestEta[1 - p.team], own = m.bestEtaOut[p.team];
-      var close = dist(p.ix, p.iy, gx, 0) < 17 && inBox(m, p, p.ix, p.iy);
+      var close = dist(p.ix, p.iy, gx, 0) < 17 && inBox(m, p, p.ix, p.iy) && p.ix * T.dir > -F.HL;
       var backpass = m.passTo === p;
       if (mineT < 3 && (backpass || (close && mineT < opp - (b.z > 1 ? 0.28 : 0.12) && mineT < own + 0.35))) {
         P.goTo(m, p, p.ix, p.iy, true);

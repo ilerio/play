@@ -17,7 +17,8 @@
 
   /* o: everything FL.Chance.create takes, plus ground (a painted stadium),
      onOver(result), note(result) for the small print under the banner,
-     replay (false to leave it out), names (men to point out at the start) */
+     replay (false to leave it out), names (men to point out at the start),
+     learn (practice: say what to press, unless that is turned off) */
   function Attack(app, o) {
     this.app = app; this.o = o; this.r = app.renderer; this.live = o.human !== false;
     if (!this.live && o.type === 'penalty') o.wait = 2.9;
@@ -76,7 +77,8 @@
     if (m.chance.over && !this.result) this.finish();
     extra = { arrows: true, clock: this.t, aim: this.live && !m.chance.over ? a.view(m) : null, run: this.live && !m.chance.over ? a.running(m) : null, slip: this.live && !m.chance.over && !a.on ? FL.Actions.slipMan(m, m.ctrl[0]) : null, names: m.restart || m.chance.over || (this.hold <= 0 && this.t - this.went > 1.6) ? null : this.names, dive: !this.live && !m.chance.over && m.restart && m.restart.type === 'penalty' ? this.guess || 0 : null, flags: this.live };
     if (extra.slip) this.slipAt = this.t;
-    FL.Hud.tip = this.tip(); this.thumb();
+    // in a match nothing tells you what to press: that is for practice
+    FL.Hud.hints = !!this.o.learn && FL.options.tips; FL.Hud.tip = this.tip(); this.thumb();
     this.r.draw(m, Math.min(1, this.acc / DT), dt, true, extra);
     if (!this.result) return false;
     if (this.slip < 50 && m.chance.overT < ENDS[m.chance.over][1]) return false;
