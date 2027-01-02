@@ -495,6 +495,8 @@
   /* ---------- Headers ---------- */
 
   A.headTop = function (p) { return 1.98 + p.z; };
+  /* How far he heads one clear, in metres. */
+  A.clearing = function (p) { return 13 + 9 * p.n.heading; };
 
   /* How well he goes up for a ball: how good he is in the air, how strong,
      whether he comes on to it, and how near he is. A defender has it in front
@@ -521,7 +523,7 @@
       A.strike(m, p, Ball.solve(b, gx, ty, tz, Math.max(0.12, dist(gx, ty, b.x, b.y) / h.power)), 0, 0, 'shot');
       A.noteShot(m, p);
     } else if (want === 'clear') {
-      var l = len(dx, dy) || 1, dd = 13 + 9 * skill;
+      var l = len(dx, dy) || 1, dd = A.clearing(p);
       A.strike(m, p, Ball.solve(b, b.x + dx / l * dd + r.gauss() * 2.5, b.y + dy / l * dd + r.gauss() * 2.5, 0, 1.15), 0, 0, 'lob');
     } else {
       var q = A.findTarget(m, p, dx, dy, 9, 2.5, 18), hx, hy;
@@ -549,7 +551,7 @@
   A.goOver = function (m, p, aim, at) {
     P.set(p, 'overhead'); p.touchCd = Math.min(p.touchCd, 0);
     // he leaps as high as it takes for his boot to be where the ball is
-    p.over = { aim: aim, at: at, face: Math.atan2(p.y - aim.goal.y * 0.5, p.x - m.teams[p.team].dir * F.HL), up: at && at.z !== undefined ? clamp(at.z + 0.06 - A.OVER_BOOT, A.OVER_UP[0], A.OVER_UP[1]) : 0 };
+    p.over = { aim: aim, id: m.kickId, at: at, face: Math.atan2(p.y - aim.goal.y * 0.5, p.x - m.teams[p.team].dir * F.HL), up: at && at.z !== undefined ? clamp(at.z + 0.06 - A.OVER_BOOT, A.OVER_UP[0], A.OVER_UP[1]) : 0 };
     m.emit('overhead', { p: p });
   };
 
@@ -575,6 +577,18 @@
   /* ---------- Control and dribbling ---------- */
 
   A.PAST = 0.4;         // metres ahead of him he wants it when he runs on with it
+  A.EASY = 0.6;         // metres from him: his foot is at it without reaching
+  A.STRETCH = 1.05;     // and the furthest your man can reach, who has to turn the moment he is told
+  A.SHORT = 0.75;       // the furthest anybody else does: he goes up to it
+  A.DRAG = 0.72;        // how much of his own pace the ball keeps while he checks and turns with it
+
+  /* Is it at his foot? One that is coming nearer is let come; one that is not
+     he can just reach. */
+  A.far = function (m, p) { return m.isHuman(p.team) && m.ctrl[p.team] === p ? A.STRETCH : A.SHORT; };
+  A.atFoot = function (m, p) {
+    var b = m.ball, rx = b.x - p.x, ry = b.y - p.y, d = len(rx, ry);
+    return d <= A.EASY || (d <= A.far(m, p) && len(rx + (b.vx - p.vx) * FL.DT, ry + (b.vy - p.vy) * FL.DT) > d - 0.01);
+  };
 
   /* Bring a loose or passed ball under control. A hard ball or a clumsy
      player leaves it running away from him. */
@@ -588,8 +602,10 @@
     // where he would kill it at his heels, run off and have to go back for it.
     var fwd = (b.x - p.x) * ox + (b.y - p.y) * oy, side = 0;
     if (!p.settle && fwd < A.PAST && m.isHuman(p.team) && m.ctrl[p.team] === p) { side = ((b.y - p.y) * ox - (b.x - p.x) * oy) * 1.5; push = Math.max(push, Math.max(0, p.vx * ox + p.vy * oy) * 0.8 + 1.7) + (A.PAST - fwd) * 3.4; }
-    b.vx = ox * push + oy * side + rvx * keep + r.gauss() * bad * 0.9;
-    b.vy = oy * push - ox * side + rvy * keep + r.gauss() * bad * 0.9;
+    // and it goes with him for as long as he is still going another way: he does not run off and leave it
+    var drag = A.DRAG * (1 - (sp > 1 ? clamp((p.vx * ox + p.vy * oy) / sp, 0, 1) : 0));
+    b.vx = (ox * push + oy * side) * (1 - drag) + p.vx * drag + rvx * keep + r.gauss() * bad * 0.9;
+    b.vy = (oy * push - ox * side) * (1 - drag) + p.vy * drag + rvy * keep + r.gauss() * bad * 0.9;
     b.vz = b.z > 0.25 ? -1.5 : (bad > 0.9 ? r.range(0.8, 2) : 0);
     b.side = b.top = 0;
     m.gain(p);
@@ -618,11 +634,7 @@
      when the player nudges it again, and how well. */
   A.dribble = function (m, p) {
     var b = m.ball, rx = b.x - p.x, ry = b.y - p.y, d = len(rx, ry), want = len(p.wx, p.wy);
-    if (p.touchCd > 0 || b.z > 0.7 || p.st !== 'move') return;
-    // he can stretch a little further to hook the ball into a new direction
-    var turning = want > 0.6 && Math.abs(FL.angDiff(Math.atan2(b.vy, b.vx), Math.atan2(p.ay, p.ax))) > 0.6;
-    // or to fetch one he has left behind him
-    if (d > (turning || (want > 0.6 && rx * p.ax + ry * p.ay < -0.2) ? 1.32 : 0.98)) return;
+    if (p.touchCd > 0 || b.z > 0.7 || p.st !== 'move' || !A.atFoot(m, p)) return;
     var dr = p.n.dribbling, r = m.rng;
     if (want < 0.6) {
       // stand on it: kill the ball just in front of the feet
@@ -667,7 +679,7 @@
     if (fwd < 0.2) u += (0.2 - fwd) * 3 * into;
     var a = Math.atan2(dy, dx) + r.gauss() * (0.02 + 0.09 * (1 - dr)) * (p.sprint ? 1.4 : 1);
     // checking back: he drags the ball round with him while he brakes
-    var drag = (1 - into) * 0.72;
+    var drag = (1 - into) * A.DRAG;
     b.vx = Math.cos(a) * u * (1 - drag) + p.vx * drag - lx * 3.5 * into; b.vy = Math.sin(a) * u * (1 - drag) + p.vy * drag - ly * 3.5 * into;
     if (p.sprint && heavy) b.vz = 0.8;
     p.touchCd = p.sprint ? 0.20 : 0.15;
@@ -677,19 +689,21 @@
   /* Turn a wanted direction into a run that also keeps up with the ball. */
   A.steerWithBall = function (m, p, dx, dy, sprint) {
     var b = m.ball, rx = b.x - p.x, ry = b.y - p.y, d = len(rx, ry), l = len(dx, dy);
+    // once he has knocked it on he runs until he is back on it: he does not slow up and leave it to somebody else
+    if (d > A.far(m, p) && (b.vx - p.vx) * rx + (b.vy - p.vy) * ry > 0) sprint = true;
     if (l < 0.15) {
-      if (d > 0.62) P.goTo(m, p, b.x + b.vx * 0.12, b.y + b.vy * 0.12, false); else P.stop(p);
+      if (d > 0.62) P.goTo(m, p, b.x + b.vx * 0.12, b.y + b.vy * 0.12, sprint && d > A.far(m, p)); else P.stop(p);
       return;
     }
     dx /= l; dy /= l; p.ax = dx; p.ay = dy;
     var fwd = rx * dx + ry * dy, lx = rx - dx * fwd, ly = ry - dy * fwd;
-    // one behind him, out of reach, he goes back for: half going on and half going back he would get nowhere
-    var mx = dx + lx * 0.9, my = dy + ly * 0.9, w = clamp((d - 0.95) / (fwd < -0.2 ? 0.3 : 0.7), 0, 1);
+    // one behind him he goes back for, right up to it: half going on and half going back he would get nowhere
+    var back = fwd < 0, mx = dx + lx * 0.9, my = dy + ly * 0.9, w = clamp((d - (back ? A.EASY : 0.95)) / (back ? 0.2 : 0.7), 0, 1);
     if (w > 0) {
       var cx = b.x + b.vx * 0.18 - p.x, cy = b.y + b.vy * 0.18 - p.y, cl = len(cx, cy) || 1;
       mx = FL.lerp(mx, cx / cl, w); my = FL.lerp(my, cy / cl, w);
     }
-    P.go(m, p, mx, my, sprint);
+    if (p.after === m.tick) P.go(m, p, mx, my, true, FL.Human.AFTER); else P.go(m, p, mx, my, sprint);
   };
 
   /* ---------- Slipping past a man ---------- */
@@ -760,13 +774,19 @@
     return true;
   };
 
+  /* Is his foot, so far out in front of him, still on its way to the ball? */
+  function nearing(p, b, out) {
+    var x = p.x + Math.cos(p.face) * out - b.x, y = p.y + Math.sin(p.face) * out - b.y, d = len(x, y);
+    return d > 0.3 && len(x + (p.vx - b.vx) * FL.DT, y + (p.vy - b.vy) * FL.DT) < d - 0.01;
+  }
+
   /* Contact tests for players part-way through a tackle or slide. */
   A.resolveTackle = function (m, p) {
     var b = m.ball, c = m.carrier, r = m.rng, fx = Math.cos(p.face), fy = Math.sin(p.face);
     if (m.holder) return;
     if (p.st === 'tackle') {
       if (p.tried || p.stT < 0.03 || p.stT > 0.22 || b.z > 0.8) return;
-      if (dist(p.x + fx * 0.65, p.y + fy * 0.65, b.x, b.y) > 0.78) return;
+      if (dist(p.x + fx * 0.65, p.y + fy * 0.65, b.x, b.y) > 0.78 || (p.stT < 0.2 && nearing(p, b, 0.65))) return;
       p.tried = true;
       var win = 1, behind = false;
       if (c && c.team !== p.team) {
@@ -790,7 +810,7 @@
         m.foul(p, c, behind ? 0.24 : 0.10);
       }
     } else if (p.st === 'slide' && p.stT < 0.46) {
-      if (!p.tackled && b.z < 0.6 && dist(p.x + fx * 0.75, p.y + fy * 0.75, b.x, b.y) < 0.72) {
+      if (!p.tackled && b.z < 0.6 && dist(p.x + fx * 0.75, p.y + fy * 0.75, b.x, b.y) < 0.72 && !(p.stT < 0.43 && nearing(p, b, 0.75))) {
         p.tackled = true;
         var a = p.face + r.gauss() * 0.3, sp = 6 + 4 * r.next();
         if (c && c.team !== p.team) { m.stats[p.team].tackles++; c.touchCd = 0.4; }

@@ -120,6 +120,9 @@
     p.vx += tx * on - ty * side; p.vy += ty * on + tx * side;
   }
 
+  /* How high he is, so long after he went up for a header. */
+  P.rise = function (p, t) { var u = t / P.DUR.header; return u < 1 ? (0.36 + 0.28 * p.n.heading) * 4 * u * (1 - u) : 0; };
+
   P.update = function (m, p, dt) {
     p.px = p.x; p.py = p.y; p.pz = p.z;
     if (p.out) return;
@@ -162,14 +165,12 @@
         slowDown(p, 9, dt);
         if (p.stT >= P.DUR.fall) P.set(p, 'getup');
         break;
-      case 'header': {
+      case 'header':
         // a small jump; running momentum carries through it
-        var h = 0.36 + 0.28 * p.n.heading, u = p.stT / P.DUR.header;
-        p.z = u < 1 ? h * 4 * u * (1 - u) : 0;
+        p.z = P.rise(p, p.stT);
         slowDown(p, 2, dt);
-        if (u >= 1) { p.z = 0; P.set(p, 'move'); }
+        if (p.stT >= P.DUR.header) P.set(p, 'move');
         break;
-      }
       case 'overhead': {
         // he turns his back on goal as he goes up, and comes down on it
         var o = P.OVER, w0 = (p.stT - o[0]) / o[1];

@@ -29,8 +29,6 @@
 
   /* ---------- Which picture? ---------- */
 
-  // the picture in which the head meets the ball, for each way he can face
-  var HIT = [5, 4, 5, 5, 5, 4, 3, 4];
   /* A kick. In every picture of it he uses his right foot; for the left it is
      seen in a mirror. 1 to 3 draw the leg back, 4 brings it down, 5 meets the
      ball, 6 to 8 follow it up and across him, 9 to 11 put the foot down again.
@@ -41,7 +39,11 @@
   var LOAD = { t: [0.05, 0.13], f: [4, 3, 1] };
   var MIRROR = [6, 5, 4, 3, 2, 1, 0, 7];
   var BRAKE = [2, 3, 3, 4, 4, 3];
-  var HEAD = { dip: 7, rise: 2, arch: -1, hit: 0, through: 0, down: 0, land: 6, flick: -1, nodBack: -1, nodHit: 0, nodOver: 0 };
+  /* A header: the picture for each part of it, for each way he can face. Seen
+     from behind, and from in front, some of them hide his head altogether.
+     Those are left out: the ball must not turn over a pair of shoulders. */
+  var HEAD = { dip: [7, 7, 7, 7, 7, 7, 7, 7], rise: [1, 2, 2, 1, 2, 2, 0, 0], arch: [7, 3, 3, 1, 3, 4, 7, 8], hit: [2, 5, 6, 5, 5, 6, 1, 5], through: [3, 4, 5, 6, 6, 7, 2, 6], down: [5, 6, 7, 7, 7, 8, 6, 7], land: [6, 6, 6, 6, 6, 6, 6, 6] };
+  HEAD.flick = HEAD.nodBack = HEAD.arch; HEAD.nodHit = HEAD.hit; HEAD.nodOver = HEAD.through;
 
   function since(times, t) { var i = 0; while (i < times.length && t >= times[i]) i++; return i; }
   function kick(m, i, d, left) { return [m, 'shot4', i, left ? MIRROR[d] : d, left]; }
@@ -98,7 +100,7 @@
       return gk ? ['k', 'ready', i === 1 ? 2 : 1, d] : ['o', 'tackle', i === 1 ? 2 : 6, d];
     }
     switch (a) {
-      case 'header': i = HEAD[K.HEAD[f]]; return ['o', 'header', i < 1 ? HIT[d] + i : i, d];
+      case 'header': return ['o', 'header', HEAD[K.HEAD[f]][d], d];
       case 'diveR': case 'diveL': {
         var th = d * Math.PI / 4, s = a === 'diveR' ? 1 : -1;
         return ['k', s * (1.5 * Math.cos(th) - 0.5 * Math.sin(th)) > 0 ? 'divedown' : 'diveup', 1 + since([0.04, 0.09, 0.18, 0.28, 0.40, 0.50, 0.62], t), d < 2 || d > 5 ? 0 : 4];
@@ -107,7 +109,8 @@
       case 'pivot': return gk ? ['k', 'ready', 1, d] : ['o', 'brake', f ? 6 : 4, d];
       case 'settle': return gk ? ['k', 'ready', 1, d] : ['o', 'brake', 7, d];
       case 'ready': return ['k', 'ready', f ? 6 : 3, d];
-      case 'hold': return gk ? ['k', 'hold', 4, d] : ['o', 'idle', 0, d];
+      // one along the ground he goes down for, and brings up to his chest
+      case 'hold': return !gk ? ['o', 'idle', 0, d] : q.low && p.st === 'grab' && t < 0.24 ? t < 0.09 ? ['k', 'ready', 2, d] : ['k', 'hold', t < 0.16 ? 1 : 2, d] : ['k', 'hold', 4, d];
       case 'throwIn': return ['o', 'throwin', f ? 8 : 4, d];
       case 'celebrate': return ['o', 'celebrate', [2, 3, 4, 6][f], d];
       case 'cheer': return ['o', 'celebrate', f ? 4 : 8, d];
@@ -165,6 +168,16 @@
     }
     return out;
   }
+
+  /* Where his gloves are in a picture: how far across from his feet and how
+     far down, in world pixels. Nothing if they are not to be seen. */
+  var gloves = {};
+  F.gloves = function (k) {
+    var id = k.join(), clip = FL.ART.clips[k[0]][k[1]][k[3]], r = clip[Math.min(k[2], clip.length - 1)], n = 0, u = 0, v = 0, x, y;
+    if (gloves[id] !== undefined) return gloves[id];
+    for (y = 0; y < r[3]; y++) for (x = 0; x < r[2]; x++) if (sheet[(r[1] + y) * FL.ART.w + r[0] + x] >= GLOVES) { u += x + 0.5; v += y + 0.5; n++; }
+    return (gloves[id] = n > 12 ? [(u / n + r[4]) / (k[4] ? -2 : 2), (v / n + r[5]) / 2] : null);
+  };
 
   /* A picture for a look, as { img, ox, oy } from his feet, in its own dots. */
   F.draw = function (look, k) {

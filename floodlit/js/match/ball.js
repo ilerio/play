@@ -53,7 +53,8 @@
   /* Advance the ball by dt. Returns the impact speed if it bounced, else 0. */
   Ball.step = function (b, dt) {
     var hit = 0, vh = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-    if (b.z > 0.001 || b.vz > 0) {
+    // in the air, or coming down on to the grass: one that had got to within a hair of it used to lie down dead
+    if (b.z > 0 || b.vz) {
       fly(b, dt);
       if (b.z <= 0 && b.vz < 0) {
         b.z = 0;

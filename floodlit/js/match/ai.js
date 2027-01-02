@@ -539,8 +539,8 @@
       // the wall jumps, or most of it does
       if (p.wall && m.kickT < 0.1) { p.wall = false; if (m.kind === 'shot' && r2(m)) A.jump(p); }
       if (c && c.team !== p.team && T.cover === p && dist(p.x, p.y, m.ball.x, m.ball.y) < 1.9) { challenge(m, p, c); }
-      // his man is not the only one who goes up for a high ball
-      if (!c && p.job === 'mark' && m.ball.z > 1.3) AI.jumpIfNeeded(m, p);
+      // his man is not the only one who goes up for a high ball: so does anybody it is about to pass over
+      if (!c && m.ball.z > 1.3) AI.jumpIfNeeded(m, p, p.job !== 'mark');
     }
     follow(m, p);
   };
@@ -642,7 +642,7 @@
   };
 
   /* Leave the ground early enough to meet a high ball. */
-  AI.jumpIfNeeded = function (m, p) {
+  AI.jumpIfNeeded = function (m, p, aside) {
     var i = Math.round((0.2 + m.pathAge) / FL.Ball.PATH_DT), q = m.path[i];
     if (p.st !== 'move' || !q || m.carrier) return;
     var over = AI.overhead(m, p);
@@ -653,7 +653,7 @@
     }
     // told nothing he lets it come down to him, unless somebody is there to take it off his head
     if (AI.untold(m, p) && A.nearestOpp(m, p, q.x, q.y) > 2.6) return;
-    if (q.z > 1.75 && q.z < 2.62 && m.ball.z > 1.3 && dist(q.x, q.y, p.x + p.vx * 0.2, p.y + p.vy * 0.2) < 0.95) A.jump(p);
+    if (q.z > 1.75 && q.z < (aside ? 2.45 : 2.62) && m.ball.z > 1.3 && dist(q.x, q.y, p.x + p.vx * 0.2, p.y + p.vy * 0.2) < (aside ? 0.75 : 0.95)) A.jump(p);
   };
 
   function nearestMan(m, p) {
@@ -699,8 +699,8 @@
     p.thinkT -= FL.DT;
     if (p.thinkT <= 0) { p.thinkT = lv.think * m.rng.range(0.7, 1.3); decide(m, p, lv); if (m.carrier !== p) return; }
     if (p.plan) {
-      // chosen kick waits until the ball is within reach
-      if (A.canKick(m, p)) { var plan = p.plan; p.plan = null; if (plan()) return; }
+      // chosen kick waits until the ball is at his foot
+      if (A.canKick(m, p) && (m.holder === p || A.atFoot(m, p))) { var plan = p.plan; p.plan = null; if (plan()) return; }
     }
     A.steerWithBall(m, p, p.dx || T.dir, p.dy || 0, p.dash && p.energy > 0.1);
   };
@@ -814,11 +814,28 @@
   }
   AI.crossTo = crossTo;
 
+  /* Which way to head one clear: up the pitch or out to the side, to where none
+     of the other side is waiting for it. Weaker sides do not see so well who is. */
+  AI.CLEAR = { wide: 1.25, ways: 11, see: 9, mate: 0.35, up: 2, far: 13 };
+  function clearing(m, p) {
+    var C = AI.CLEAR, T = m.teams[p.team], us = T.players, them = m.teams[1 - p.team].players, far = A.clearing(p), lv = AI.LEVEL[T.level], best = null, bs = -1e9, k, i, a, x, y, s, near, mate;
+    for (k = 0; k < C.ways; k++) {
+      a = (k / (C.ways - 1) * 2 - 1) * C.wide; x = m.ball.x + T.dir * Math.cos(a) * far; y = m.ball.y + Math.sin(a) * far; near = mate = C.far;
+      for (i = 1; i < 11; i++) {
+        if (!them[i].out) near = Math.min(near, dist(them[i].x + them[i].vx * 0.4, them[i].y + them[i].vy * 0.4, x, y));
+        if (us[i] !== p && !us[i].out) mate = Math.min(mate, dist(us[i].x + us[i].vx * 0.4, us[i].y + us[i].vy * 0.4, x, y));
+      }
+      s = near - C.mate * mate + C.up * Math.cos(a) + m.rng.gauss() * lv.noise * C.see;
+      if (s > bs) { bs = s; best = a; }
+    }
+    return { want: 'clear', dx: T.dir * Math.cos(best), dy: Math.sin(best) };
+  }
+
   /* What to do with a header when nobody human is asking. */
   AI.headerChoice = function (m, p) {
     var T = m.teams[p.team], dir = T.dir, u = p.x * dir, dg = dist(p.x, p.y, dir * F.HL, 0);
     if (dg < 13.5 && Math.abs(p.y) < 12) return { want: 'shoot', dx: dir * (F.HL - u), dy: m.rng.range(-3, 3) - p.y };
-    if (u < -22) return { want: 'clear', dx: dir, dy: FL.sign(p.y) * 0.7 };
+    if (u < -22) return clearing(m, p);
     return { want: 'pass', dx: dir, dy: m.rng.range(-0.8, 0.8) };
   };
 

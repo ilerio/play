@@ -489,8 +489,11 @@
 
   /* ---------- Players meeting the ball ---------- */
 
-  /* Is his boot up there, in an overhead kick? */
-  function boot(p) { return p.st === 'overhead' && p.stT > A.OVER_HIT[0] && p.stT < A.OVER_HIT[1]; }
+  /* Is his boot up there, in an overhead kick? He went up for one ball. If
+     somebody has got to it before him, it has to come to his boot by itself. */
+  function boot(m, p) {
+    return p.st === 'overhead' && p.stT > A.OVER_HIT[0] && p.stT < A.OVER_HIT[1] && (!p.over || p.over.id === m.kickId || Math.abs(m.ball.z + 0.16 - A.OVER_BOOT - p.z) < 0.35);
+  }
 
   /* A high ball with a man from each side under it: they go up together and
      one of them wins it, whoever was standing a few inches nearer. The other
@@ -500,8 +503,10 @@
     this.duel = this.kickId; this.above = null;
     for (i = 0; i < this.players.length; i++) {
       p = this.players[i];
-      if (p.out || p.touchCd > 0 || p === this.noTouch || this.isEarly(p) || (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(p))) continue;
+      if (p.out || p.touchCd > 0 || p === this.noTouch || this.isEarly(p) || (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(this, p))) continue;
       if ((p.gk && K.inBox(this, p, b.x, b.y)) || dist(p.x, p.y, b.x, b.y) > 1.7) continue;
+      // one who has not gone up for it does not win what is over his head
+      if (p.st === 'move' && b.z > A.headTop(p) + 0.1) continue;
       s = A.leap(this, p);
       if (s > best[p.team]) { best[p.team] = s; up[p.team] = p; }
     }
@@ -516,20 +521,37 @@
   };
 
   M.WALL = 0.3;         // metres further to either side that a Brick Wall gets in the way of a shot
+  M.FOOT = 0.5;         // metres from him: nearer than this the ball is at his foot
+  M.BROW = 0.35;        // and nearer than this to his forehead, at his head
+
+  /* The ball is his, but it has not got to his foot yet, or to his head: it
+     comes the rest of the way first. Played from as far off as he can reach it
+     turned in the grass a yard from him, as if nobody had touched it. */
+  M.coming = function (p, high) {
+    var b = this.ball, up = high && !AI.untold(this, p), x = b.x - p.x, y = b.y - p.y, z = up ? b.z - p.z - 1.72 : 0, d = Math.sqrt(x * x + y * y + z * z), nx = b.x + b.vx * DT, ny = b.y + b.vy * DT;
+    // not one that would be out by then, or in
+    if (d <= (up ? M.BROW : M.FOOT) || Math.abs(nx) > F.HL - 0.2 || Math.abs(ny) > F.HW - 0.2) return false;
+    nx -= p.x + p.vx * DT; ny -= p.y + p.vy * DT; if (up) z += b.vz * DT - (p.st === 'header' ? P.rise(p, p.stT + DT) - p.z : 0);
+    return Math.sqrt(nx * nx + ny * ny + z * z) < d - 0.01;
+  };
 
   M.contacts = function () {
-    var b = this.ball, c = this.carrier, best = null, bs = 9, i, p, d;
+    var b = this.ball, c = this.carrier, best = null, bs = 9, i, p, d, q = this.claim;
+    this.claim = null;
     if (this.holder) return;
     // an overhead kick that has won it waits until it is over him, where his boot is
     if ((p = this.overDue)) {
       if (p.st === 'overhead' && p.over && p.over.mine === this.kickId && !c) { if (A.overWaits(this, p)) return; this.overDue = null; this.found(p); this.noTouch = null; A.overhead(this, p); return; }
       this.overDue = null;
     }
-    var dc = c ? dist(c.x, c.y, b.x, b.y) : 0, sp = len(b.vx, b.vy), high = b.z >= 1.5;
-    for (i = 0; i < this.players.length; i++) {
+    var dc = c ? dist(c.x, c.y, b.x, b.y) : 0, high = b.z >= 1.5;
+    // one on its way to a man's foot is his, whoever else is near
+    if (q && (q.id !== this.kickId || q.of !== c || q.p.out || (q.p.st !== 'move' && q.p.st !== 'header'))) q = null;
+    if (q) { best = q.p; high = q.high; if (this.time - q.t < 0.2 && this.coming(best, high)) { this.claim = q; return; } }
+    else for (i = 0; i < this.players.length; i++) {
       p = this.players[i];
       if (p === c || p.touchCd > 0 || p === this.noTouch) continue;
-      if (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(p)) continue;
+      if (p.st !== 'move' && !(p.st === 'header' && p.stT < 0.38) && !boot(this, p)) continue;
       if (p.gk && K.inBox(this, p, b.x, b.y)) continue;     // hands, handled elsewhere
       // one who was offside leaves it alone, unless it was you who played it to him
       if (this.early && this.passTo !== p && !(this.isHuman(p.team) && this.ctrl[p.team] === p) && this.isEarly(p)) continue;
@@ -556,9 +578,10 @@
       if (s < bs) { bs = s; best = p; }
     }
     if (best && this.isEarly(best)) { this.offsideBy(best); return; }
-    if (best && high && !c && this.kind !== 'shot' && this.duel !== this.kickId) best = this.contest(best);
+    if (best && !q && high && !c && this.kind !== 'shot' && this.duel !== this.kickId) best = this.contest(best);
     if (!best) return;
     p = best;
+    if (!q && p.st !== 'overhead' && this.coming(p, high)) { this.claim = { p: p, id: this.kickId, of: c, high: high, t: this.time }; if (c) c.touchCd = Math.max(c.touchCd, 0.2); return; }
     if (p.st === 'overhead') { if (A.overWaits(this, p)) { p.over.mine = this.kickId; this.overDue = p; return; } this.found(p); this.noTouch = null; A.overhead(this, p); return; }
 
     var foe = this.kicker && this.kicker.team !== p.team, rel = Math.sqrt(Math.pow(b.vx - p.vx, 2) + Math.pow(b.vy - p.vy, 2) + b.vz * b.vz);
@@ -602,8 +625,11 @@
     return false;
   };
 
+  /* It comes off him: off the side of him that it is on, and the more squarely
+     it hits him the more it comes back. It never goes on through him. */
   M.deflect = function (p, keep) {
-    var b = this.ball, r = this.rng, sp = len(b.vx, b.vy), a = Math.atan2(b.vy, b.vx) + (r.chance(0.5) ? 1 : -1) * r.range(0.3, r.chance(0.6) ? 1.1 : 2.7), shot = this.shot;
+    var b = this.ball, r = this.rng, sp = len(b.vx, b.vy), side = (b.vx * (b.y - p.y) - b.vy * (b.x - p.x)) / (sp || 1), least = FL.lerp(1.3, 0.3, clamp(Math.abs(side) / 0.35, 0, 1));
+    var a = Math.atan2(b.vy, b.vx) + (side > 0 ? 1 : -1) * r.range(least, r.chance(0.6) ? least + 0.8 : 2.7), shot = this.shot;
     p.touchCd = 0.4;
     A.loose(this, p, Math.cos(a) * sp * keep, Math.sin(a) * sp * keep, r.range(0, 2.8));
     this.shot = shot;

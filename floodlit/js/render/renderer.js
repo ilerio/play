@@ -85,7 +85,7 @@
     });
     FL.Sprites.using(this.sets);
     this.motion = new FL.Motion(m);
-    this.told = null; this.shown = [];
+    this.told = null; this.shown = []; this.held = this.ballAt = null;
     this.cam.set = false; this.trail = []; this.puffs = []; this.cheer = 0; this.bulge.t = 9;
   };
 
@@ -96,7 +96,7 @@
   R.events = function (m, list) {
     for (var i = 0; i < list.length; i++) {
       var e = list[i], p = e.data && e.data.p;
-      if (e.type === 'cut') { this.wipe = 1; this.cam.set = false; this.trail = []; }
+      if (e.type === 'cut') { this.wipe = 1; this.cam.set = false; this.trail = []; this.ballAt = null; }
       else if (e.type === 'goal') { this.cheer = 5; this.bulge = { side: FL.sign(m.ball.x), t: 0 }; }
       else if (e.type === 'post' || e.type === 'parry') this.cheer = Math.max(this.cheer, 0.9);
       else if (e.type === 'slide' || e.type === 'trip') this.puff(p.x, p.y, 5);
@@ -271,7 +271,7 @@
         break;
       default: {
         var walk = this.motion.frame(p, alpha);
-        if (m.holder === p) a = 'hold';
+        if (m.holder === p) return { a: 'hold', f: 0, d: dir, ox: 0, oy: 0, low: s.low };
         else if (p.hands) a = 'throwIn';
         else if (p.throwT < 0.26) { a = 'throwIn'; f = 1; }
         else if (walk) return walk;
@@ -321,13 +321,15 @@
       var x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha), flat = p.st === 'fall' || p.st === 'slide' || (p.st === 'dive' && p.stT > 0.4) || (p.st === 'overhead' && p.stT > 0.2);
       // going up for a header he leans in at the ball; nodding one he stays down
       var lean = this.motion.of(p); x += lerp(lean.lx0, lean.lx, alpha); y += lerp(lean.ly0, lean.ly, alpha);
-      p.rx = x; p.ry = y; p.rz = lean.nod ? 0 : lerp(p.pz, p.z, alpha);
+      p.rx = x; p.ry = y; p.rz = lean.nod ? 0 : Math.max(0, lerp(p.pz, p.z, alpha) + lerp(lean.lz0, lean.lz, alpha));
       if (flat) continue;
       for (var k = 0; k < 4; k++) {
         var dx = x - lights[k][0], dy = y - lights[k][1], sh = this.shadow(Math.atan2(dy, dx), 1.0 + FL.len(dx, dy) * 0.012);
         this.stamp(sh, X(x, y), Y(x, y, 0));
       }
     }
+    if (m.holder) { var hold = this.inHands(m, m.holder); bx = hold[0]; by = hold[1]; bz = hold[2]; } else this.held = null;
+    this.ballAt = [bx, by, bz];
     c.globalAlpha = 0.34;
     for (i = 0; i < list.length; i++) {
       p = list[i];
@@ -428,6 +430,17 @@
     }
     s = this.sets[p.id].get(q.a, q.f, q.d);
     this.ctx.drawImage(s.img, this.X(x, y) + s.ox, this.Y(x, y, p.rz) + s.oy);
+  };
+
+  /* A ball the keeper has hold of is in his gloves, wherever they are in the
+     picture of him. It gets there in a blink from where he met it, and goes
+     with them as he moves: it does not jump. */
+  R.inHands = function (m, p) {
+    var k = FL.Figures && FL.Figures.ready && FL.Figures.pick(this.pose(m, p, this.alpha), p, this.shown[p.id]), g = k && FL.Figures.gloves(k), b = m.ball, h = this.held, was = this.ballAt, now = m.time + this.alpha * FL.DT, a, e;
+    a = g ? [p.rx + g[0] / ISO.x(1, 1), p.ry + g[0] / ISO.x(1, 1), p.rz + g[1] / ISO.y(0, 0, 1) - 0.16] : [lerp(b.px, b.x, this.alpha), lerp(b.py, b.y, this.alpha), lerp(b.pz, b.z, this.alpha)];
+    if (!h || h.p !== p) h = this.held = { p: p, t: now - FL.DT, at: was && FL.len(was[0] - a[0], was[1] - a[1]) < 3 ? was : a };
+    e = Math.exp(-Math.max(0, now - h.t) * 18); h.t = now;
+    return (h.at = [lerp(a[0], h.at[0], e), lerp(a[1], h.at[1], e), Math.max(0, lerp(a[2], h.at[2], e))]);
   };
 
   R.drawBall = function (m, x, y, z, dt) {

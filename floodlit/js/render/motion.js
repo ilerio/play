@@ -22,7 +22,7 @@
         x: p.x, y: p.y, body: p.face, dir: dirOf(p.face), dirT: 9, last: -1, kick: 9,
         gait: null, gaitT: 0, phase: G.frac(p.id * 0.381), was: 0, dist: 0, steps: 0,
         hx: 1, hy: 0, moving: false, stillT: 9, watch: false, watchT: 9, lead: 0, hot: 0, pivot: 0,
-        st: 'move', from: 'move', foot: 'R', set: 9, thrown: 9, tx: 0, ty: 0, act: null, load: false, met: -1, spin: 0, flick: false, nod: false, land: 0, lx: 0, ly: 0, lx0: 0, ly0: 0
+        st: 'move', from: 'move', foot: 'R', set: 9, thrown: 9, tx: 0, ty: 0, act: null, load: false, met: -1, spin: 0, flick: false, nod: false, land: 0, low: false, lx: 0, ly: 0, lz: 0, lx0: 0, ly0: 0, lz0: 0
       };
     });
     this.notes.forEach(function (s) { s.was = s.phase; });
@@ -104,20 +104,34 @@
     return v > 1 ? Math.max(0, d - (m.carrier ? 1.1 : 0.82)) / v : 9;
   }
 
-  /* Going up for a header he leans his whole body at the ball, up to half a metre, and has come
-     back to himself by the time he lands. (Not for an overhead kick: there the match puts him
-     under the ball, and his boot is drawn straight over him.) */
+  /* Going up for a header he throws himself at where the ball is going to be when it is nearest to
+     his head: up to half a metre to any side, and a foot higher. He has come back to himself by the
+     time he lands. (Not for an overhead kick: there the match puts him under the ball, and his boot
+     is drawn straight over him.) A keeper does the same with his gloves, and goes up for a high one. */
+  var BROW = 1.72, AHEAD = 0.25;      // how high his forehead is, and how far in front of him when he nods, in metres
+  // how far to the side of him his gloves are drawn in a dive, and how high: diving up the screen, and down it
+  var GLOVES = Motion.GLOVES = { out: 1.35, up: [1.15, 0.75], sink: [1.2, 0] };
   function reach(m, p, s) {
-    var x = 0, y = 0, most = 1.7 * DT, b = m.ball, d;
-    s.lx0 = s.lx; s.ly0 = s.ly;
-    if (p.st === 'header' && s.met < 0 && p.stT < 0.28) {
-      x = b.x - p.x; y = b.y - p.y; d = len(x, y);
-      if (d > 1.7 || b.z < 1.4) x = y = 0; else { var k = clamp(d - 0.25, 0, 0.5) / (d || 1); x *= k; y *= k; most = 3.6 * DT; }
+    var x = 0, y = 0, z = 0, most = 1.7 * DT, b = m.ball, head = p.st === 'header' && s.met < 0 && p.stT < 0.28 && b.z > 1.4;
+    var dive = p.st === 'dive' && p.dive && p.stT < 0.62, up = p.gk && p.st === 'move' && b.z > 1.3 && !m.carrier, d, k, t, vx, vy, vz;
+    s.lx0 = s.lx; s.ly0 = s.ly; s.lz0 = s.lz;
+    // was it low when he got hold of it?
+    if (m.holder !== p) s.low = b.z < 0.8;
+    if ((head || ((dive || up) && !(p.touchCd > 0) && m.kicker !== p)) && !m.holder && !m.restart && len(b.x - p.x, b.y - p.y) < (head ? 3.5 : 9)) {
+      x = b.x - p.x; y = b.y - p.y; z = b.z - p.z; vx = b.vx - p.vx; vy = b.vy - p.vy; vz = b.vz;
+      if (head) { x -= Math.cos(s.body) * AHEAD; y -= Math.sin(s.body) * AHEAD; z -= BROW; vz -= (FL.Player.rise(p, p.stT + DT) - p.z) / DT; }
+      // he is drawn diving one way or the other along his line (see figures.js)
+      else if (dive) { k = p.dive.dx * 0.5 + p.dive.dy * 1.5 > 0 ? 1 : 0; y -= (k ? 1 : -1) * GLOVES.out; z -= GLOVES.up[k] - GLOVES.sink[k] * p.stT; }
+      else z -= 1.5;
+      t = clamp(-(x * vx + y * vy + z * vz) / (vx * vx + vy * vy + vz * vz + 0.01), 0, head ? 0.2 : 0.25); x += vx * t; y += vy * t; z += vz * t;
+      d = len(x, y);
+      if (d > (dive ? 1.7 : head ? 1.4 : 1)) x = y = z = 0;
+      else { k = clamp(d - 0.1, 0, dive ? 0.8 : up ? 0.3 : 0.5) / (d || 1); x *= k; y *= k; z = dive ? clamp(z, -0.5, 0.8) : clamp(z, head ? -0.1 : 0, head ? 0.3 : 0.5); most = (dive ? 6 : 4.5) * DT; }
     }
-    if (!s.lx && !s.ly && !x && !y) return;
+    if (!s.lx && !s.ly && !s.lz && !x && !y && !z) return;
     var dx = x - s.lx, dy = y - s.ly; d = len(dx, dy);
     if (d > most) { dx *= most / d; dy *= most / d; }
-    s.lx += dx; s.ly += dy;
+    s.lx += dx; s.ly += dy; s.lz += clamp(z - s.lz, -most, most);
   }
 
   /* Notes for the timed states: which foot, and when the ball was met. */
@@ -146,7 +160,7 @@
     var dx = p.x - s.x, dy = p.y - s.y, gone = len(dx, dy), speed = len(p.vx, p.vy);
     s.x = p.x; s.y = p.y; s.was = s.phase; s.dirT += DT; s.gaitT += DT;
     s.hot = Math.max(speed, s.hot - 14 * DT);
-    if (gone > 1.5) { s.body = p.face; s.dir = dirOf(p.face); s.gait = null; s.moving = false; s.pivot = 0; s.hot = 0; s.st = s.from = p.st; s.act = null; s.kick = p.kickT; s.lx = s.ly = s.lx0 = s.ly0 = s.land = 0; s.nod = false; return; }
+    if (gone > 1.5) { s.body = p.face; s.dir = dirOf(p.face); s.gait = null; s.moving = false; s.pivot = 0; s.hot = 0; s.st = s.from = p.st; s.act = null; s.kick = p.kickT; s.lx = s.ly = s.lz = s.lx0 = s.ly0 = s.lz0 = s.land = 0; s.nod = false; return; }
     s.dist += gone; s.set += DT; s.land = Math.max(0, s.land - DT);
     effort(m, p, s); reach(m, p, s);
 

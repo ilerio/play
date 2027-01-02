@@ -32,7 +32,9 @@
   H.REACH = 1.7;        // metres: near enough to tackle standing up
   H.CHASE = 2.5;        // seconds he keeps after the ball when told to tackle from further off
   H.NEARLY = 0.42;      // radians: a slide this near to the way of the ball is meant for the ball
-  H.HOLD_UP = 110;      // how sharply a ball further off than that is held up, m/s each second
+  H.HOLD_UP = 30;       // how sharply a ball further off than that slows down for him, m/s each second
+  H.GAIN = 4;           // until he gains on it by this much, in metres a second
+  H.AFTER = 1.3;        // and how much quicker than usual he goes after it
 
   /* How hard a shot is hit, 0 to 1, for a pull that reaches so many metres up
      the pitch, and how high it is aimed. Up and over, it goes under the bar. */
@@ -103,7 +105,7 @@
       p.ax = dx; p.ay = dy; p.settle = !moving;
       if (c.cut && moving) A.sidestep(m, p, dx, dy);
       if (c.knock && moving && len(p.vx, p.vy) > 2.5) p.knock = true;
-      // told to turn while it runs on ahead of him, he does not leave it: it holds up and goes round with him
+      // told to turn while it runs on ahead of him, he does not leave it: he gets to it first, and turns it
       if (moving && !p.knock && len(m.ball.vx, m.ball.vy) > 2.5 && Math.abs(FL.angDiff(Math.atan2(m.ball.vy, m.ball.vx), Math.atan2(dy, dx))) > H.SHARP) gather(m, p);
       A.steerWithBall(m, p, moving ? dx : 0, moving ? dy : 0, c.sprint);
       return;
@@ -132,19 +134,15 @@
   H.asked = function (m, p) { return m.isHuman(p.team) && m.ctrl[p.team] === p && !!(m.teams[p.team].human.aim || (p.buf && p.buf.type === 'aim')); };
 
   /* Running flat out he can have the ball two metres and more ahead of him,
-     where no foot reaches it. The moment you aim, the ball holds up for him,
-     as one with backspin does, so that he is on it when you let go. */
+     where no foot reaches it. The moment you aim he goes after it, and it slows
+     down for him as one with backspin does, so that he is on it when you let
+     go. It only ever slows: no ball stops dead, or turns, with nobody at it. */
   function gather(m, p) {
-    var b = m.ball, rx = b.x - p.x, ry = b.y - p.y, d = len(rx, ry), on, close, vx, vy, l, most = H.HOLD_UP * FL.DT;
-    if (d < H.CLOSE || b.z > 0.7) return;
-    rx /= d; ry /= d;
-    // how fast he is running on to it, and how fast the gap should shut
-    on = p.vx * rx + p.vy * ry; close = Math.min(8, (d - H.CLOSE) * 9 + 1.5);
-    // it stops and waits for him, near enough: it does not come rolling back
-    close = Math.min(close, Math.max(0, on) + 1.5);
-    vx = p.vx - rx * close - b.vx; vy = p.vy - ry * close - b.vy; l = len(vx, vy);
-    if (l > most) { vx *= most / l; vy *= most / l; }
-    b.vx += vx; b.vy += vy; m.pathDirty = true;
+    var b = m.ball, rx = b.x - p.x, ry = b.y - p.y, d = len(rx, ry), v = len(b.vx, b.vy), k;
+    if (d < H.CLOSE) return;
+    p.after = m.tick;
+    if (b.z > 0.35 || v < 0.01 || ((p.vx - b.vx) * rx + (p.vy - b.vy) * ry) / d > H.GAIN) return;
+    k = Math.max(0, v - H.HOLD_UP * FL.DT) / v; b.vx *= k; b.vy *= k; m.pathDirty = true;
   }
 
   /* Told which way to go with it, he does not come back to the ball: he
