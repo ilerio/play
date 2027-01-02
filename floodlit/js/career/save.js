@@ -127,7 +127,13 @@
     // as many good ones as you had, and never fewer than a club like yours would have
     if (q) q.fac.sc = Math.max(q.fac.sc, Math.min(10, Math.round(1 + n * 0.45)));
   }
-  S.fresh = function (w) { if (w.v < 5) crew(w); while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; } return w; };
+  S.fresh = function (w) {
+    if (w.v < 5) crew(w);
+    while (w.v < FL.World.VERSION && STEPS[w.v]) { STEPS[w.v](w); w.v++; }
+    // hours of another day: a page that had not been loaded again since deadline day got them went on without them
+    if (w.late && w.late.d !== w.day) delete w.late;
+    return w;
+  };
 
   /* ---------- Squeezing ---------- */
 

@@ -1,4 +1,4 @@
-/* The career itself, a day at a time.
+/* The career itself, a day at a time, and on deadline day an hour at a time.
 
      w = FL.Career.create({ seed, first, last, club })
      FL.Career.day(w)      moves on until tomorrow, or says why it cannot:
@@ -6,6 +6,7 @@
          { k: 'match', f }   your side play today: prepare(), then finish()
          { k: 'must', m }    a message needs an answer first
          { k: 'news' }       something has come in that you should see
+         { k: 'hour', news } an hour of deadline day has gone by; news: it brought something that wants an answer
 
    Everything a day does is decided by the data and the random numbers inside
    it, so the same save always leads to the same tomorrow. */
@@ -164,12 +165,18 @@
   K.day = function (w) {
     var must = N.must(w)[0], f = K.mine(w);
     if (must) return { k: 'must', m: must };
+    if (w.late && w.late.h > 1) return K.hour(w);
     if (!w.noon) {
       if (f) return { k: 'match', f: f };
       K.others(w); K.evening(w);
     }
     return K.morning(w);
   };
+
+  function told(w, from) { return w.news.some(function (m) { return m.i >= from && m.stop; }); }
+
+  /* An hour of the last day of a window (deadline.js). */
+  K.hour = function (w) { var before = w.nn; FL.Deadline.tick(w); market(w); return { k: 'hour', news: told(w, before) }; };
 
   /* Your match is over: hand in the report. */
   K.finish = function (w, f, rep) { if (C.today(w).some(function (x) { return !x.s && x !== f; })) K.others(w); K.apply(w, f, rep); K.evening(w); };
@@ -225,7 +232,8 @@
 
   /* Overnight, and into the next morning. */
   K.morning = function (w) {
-    var before = w.nn, s, you, left;
+    var before = w.nn, s, you;
+    if (w.late) FL.Deadline.close(w);
     w.day++; w.noon = 0; s = W.sday(w); you = w.you.club;
     if (s === 0) K.rollover(w);
     P.daily(w).forEach(function (q) { N.put(w, { k: 'injury', h: q.p.l + ' is fit again', t: W.full(q.p) + ' is back in training after his ' + q.n.toLowerCase() + '. He will need a few days to get his legs back.', p: q.p.id }); });
@@ -239,18 +247,10 @@
     });
     w.deals = w.deals.filter(function (d) { return ['no', 'off', 'done'].indexOf(d.st) < 0 || w.day - d.day < 14; });
 
-    // the market
-    var t = M.trade(w);
-    (w.rung || []).forEach(function (i) { var d = M.deal(w, i); if (d && !t.bids.some(function (b) { return b.bid === d; })) t.bids.push({ bid: d, p: w.players[d.p] }); }); w.rung = [];
-    t.moves.forEach(function (m) { if (!m.loan && m.fee > 2.5e6) N.put(w, { k: 'move', h: m.p.l + ' joins ' + W.name(w, m.to) + ' for ' + M.cash(m.fee), t: W.full(m.p) + ', ' + W.age(w, m.p) + ', moves from ' + W.name(w, m.from) + '.', p: m.p.id, read: 1 }); });
-    t.bids.forEach(function (b) {
-      var d = b.bid, p = b.p, who = W.name(w, d.buy);
-      N.put(w, { k: 'move', h: who + (d.loan ? ' want ' + p.l + ' on loan' : ' bid ' + M.cash(d.fee) + ' for ' + p.l), t: d.clause ? 'That meets the release clause in his contract, so it is up to him.' : d.loan ? 'They would play him, and pay ' + d.share * 100 + '% of his wages until the summer.' : 'He is worth about ' + M.cash(W.value(w, p)) + '. ' + 'The offer stands until ' + W.when(d.due) + '.', p: p.id, act: { k: 'bid', id: d.i }, stop: 1, must: 0 });
-      if (d.clause) { var a = M.interest(w, p, d.buy); if (a.ok) { var z = M.reply(w, d, 'yes'); N.done(w, 'bid', d.i); N.put(w, { k: 'move', h: p.l + ' has gone', t: z.t + ' There was nothing you could do.', p: p.id }); } else { d.st = 'no'; N.done(w, 'bid', d.i); N.put(w, { k: 'mood', h: p.l + ' stays', t: 'He turned ' + who + ' down.', p: p.id }); } }
-    });
-    left = C.shuts(w);
-    if (you >= 0 && left === 0) N.put(w, { k: 'move', h: 'Deadline day', t: 'The window shuts tonight.', stop: 1, act: { k: 'go', to: 'market' } });
-    if (you >= 0 && s === C.WINTER[0]) { ends(w); N.put(w, { k: 'move', h: 'The January window is open', t: 'It shuts on ' + W.when(w.day + left) + '.', stop: 1, act: { k: 'go', to: 'market' } }); }
+    // the market, and on the last day of a window its first hour
+    if (you >= 0 && C.shuts(w) === 0) FL.Deadline.open(w);
+    market(w);
+    if (you >= 0 && s === C.WINTER[0]) { ends(w); N.put(w, { k: 'move', h: 'The January window is open', t: 'It shuts on ' + W.when(w.day + C.shuts(w)) + '.', stop: 1, act: { k: 'go', to: 'market' } }); }
 
     if (s === C.INTAKE) { var kids = P.intake(w); if (you >= 0) { kids = kids.map(function (id) { return w.players[id]; }).sort(function (a, b) { return b.pot - a.pot; }); N.put(w, { k: 'youth', h: kids[0].gem ? 'The academy has found a star' : 'This year\u2019s academy intake is here', t: FL.count(kids.length, 'youngster') + ' joined today. ' + (kids[0].gem ? W.full(kids[0]) + ', a ' + W.age(w, kids[0]) + '-year-old ' + FL.POS_NAME[kids[0].pos].toLowerCase() + ', is one of the best boys the coaches have ever seen. Give him a contract when he is ready, and give him games: that is how he gets there.' : view(w, kids[0])), stop: 1, act: { k: 'go', to: 'academy' } }); } }
     if (s === C.REVIEW) K.review(w);
@@ -264,8 +264,33 @@
       N.put(w, { k: 'scout', h: (q.done ? 'Full report on ' : 'Scouting so far: ') + W.full(q.p), t: M.verdict(w, q.p) + M.interest(w, q.p, you).t + (q.done ? '' : ' The scouts are still watching him.'), p: q.p.id, stop: q.done ? 1 : 0, act: { k: 'player', id: q.p.id } });
     });
 
-    return w.news.some(function (m) { return m.i >= before && m.stop; }) ? { k: 'news' } : null;
+    return w.late || told(w, before) ? { k: 'news' } : null;
   };
+
+  /* What is bought and sold, and what you hear of it. */
+  function market(w) {
+    var t = M.trade(w), o = t.man, p;
+    // deadline day has a list of its own for everybody's moves
+    if (!w.late) t.moves.forEach(function (m) { if (!m.loan && m.fee > 2.5e6) N.put(w, { k: 'move', h: m.p.l + ' joins ' + W.name(w, m.to) + ' for ' + M.cash(m.fee), t: W.full(m.p) + ', ' + W.age(w, m.p) + ', moves from ' + W.name(w, m.from) + '.', p: m.p.id, read: 1 }); });
+    K.heard(w);
+    if (o) { p = w.players[o.p]; N.put(w, { k: 'move', h: W.name(w, o.c) + (o.loan ? ' would lend you ' : ' offer you ') + W.full(p), t: 'He is a ' + FL.POS_NAME[p.pos].toLowerCase() + ', ' + W.age(w, p) + '. ' + (o.loan ? 'They want him to play somewhere until June.' : 'They wanted him off their books before the window shut.'), p: p.id, act: { k: 'offer', id: p.id } }); }
+  }
+  /* The offers for your men that you have not been told about (w.rung).
+     Returns the first of the messages, if there are any. */
+  K.heard = function (w) {
+    var first = null;
+    (w.rung || []).forEach(function (i) {
+      var d = M.deal(w, i), p = d && w.players[d.p], who, m; if (!p || d.st !== 'in') return;
+      who = W.name(w, d.buy);
+      m = N.put(w, { k: 'move', h: who + (d.loan ? ' want ' + p.l + ' on loan' : ' bid ' + M.cash(d.fee) + ' for ' + p.l), t: d.clause ? 'That meets the release clause in his contract, so it is up to him.' : d.loan ? 'They would play him, and pay ' + d.share * 100 + '% of his wages until the summer.' : 'He is worth about ' + M.cash(W.value(w, p)) + '. ' + 'The offer stands until ' + M.until(w, d) + '.', p: p.id, act: { k: 'bid', id: d.i }, stop: 1, must: 0 });
+      first = first || m;
+      if (!d.clause) return;
+      if (M.interest(w, p, d.buy).ok) { m = M.reply(w, d, 'yes'); N.done(w, 'bid', d.i); N.put(w, { k: 'move', h: p.l + ' has gone', t: m.t + ' There was nothing you could do.', p: p.id }); }
+      else { d.st = 'no'; N.done(w, 'bid', d.i); N.put(w, { k: 'mood', h: p.l + ' stays', t: 'He turned ' + who + ' down.', p: p.id }); }
+    });
+    w.rung = []; return first;
+  };
+
   /* Contracts that end in June: once in January, and again a month before. */
   function ends(w, stop) {
     var l = M.ending(w); if (!l.length) return;

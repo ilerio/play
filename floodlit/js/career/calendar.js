@@ -46,6 +46,7 @@
 
   /* Which transfer window is open, if any. */
   C.window = function (w) { var s = W.sday(w); return s <= C.SUMMER[1] ? 'summer' : s >= C.WINTER[0] && s <= C.WINTER[1] ? 'winter' : ''; };
+  /* Days until it shuts, 0 on its last day, which goes by the hour (deadline.js). */
   C.shuts = function (w) { var s = W.sday(w); return s <= C.SUMMER[1] ? C.SUMMER[1] - s : s >= C.WINTER[0] && s <= C.WINTER[1] ? C.WINTER[1] - s : -1; };
   C.opens = function (w) { var s = W.sday(w); return s < C.WINTER[0] ? C.WINTER[0] - s : W.YEAR - s; };
 

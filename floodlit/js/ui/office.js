@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
-  var UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, S = FL.Saves;
+  var UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, D = FL.Deadline, K = FL.Career, S = FL.Saves;
   var O = FL.Office = { w: null, slot: 0, at: 'home', see: {}, pages: {}, busy: false, node: null };
 
   O.page = function (name, title, draw, needs) { O.pages[name] = { t: title, draw: draw, job: needs !== false }; };
@@ -140,21 +140,36 @@
 
   function shade(h) { var n = parseInt(h.slice(1), 16), l = (0.30 * (n >> 16) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255)) / 255; return l > 0.52 ? '#10151f' : '#ffffff'; }
 
-  /* The date, set in lamps like the scoreboard at the ground. */
-  O.clock = function () {
-    var q = W.date(O.w.day), t = q.wd + ' ' + q.d + ' ' + q.m, w = FL.textWidth('WWW 00 WWW'), c = el('canvas.clock', { role: 'img', 'aria-label': t + ' ' + q.y }), x;
-    c.width = w + 6; c.height = 13; x = c.getContext('2d'); x.fillStyle = '#05080f'; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = '#141c2c'; for (var i = 3; i < c.width - 3; i += 2) for (var j = 3; j < 10; j += 2) x.fillRect(i, j, 1, 1);
-    FL.text(x, t, 3 + Math.floor((w - FL.textWidth(t)) / 2), 3, '#ffd84a');
+  /* Words set in lamps, like the scoreboard at the ground. */
+  function lamps(cls, say, t, w, h, colour) {
+    var c = el('canvas.' + cls, { role: 'img', 'aria-label': say }), x = c.getContext('2d'), i, j;
+    c.width = w; c.height = h; x.fillStyle = '#05080f'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#141c2c'; for (i = 3; i < w - 3; i += 2) for (j = 3; j < h - 3; j += 2) x.fillRect(i, j, 1, 1);
+    FL.text(x, t, Math.floor((w - FL.textWidth(t)) / 2), 3, colour);
+    return c;
+  }
+  function glow(w) { return w.late && w.late.h < 4 ? '#ff8573' : '#ffd84a'; }
+  /* The date, and on deadline day the time instead: min is how much of the hour has gone by. */
+  O.clock = function (min) {
+    var w = O.w, q = W.date(w.day), at = w.late ? D.time(w.late.h, min) : q.d + ' ' + q.m;
+    return lamps('clock', W.when(w.day, true) + (w.late ? ', ' + at : ''), q.wd + ' ' + at, FL.textWidth('WWW 00 WWW') + 6, 13, glow(w));
+  };
+  /* How long the window stays open, and a lamp for every hour of it that goes out when that has gone. */
+  O.left = function () {
+    var w = O.w, n = w.late.h, c = lamps('left', UI.count(n, 'hour') + ' left', n > 1 ? n + ' hours left' : 'Last hour', 110, 21, glow(w)), x = c.getContext('2d'), i;
+    for (i = 0; i < D.HOURS; i++) { x.fillStyle = i < n ? glow(w) : '#1f2b45'; x.fillRect(6 + i * 10, 14, 8, 4); }
     return c;
   };
   O.ahead = function () {
     var w = O.w, c = w.you.club, f = c >= 0 && C.next(w, c), n;
     if (c < 0) return 'Looking for a club';
+    if (w.late) return 'Window shuts in ' + UI.count(w.late.h, 'hour');
     if (!f) return C.window(w) ? 'Window shuts in ' + UI.count(C.shuts(w), 'day') : 'No match fixed';
     n = f.d - w.day; return (f.h === c ? 'v ' : 'at ') + W.name(w, f.h === c ? f.a : f.h) + (n ? n === 1 ? ' tomorrow' : ' in ' + n + ' days' : ' today');
   };
-  O.nextWord = function () { var w = O.w; return O.busy ? 'Stop' : O.opened() ? O.startWord() : N.must(w).length ? 'Answer first' : K.mine(w) ? 'Match day' : 'Continue'; };
+  /* An hour is over too soon to be stopped. */
+  function hourly() { return O.w.late && !O.skip; }
+  O.nextWord = function () { var w = O.w; return O.busy && !hourly() ? 'Stop' : O.opened() ? O.startWord() : N.must(w).length ? 'Answer first' : w.late ? (w.late.h > 1 ? 'Next hour' : 'End the day') : K.mine(w) ? 'Match day' : 'Continue'; };
 
   function top() {
     var w = O.w, c = w.you.club, q = W.mine(w), k = c >= 0 && W.club(w, c);
@@ -223,19 +238,28 @@
 
   O.next = function () {
     var w = O.w, m = N.must(w)[0];
-    if (O.busy) { O.busy = false; return; }
+    if (O.busy) { if (!hourly()) O.busy = false; return; }
     if (O.opened()) { O.start(m); return; }
     if (m) { O.read(m.i); return; }
-    if (K.mine(w)) { O.matchday(); return; }
-    O.busy = true; O.mark = w.nn; if (O.see.home) O.see.home.m = 0; O.paint(); setTimeout(tick, 30);
+    if (!w.late && K.mine(w)) { O.matchday(); return; }
+    O.run();
   };
-  function tick() {
-    var w = O.w, e, t0 = Date.now(), c;
-    if (!O.busy || !O.node) { O.halt(null); return; }
-    try { e = K.day(w); } catch (x) { O.busy = false; O.paint(); UI.toast('Something went wrong: ' + x.message); throw x; }
-    if (e) { O.halt(e); return; }
-    c = O.node.querySelector('.when'); if (c) { UI.clear(c); c.append(O.clock(), el('small', O.ahead())); }
+  /* Let it run until there is something to see: day after day, and on deadline
+     day an hour for every press. skip: to the end of that day, unless somebody
+     wants one of your men. */
+  O.run = function (skip) { O.busy = true; O.skip = !!skip; O.mins = 0; O.mark = O.w.nn; if (O.see.home) O.see.home.m = 0; O.paint(); setTimeout(tick, 30); };
+  function when(min) {
+    var c = O.node.querySelector('.when'); if (c) { UI.clear(c); c.append(O.clock(min), el('small', O.ahead())); }
     c = O.node.querySelector('.go small'); if (c) c.textContent = O.ahead();
+  }
+  function tick() {
+    var w = O.w, e, t0 = Date.now();
+    if (!O.busy || !O.node) { O.halt(null); return; }
+    if (w.late && O.mins < 50) { O.mins += 10; when(O.mins); setTimeout(tick, O.skip ? 10 : 50); return; }
+    O.mins = 0;
+    try { e = K.day(w); } catch (x) { O.busy = false; O.paint(); UI.toast('Something went wrong: ' + x.message); throw x; }
+    if (e && !(O.skip && e.k === 'hour' && !e.news)) { O.halt(e); return; }
+    when();
     setTimeout(tick, Math.max(4, 46 - (Date.now() - t0)));
   }
   /* Something to see: stop, and open the newest thing that asked for it. */
@@ -244,7 +268,8 @@
     O.busy = false;
     for (i = w.news.length - 1; i >= 0 && w.news[i].i >= (O.mark || 0); i--) if (w.news[i].stop && !w.news[i].done && !w.news[i].read) m = w.news[i];
     if (e && e.k === 'must') m = e.m;
-    if (e) { O.at = 'home'; if (m) { O.see.home = O.see.home || {}; O.see.home.m = m.i; m.read = 1; } }
+    // an hour that brought nothing to answer leaves you where you are
+    if (e && (e.k !== 'hour' || m)) { O.at = 'home'; if (m) { O.see.home = O.see.home || {}; O.see.home.m = m.i; m.read = 1; } }
     O.paint(); O.keep(); UI.focus(O.node.querySelector('.go')); if (e && m) O.sight();
     if (e && e.k === 'match') O.matchday();
   };

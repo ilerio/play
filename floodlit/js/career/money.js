@@ -414,7 +414,7 @@
     q.spon = null; q.boss = W.person0(W.rng(w), FL.CLUBS[q.id].nation); q.boss = { f: q.boss.first, l: q.boss.last, on: w.day, hot: 0 };
     var b = Y.budget(w, q.id); q.bill = b.bill; q.fees = b.fees;
     W.squad(w, q.id).forEach(function (p) { delete p.due; p.vow = null; p.sulk = 0; p.lift = 0; });
-    w.deals = []; you.club = -1; you.goal = null; you.know = {}; you.eyes = []; you.trips = []; FL.Market.seek(w); delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
+    w.deals = []; delete w.late; you.club = -1; you.goal = null; you.know = {}; you.eyes = []; you.trips = []; FL.Market.seek(w); delete you.finds; you.stars = []; you.plans = []; you.warn = 0;
   };
   Y.join = function (w, c) {
     var you = w.you, q = w.clubs[c];

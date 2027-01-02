@@ -15,7 +15,8 @@
 
   /* ---------- What a club wants for a man ---------- */
 
-  M.ask = function (w, p, buyer) {
+  /* plain: as on any other day, whatever hour of deadline day it is. */
+  M.ask = function (w, p, buyer, plain) {
     var own = W.owner(p), c = w.clubs[own], v = W.value(w, p), men, k, f;
     if (!c) return 0;
     men = M.line(w, own, p.pos); k = men.indexOf(p); if (k < 0) k = 3;
@@ -24,7 +25,9 @@
     if (p.list === 1) f *= 0.8; if (p.want) f *= 0.88;
     if (W.derby(own, buyer)) f *= 1.25;
     if (c.cash < 0) f *= 0.85;
-    if (C.shuts(w) >= 0 && C.shuts(w) <= 1 && !p.list) f *= 1.15;
+    // so late in a window he could not be replaced, and the last day goes by the hour
+    if (w.late) f *= plain ? 1 : FL.Deadline.rate(w, p, buyer);
+    else if (C.shuts(w) >= 0 && C.shuts(w) <= 1 && !p.list) f *= 1.15;
     return W.round(v * f);
   };
 
@@ -68,8 +71,9 @@
   /* ---------- Moving a man ---------- */
 
   M.log = function (w, p, from, to, fee, loan) {
-    w.moves = w.moves || []; w.moves.push({ d: w.day, p: p.id, n: W.full(p), pos: p.pos, r: Math.round(p.r), a: W.age(w, p), f: from, t: to, v: fee, l: loan ? 1 : 0 });
-    if (w.moves.length > 320) w.moves.splice(0, w.moves.length - 320);
+    w.moves = w.moves || []; w.moves.push({ d: w.day, p: p.id, n: W.full(p), pos: p.pos, r: Math.round(p.r), a: W.age(w, p), f: from, t: to, v: fee, l: loan ? 1 : 0, h: w.late ? w.late.h : undefined });
+    // the oldest make room, but what you did yourself stays for a year
+    for (var i = 0, you = w.you.club; w.moves.length > 320; i = 0) { while (i < 300 && (w.moves[i].f === you || w.moves[i].t === you) && w.day - w.moves[i].d < W.YEAR) i++; w.moves.splice(i, 1); }
     var c = Math.max(0, fee);
     if (!loan && c && c > ((w.rec.fee || {}).v || 0)) w.rec.fee = { v: c, t: W.full(p) + ', ' + W.name(w, from) + ' to ' + W.name(w, to), s: W.season(w) };
   };
@@ -163,8 +167,8 @@
      the rise if he is yours already. { fee, wage, years, role, all }. The fee is
      a little over what his club wants and the wage is what he asks for, so there
      is nothing left to talk about. */
-  M.price = function (w, p) {
-    var you = w.you.club, mine = W.owner(p) === you, q = M.wants(w, p, you), fee = mine || p.club < 0 ? 0 : W.round(M.ask(w, p, you) * 1.03);
+  M.price = function (w, p, plain) {
+    var you = w.you.club, mine = W.owner(p) === you, q = M.wants(w, p, you), fee = mine || p.club < 0 ? 0 : W.round(M.ask(w, p, you, plain) * 1.03);
     return { fee: fee, wage: q.open, years: q.years, role: q.role, all: fee + (q.open - (mine ? p.wage : 0)) * 52 };
   };
   /* Why no money would bring him, or ''. */
@@ -214,8 +218,13 @@
 
   /* ---------- Bids for your men ---------- */
 
-  /* The most they would go to. */
-  function ceiling(w, d, p) { var c = w.clubs[d.buy]; return Math.min(c.fees * 1.05, W.value(w, p) * (1.02 + W.fixed(w, d.i, 'max') * 0.5)); }
+  /* The most they would go to. d.hot: they have left it late (deadline.js). */
+  function ceiling(w, d, p) { var c = w.clubs[d.buy]; return Math.min(c.fees * 1.05, W.value(w, p) * ((d.hot ? 1.25 : 1.02) + W.fixed(w, d.i, 'max') * 0.5)); }
+  /* How long an offer stands: so many days and never past the end of the
+     window, and on deadline day so many hours (d.by: hours left at the last
+     one it can be answered in). */
+  function term(w, d, days, hours) { d.due = w.day + Math.max(0, Math.min(days, C.shuts(w))); if (w.late) d.by = FL.Deadline.till(w, hours); }
+  M.until = function (w, d) { return w.late && d.due === w.day ? FL.Deadline.until(d.by || 1) : W.when(d.due); };
 
   M.reply = function (w, d, what, price) {
     var p = w.players[d.p], you = w.you.club, buyer = W.name(w, d.buy), r = W.rng(w), top;
@@ -229,7 +238,7 @@
     if (what === 'more') {
       top = ceiling(w, d, p);
       if (price <= top) d.fee = W.round(price);
-      else if (price <= top * 1.35 && !d.last) { d.last = 1; d.fee = Math.max(d.fee, W.round(top)); d.due = w.day + 2; return { t: buyer + ' come back with ' + M.cash(d.fee) + '. That is their last word.' }; }
+      else if (price <= top * 1.35 && !d.last) { d.last = 1; d.fee = Math.max(d.fee, W.round(top)); term(w, d, 2, 1); return { t: buyer + ' come back with ' + M.cash(d.fee) + '. That is their last word.' }; }
       else { d.st = 'no'; return { t: buyer + ' walk away.' }; }
     }
     if (W.squad(w, you).length <= M.MIN) return { t: 'You cannot let anybody go with only ' + M.MIN + ' men.' };
@@ -290,7 +299,7 @@
     room = c.bill * (short ? 1.12 : 1.02) - M.paid(w, cid);
     for (id in w.players) {
       p = w.players[id];
-      if (p.pos !== bpos || p.r < floor || p.r > c.rep + 9 || p.kid || p.loan || p.club === cid || (p.club >= 0 && w.day - p.came < 120 && !p.list)) continue;
+      if (p.pos !== bpos || p.r < floor || p.r > c.rep + 9 || p.kid || p.loan || p.club === cid || (p.club >= 0 && (w.day - p.came < 120 && !p.list || p.came === w.day))) continue;
       if (p.club >= 0 && size > 22 && p.r < c.rep - 5) continue;
       var v = p.club < 0 ? 0 : W.value(w, p) * (p.list === 1 ? 0.8 : 1.1);
       if (v > c.fees) continue;
@@ -317,10 +326,12 @@
      a man who is near its own level and about as good as the last of its
      first choices; to borrow, it must also be no bigger than you, since a
      loan is for playing. why is 'good' when he is not good enough for any club
-     that could use him, and 'means' when some would have him but cannot: no
-     money, no wages to spare, no room, or he will not go. */
+     that could use him, 'means' when some would have him but cannot: no money,
+     no wages to spare, no room, or he will not go, and 'new' when he only came
+     this deadline day. */
   M.takers = function (w, p, loan) {
     var you = w.you.club, v = W.value(w, p), l = [], liked = 0;
+    if (w.late && !loan && FL.Deadline.moved(w, p)) return { l: l, why: 'new' };
     w.clubs.forEach(function (c) {
       if (c.id === you) return;
       var men = M.line(w, c.id, p.pos), last = men[Math.min(men.length, M.FIRST[p.pos]) - 1], t;
@@ -335,11 +346,11 @@
   /* Ring round for one of your men. Up to three of the clubs that would take
      him bid, most of them low, and if there is one at all, one does. Returns
      how many. quiet is an enquiry nobody rang for: it does not count as your
-     call, so you can still ring round yourself. */
-  M.hawk = function (w, p, loan, quiet) {
+     call, so you can still ring round yourself. most: not three, but so many. */
+  M.hawk = function (w, p, loan, quiet, most) {
     var r = W.rng(w), v = W.value(w, p), n = 0;
     if (quiet) p.peek = w.day; else p.rang = w.day;
-    r.shuffle(M.takers(w, p, loan).l).slice(0, 3).forEach(function (c, i) { if (i && !r.chance(0.8)) return; var b = M.approach(w, r, c, p, loan).bid; if (!loan && !b.clause) b.fee = W.round(Math.min(w.clubs[c].fees, v * r.range(0.62, 1))); n++; });
+    r.shuffle(M.takers(w, p, loan).l).slice(0, most || 3).forEach(function (c, i) { if (i && !r.chance(0.8)) return; var b = M.approach(w, r, c, p, loan).bid; if (!loan && !b.clause) b.fee = W.round(Math.min(w.clubs[c].fees, v * r.range(0.62, 1))); n++; });
     return n;
   };
 
@@ -348,7 +359,8 @@
     var c = w.clubs[cid], v = W.value(w, p), fee = loan ? 0 : W.round(Math.min(c.fees, v * r.range(p.list ? 0.72 : 0.84, p.list ? 0.98 : 1.12))), d;
     if (!loan && p.rel && c.fees >= p.rel && p.rel < v * 1.35) fee = p.rel;
     p.asked = w.day;
-    d = { i: w.nn++, p: p.id, buy: cid, sell: w.you.club, st: 'in', fee: fee, now: 1, yrs: 0, on: 0, loan: loan ? 1 : 0, share: loan ? r.pick([0.5, 0.75, 1]) : 1, n: 1, day: w.day, due: w.day + (C.shuts(w) < 4 ? Math.max(0, C.shuts(w)) : 4) };
+    d = { i: w.nn++, p: p.id, buy: cid, sell: w.you.club, st: 'in', fee: fee, now: 1, yrs: 0, on: 0, loan: loan ? 1 : 0, share: loan ? r.pick([0.5, 0.75, 1]) : 1, n: 1, day: w.day, due: w.day };
+    term(w, d, 4);
     if (!loan && p.rel && fee >= p.rel) d.clause = 1;
     w.deals.push(d); w.rung = w.rung || []; w.rung.push(d.i);
     return { bid: d, p: p };
@@ -373,11 +385,12 @@
     return { p: p, from: from, to: cid, loan: 1 };
   };
 
-  /* A day of business. Returns { moves, bids } worth reporting. */
+  /* A day of business, or on deadline day an hour of it. Returns { moves, man:
+     somebody you are offered } worth reporting; offers for your men are in w.rung. */
   M.trade = function (w) {
-    var r = W.rng(w), out = { moves: [], bids: [] }, left = C.shuts(w), i, q, k = left === 0 ? 0.7 : left < 4 ? 0.34 : 0.15, order;
+    var D = FL.Deadline, late = w.late, r = W.rng(w), out = { moves: [], man: null }, left = C.shuts(w), i, q, k = late ? D.BUSY[late.h] : left === 0 ? 0.7 : left < 4 ? 0.22 : 0.15, order;
     // men you have put up for sale draw the odd enquiry by themselves
-    if (left >= 0 && w.you.club >= 0) W.squad(w, w.you.club).slice().forEach(function (p) { if (p.list && !p.loan && !M.live(w, p) && w.day - Math.max(p.rang || -99, p.peek || -99) > 6 && r.chance(0.05)) M.hawk(w, p, p.list === 2, true); });
+    if (left >= 0 && w.you.club >= 0) W.squad(w, w.you.club).slice().forEach(function (p) { if (p.list && !p.loan && !M.live(w, p) && (late || w.day - Math.max(p.rang || -99, p.peek || -99) > 6) && r.chance(late ? D.ASKED : 0.05)) M.hawk(w, p, p.list === 2, true, late ? 1 : 3); });
     if (left < 0) {
       // out of the window only free agents move, and only to fill gaps
       if (w.day % 7 === 2) w.clubs.forEach(function (c) { if (c.id !== w.you.club) M.fill(w, r, c.id, false); });
@@ -386,9 +399,10 @@
     order = r.shuffle(w.clubs.map(function (c) { return c.id; }));
     for (i = 0; i < order.length; i++) {
       if (order[i] === w.you.club) continue;
-      if (r.chance(k)) { q = M.shop(w, r, order[i], left < 4); if (q) (q.bid ? out.bids : out.moves).push(q); }
-      if (w.clubs[order[i]].div >= 0 && r.chance(k * 0.3)) { q = M.loanShop(w, r, order[i]); if (q) (q.bid ? out.bids : out.moves).push(q); }
+      if (r.chance(k)) { q = M.shop(w, r, order[i], left < 4); if (q && !q.bid) out.moves.push(q); }
+      if ((late || w.clubs[order[i]].div >= 0) && r.chance(k * (late ? D.LOANS : 0.3))) { q = M.loanShop(w, r, order[i]); if (q && !q.bid) out.moves.push(q); }
     }
+    if (late && w.you.club >= 0) out.man = D.yours(w, r);
     return out;
   };
 
@@ -501,6 +515,7 @@
   M.PASS = 84;          // days before they bring you a man again whom you passed over
   function look(w) { return 25 + 10 * M.eyes(w); }         // men they get to see in a week
   function glance(w) { return 9 + 3 * M.eyes(w); }         // how well they know a man they have seen once
+  M.seen = function (w, p) { w.you.know[p.id] = Math.max(w.you.know[p.id] || 0, glance(w)); };
 
   /* What they are to look for. Anybody you passed over may be brought again. */
   M.seek = function (w, pos, age) { w.you.seek = { pos: pos || '', age: age || 0, men: [], not: {} }; };
@@ -519,11 +534,12 @@
      pay for. Men they are watching for you already are left out. Asking for
      anybody brings one for each position. The same all week for the same
      question, and nothing is drawn from the career's own luck, so it can be
-     looked at as often as you like. ago: 1 for last week's. */
+     looked at as often as you like. ago: 1 for last week's. On deadline day they
+     see as many every hour as in a whole week. */
   M.found = function (w, ago) {
-    var q = w.you.seek, you = w.you.club, week = Math.floor(w.day / 7) - (ago || 0), pot, l = [], seen = [], cost = {}, had = {}, id, p, i, out = [], n, know = glance(w);
+    var q = w.you.seek, you = w.you.club, week = Math.floor(w.day / 7) - (ago || 0), pot, l = [], seen = [], cost = {}, had = {}, id, p, i, out = [], n;
     if (you < 0) return out;
-    pot = FL.Money.pot(w); n = look(w);
+    pot = FL.Money.pot(w); n = look(w) * (w.late && !ago ? FL.Deadline.HOURS + 1 - w.late.h : 1);
     for (id in w.players) {
       p = w.players[id];
       if (p.kid || p.loan || p.club === you || M.watcher(w, p) || (q.pos && p.pos !== q.pos) || W.age(w, p) > (q.age || 33)) continue;
@@ -537,7 +553,7 @@
     for (i = 0; i < l.length && n > 0; i++) if (!had[l[i][1].id] && get(l[i][1])) { n--; seen.push(l[i][1]); }
     // those you passed over were among the ones they saw, so a week does run out
     seen = seen.filter(function (p) { return q.not[p.id] === undefined || w.day - q.not[p.id] >= M.PASS; });
-    seen.forEach(function (p) { w.you.know[p.id] = Math.max(w.you.know[p.id] || 0, know); had[p.id] = worth(w, p, cost[p.id], pot); });
+    seen.forEach(function (p) { M.seen(w, p); had[p.id] = worth(w, p, cost[p.id], pot); });
     seen.sort(function (a, b) { return had[b.id] - had[a.id] || a.id - b.id; });
     l = {}; n = M.HANDS(M.eyes(w));
     seen.forEach(function (p) { if (out.length < n && (q.pos || !l[p.pos])) { l[p.pos] = 1; out.push(p); } });

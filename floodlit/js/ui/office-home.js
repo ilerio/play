@@ -2,7 +2,7 @@
    Also the news, match day, match reports and the season in review. */
 (function (root) {
   'use strict';
-  var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, K = FL.Career, V = FL.Youth, O = FL.Office;
+  var FL = root.FL, UI = FL.UI, el = UI.el, W = FL.World, C = FL.Calendar, P = FL.People, M = FL.Market, Y = FL.Money, N = FL.News, D = FL.Deadline, K = FL.Career, V = FL.Youth, O = FL.Office;
   var KIND = { board: 'Board', match: 'Match', move: 'Transfers', mood: 'Players', injury: 'Medical', train: 'Training', youth: 'Academy', money: 'Money', scout: 'Scouting', draw: 'Cup', award: 'Honours', job: 'Jobs', league: 'League' };
   var GO = { market: 'Open transfers', squad: 'Open the squad', academy: 'See the academy', club: 'Open the club page' };
 
@@ -22,6 +22,7 @@
     var a = m.act, d, p = w.players[a.id];
     if (m.must) return true;
     if (a.k === 'bid') { d = M.deal(w, a.id); return !!d && d.st === 'in'; }
+    if (a.k === 'offer') return !!D.offer(w, a.id);
     if (a.k === 'job') return w.day <= a.till;
     if (a.k === 'talk') return !!p && p.club === w.you.club && !!p.want && P.canTalk(w, p) && w.day - m.d < 21;
     if (a.k === 'player') return boy(w, p) && P.ready(w, p);
@@ -81,8 +82,13 @@
     if (live(w, m)) {
       if (a.k === 'bid') {
         d = M.deal(w, a.id); p = w.players[d.p]; n = M.line(w, w.you.club, p.pos).length - 1;
-        return [el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', rated ', O.rating(p), p.want ? '. He wants to leave.' : '.', d.loan ? ' They would play him, and pay ' + d.share * 100 + '% of his wages until June.' : ' Worth about ' + UI.money(W.value(w, p)) + '. Answer by ' + W.when(d.due) + '.'),
+        return [el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', rated ', O.rating(p), p.want ? '. He wants to leave.' : '.', d.loan ? ' They would play him, and pay ' + d.share * 100 + '% of his wages until June.' : ' Worth about ' + UI.money(W.value(w, p)) + '.', d.hot ? ' They have left it late.' : '', w.late || !d.loan ? ' The offer stands until ' + M.until(w, d) + '.' : ''),
           el('p', 'If he goes you have ' + UI.money(M.after(w, p, d)) + ' to spend and ' + (n > 0 ? n + ' other ' : 'no other ') + FL.POS_NAME[p.pos].toLowerCase() + (n === 1 ? '' : 's') + '.')];
+      }
+      if (a.k === 'offer') {
+        d = D.offer(w, a.id); p = w.players[a.id]; x = d.loan ? M.loan(w, p) : M.price(w, p); n = d.loan ? 0 : D.less(w, p); l = O.against(w, p);
+        return [el('p', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', rated ', O.rating(p), '. ', el('span.' + l[1], l[0]), '.'),
+          el('p', el('b', UI.money(x.all)), d.loan ? ' until the end of June.' : n > 0 ? ' all in, ' + UI.money(n) + ' less than usual.' : ' all in.', ' They wait until ' + D.until(d.h) + '.')];
       }
       if (a.k === 'ends') {
         l = M.ending(w); x = M.again(w);
@@ -100,6 +106,10 @@
       d = M.deal(w, a.id); p = d && w.players[d.p];
       if (!on || !p) return ended(m, 'This offer has lapsed.');
       return acts([btn(d.loan ? 'Lend him' : 'Sell', function () { reply(w, m, d, 'yes'); }, true), d.loan ? null : btn('Ask for more', function () { haggle(w, m, d, p); }), btn('No', function () { reply(w, m, d, 'no'); })]);
+    }
+    if (a.k === 'offer') {
+      p = w.players[a.id];
+      return on ? acts([btn('Look at him', function () { O.buy(p, !!D.offer(w, p.id).loan); }, true), btn('No', function () { D.refuse(w, a.id); over(m, 'You said no.'); })]) : ended(m, p && p.club === w.you.club ? 'He joined you.' : 'They did not wait any longer.');
     }
     if (a.k === 'talk') { p = w.players[a.id]; return !on ? (p && p.club === w.you.club ? acts([btn('His page', function () { O.player(p.id); })]) : null) : acts([btn('Talk to him', function () { O.talk(p.id, m); }, true), btn('Not now', function () { over(m, 'You left it.'); })]); }
     if (a.k === 'ends') {
@@ -182,16 +192,25 @@
       O.line('Matches', f ? el('b.' + (r > 0 ? 'good' : r < 0 ? 'bad' : 'dim'), (r > 0 ? 'Won ' : r < 0 ? 'Lost ' : 'Drew ') + (f.p ? 'on penalties' : (f.h === c ? f.s : [f.s[1], f.s[0]]).join('\u2013'))) : '', function () { O.go('matches', { tab: c >= 0 ? 'mine' : 'CUP' }); }, 'matches'),
       O.line('News', un ? el('b.lampy', un + ' new') : '', function () { O.go('news'); }, 'news'), O.youth(w));
   }
+  /* Deadline day: the hours that are left, and who has gone where. */
+  function clock() { return O.panel('Deadline day', O.left(), el('button.small', { onclick: function () { O.run(true); }, disabled: O.busy, 'data-key': 'skip' }, 'Skip to the close'), 'late'); }
+  function today(w) {
+    var l = D.deals(w).reverse(), v = l.reduce(function (s, m) { return s + Math.max(0, m.v); }, 0);
+    return O.panel('Done today', [l.length ? O.moves(w, l.slice(0, 8)) : el('p.dim', 'Nobody has moved yet.'), l.length > 8 ? el('button.small', { onclick: function () { O.go('market', { tab: 'deals' }); }, 'data-key': 'alldeals' }, 'All ' + l.length + ' deals') : null], l.length ? el('span.dim', UI.count(l.length, 'deal') + ', ' + UI.money(v)) : null);
+  }
+
   /* What the calendar stopped for comes first. Then two things to do at most:
-     the others wait their turn. Something that cannot wait stands alone. */
+     the others wait their turn. Something that cannot wait stands alone. On
+     deadline day the clock stands over it all, the next match can wait, and
+     there are four, because nothing waits its turn for long. */
   O.page('home', 'Home', function (w, see) {
-    var must = N.must(w)[0], now = see.m && N.find(w, see.m), l = w.news.filter(function (m) { return O.waiting(w, m); }).reverse(), rest;
+    var must = N.must(w)[0], most = w.late ? 4 : 2, now = see.m && N.find(w, see.m), l = w.news.filter(function (m) { return O.waiting(w, m); }).reverse(), rest;
     if (now && now.done) now = null;
     if (must) return el('div', el('h1', 'Home'), el('div.front', el('div', card(w, must, true)), lines(w)));
     if (now && l.indexOf(now) >= 0) { l.splice(l.indexOf(now), 1); l.unshift(now); }
-    rest = l.length - 2;
-    return el('div', el('h1', 'Home'), el('div.front', el('div', now && l[0] !== now ? card(w, now, true) : null, nextMatch(w),
-      el('h2.gap', 'To do'), l.length ? l.slice(0, 2).map(function (m) { return card(w, m, m === now); }) : el('p.dim.none', 'Nothing is waiting for you.'), rest > 0 ? el('p.dim.centre', 'And ' + rest + ' more when ' + (l.length > 2 ? 'these are' : 'this is') + ' done.') : null), lines(w)));
+    rest = l.length - most;
+    return el('div', el('h1', 'Home'), el('div.front', el('div', w.late ? clock() : null, now && l[0] !== now ? card(w, now, true) : null, w.late ? null : nextMatch(w),
+      el('h2.gap', 'To do'), l.length ? l.slice(0, most).map(function (m) { return card(w, m, m === now); }) : el('p.dim.none', 'Nothing is waiting for you.'), rest > 0 ? el('p.dim.centre', 'And ' + rest + ' more when these are done.') : null, w.late ? [today(w), nextMatch(w)] : null), lines(w)));
   }, false);
 
   /* ---------- News ---------- */
