@@ -14,9 +14,11 @@
   // drawn with a beard already, and too old for a boy
   var BEARD = { 2: 1, 3: 1, 5: 1, 6: 1, 7: 1, 9: 1, 11: 1 }, WORN = { 10: 1, 19: 1, 21: 1, 27: 1, 38: 1, 43: 1, 56: 1, 62: 1 };
   // what each manager's jacket or coat is made of; '' is the club's own colour
-  var CLOTH = ['#3f4757', '#2f4270', '#5a5f6b', '#2f4270', '', '#7a6248', '', '', '#3a3f4a', '#2f4270', '#3f4757', '#9a7650', '', '#6b2f3f', '#5a5f6b', ''];
+  var CLOTH = ['#3f4757', '#2f4270', '#5a5f6b', '#2f4270', '', '#7a6248', '', '', '#3a3f4a', '#2f4270'];
   // a career begun before there were faces to choose: the nearest to the hair you had
   var WAS = [0, 8, 4, 6];
+  // and one that had a face from 10 to 15, which are gone since 2 January 2027: one dressed or combed like it
+  var GONE = [8, 5, 7, 4, 0, 4];
   // from dark to light: black, brown, sandy, blond, red, grey
   var HAIR = [['#0c0a0c', '#1b171c', '#312b30', '#4b444a', '#6d646a'], ['#23140c', '#3b2513', '#58391f', '#77502f', '#9a6e45'], ['#48300f', '#75501f', '#a2712e', '#c49045', '#dfb36a'], ['#6e4f20', '#a07b36', '#cfa84f', '#e8ca76', '#f8e6ac'], ['#3a160b', '#632611', '#8d3a1d', '#b3552b', '#d57e4a'], ['#3f3f44', '#66666c', '#929298', '#b9b9bd', '#dcdcdc']];
   var SKIN = ['#f1c7a2', '#dba67c', '#b97f56', '#8a5a3a', '#5e3b28'], WHITE = [255, 255, 255], BLACK = [0, 0, 0];
@@ -36,7 +38,7 @@
     var l = KIND[p.look.style].filter(function (n) { var old = WORN[n] ? 28 : BEARD[n] ? 20 : 0; return !old || p.born <= -FL.World.YEAR * old; }), n = l[Math.floor(luck(p.id, 1) * l.length)], b = luck(p.id, 2);
     return { n: n, skin: p.look.skin, hair: p.look.hair, grey: age > 32 && luck(p.id, 3) < (age - 32) * 0.12, beard: BEARD[n] ? 0 : age >= 24 && b < 0.22 ? 2 : age >= 20 && b < 0.5 ? 1 : 0 };
   };
-  FL.bossOf = function (look) { return look.face === undefined ? WAS[look.style || 0] : look.face; };
+  FL.bossOf = function (look) { return look.face === undefined ? WAS[look.style || 0] : look.face < CLOTH.length ? look.face : GONE[look.face - 10] || 0; };
 
   /* The colour of every part, in the order tools/pack-faces.py numbers them:
      1 outline, 2-6 hair, 7-12 skin, 13 lips, 14-16 shirt, 17 collar, 18-19 eyes

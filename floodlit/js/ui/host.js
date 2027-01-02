@@ -1,17 +1,16 @@
 /* Where the game is running. Opened from a folder, or from any ordinary web
    server, nothing here does anything out of the way: careers are kept by the
-   browser and a save file is downloaded like any other file.
+   browser.
 
    Published as a Claude artifact, the page sits in a frame inside claude.ai.
-   The frame refuses a download the page starts, and the browser's store
-   there is not to be relied on, but the page is handed window.claude, which
-   can be asked for the things the frame allows. This is the only file that
-   knows about any of that; the rest of the game asks FL.Host. */
+   The browser's store there is not to be relied on, but the page is handed
+   window.claude, which can be asked for the things the frame allows. This
+   is the only file that knows about any of that; the rest of the game asks FL.Host. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
   var UI = FL.UI, el = UI.el;
-  var api = null, H = FL.Host = { framed: false, onChange: null, files: null, began: 0 };
+  var api = null, H = FL.Host = { framed: false, onChange: null, began: 0 };
   function find() { api = root.claude && typeof root.claude.use === 'function' ? root.claude : null; H.framed = !!api; }
   find();
 
@@ -30,7 +29,6 @@
     find();
     if (!api) return;
     H.began = Date.now();
-    ask('downloads').then(function (d) { H.files = d || false; changed(); });
     if (!C) return;
     // somewhere to keep careers that follows the person about: their own corner of this page's store
     C.expect();
@@ -45,34 +43,6 @@
   /* The title holds the careers back for a moment while it finds out
      whether a newer copy of one is kept elsewhere. */
   H.waiting = function () { return !!api && !!FL.Cloud && FL.Cloud.state === 'looking' && Date.now() - H.began < LOOK; };
-
-  /* ---------- Files ---------- */
-
-  /* Whether a save file can be handed over here. Not known at first in a
-     frame: onChange says when it is. */
-  H.canSave = function () { return api ? !!H.files : true; };
-  /* Hand the player a file. Answers with a promise of something to tell
-     them, or of '' when there is nothing to say. */
-  H.save = function (name, text) {
-    var a, asked;
-    if (!api) {
-      a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name });
-      document.body.append(a); a.click(); a.remove(); root.setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-      return Promise.resolve('');
-    }
-    if (!H.files) return Promise.resolve('Files cannot be saved from here.');
-    // the frame asks the player first, and they may say no. Asked here and
-    // now, while this is still the player's own press of the button.
-    try { asked = H.files.save({ filename: name, data: text }); } catch (e) { asked = Promise.reject(e); }
-    return Promise.resolve(asked).then(function () { return 'Saved to a file.'; }, function (e) {
-      var code = e && e.code;
-      if (code === 'declined') return '';
-      if (code === 'rate_limited') return 'One at a time. Try again in a moment.';
-      if (code === 'too_large' || code === 'bad_request' || code === 'rejected_extension' || code === 'transform_error') return 'That file could not be saved.';
-      H.files = false; changed();
-      return code === 'host_unavailable' ? 'This app cannot save files. Open the game in a browser to save one.' : 'Files cannot be saved from here.';
-    });
-  };
 
   /* ---------- Sharing ---------- */
 

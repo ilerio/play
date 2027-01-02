@@ -1,12 +1,12 @@
-/* Youth scouts: a scout goes to a country for a few months and writes home
+/* Youth scouts: a scout goes to a continent for a few months and writes home
    every four weeks about the boys he has seen. You sign a boy, turn him down,
    or wait while the numbers get closer, and then another club may have him
    first. How good he is goes by the level of your scouts (M.skill).
 
-   Trips are in w.you.trips: { at, of: weeks, weeks: gone, n: boys found,
+   Trips are in w.you.trips: { at: the continent, of: weeks, weeks: gone, n: boys found,
    pos: who he looks for, '' for anybody }.
    Boys nobody has signed yet live in w.you.finds and not among the players:
-   { p, k: how well he is known 0 to 100, from, weeks: known for }. */
+   { p, k: how well he is known 0 to 100, from: his country, weeks: known for }. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
@@ -17,27 +17,31 @@
   V.EVERY = 4;          // weeks between two letters home
   V.STAY = 16;          // weeks a boy waits for your answer
   V.TRIPS = [{ v: 13, t: '3 months' }, { v: 26, t: '6 months' }, { v: 39, t: '9 months' }];
-  /* Where he can go, the nearest first. Boys of every position are found
-     everywhere: who he looks for is yours to say (V.LOOK). What a country
-     changes is the price and the talent: the further, the dearer and the
-     likelier a star. cost: what a year of it would take of all the club
-     earns. star: the chance of one in each letter home, for a scout with two
-     stars. Until 1 January 2027 six of them were each known for a position
-     and were otherwise the same. */
+  /* The chance of a star in each letter home, for a scout with two stars. It
+     is the same everywhere: a longer trip has more letters, so time is what
+     makes one likelier. About the middle of what the eight countries had. */
+  V.STAR = 0.0105;
+  /* Where he can go, the nearest first: the further, the dearer. Nothing else
+     goes by it but which countries the boys are from (of). Boys of every
+     position are found everywhere: who he looks for is yours to say (V.LOOK).
+     cost: what a year of it would take of all the club earns. */
   V.LANDS = [
-    { v: 'England', t: 'England', say: 'Close to home.', cost: 0.012, star: 0.005 },
-    { v: 'Norway', t: 'Norway', say: '', cost: 0.018, star: 0.007 },
-    { v: 'Germany', t: 'Germany', say: '', cost: 0.022, star: 0.0085 },
-    { v: 'Spain', t: 'Spain', say: '', cost: 0.026, star: 0.0098 },
-    { v: 'Italy', t: 'Italy', say: '', cost: 0.03, star: 0.011 },
-    { v: 'Serbia', t: 'Serbia', say: '', cost: 0.034, star: 0.0122 },
-    { v: 'France', t: 'France', say: '', cost: 0.039, star: 0.014 },
-    { v: 'Nigeria', t: 'Nigeria', say: 'The furthest, and the most talent.', cost: 0.045, star: 0.016 }
+    { v: 'Europe', say: 'Twelve countries, close to home', cost: 0.012 },
+    { v: 'Africa', cost: 0.018 },
+    { v: 'North America', cost: 0.024 },
+    { v: 'Asia', cost: 0.03 },
+    { v: 'South America', cost: 0.037 },
+    { v: 'Oceania', cost: 0.045 }
   ];
-  V.land = function (v) { return V.LANDS.filter(function (x) { return x.v === v; })[0]; };
+  V.LANDS.forEach(function (x) { x.t = x.v; x.of = FL.CONTINENTS[x.v]; x.say = x.say || x.of.join(', '); });
+  /* Until 2 January 2027 he went to one of eight countries, each with its own
+     chance of a star. Whoever is still away on such a trip ends it there, with
+     the chance that was paid for. */
+  var ONCE = { England: 0.005, Norway: 0.007, Germany: 0.0085, Spain: 0.0098, Italy: 0.011, Serbia: 0.0122, France: 0.014, Nigeria: 0.016 };
+  V.land = function (v) { return V.LANDS.filter(function (x) { return x.v === v; })[0] || { v: v, t: v, of: [v], star: ONCE[v] }; };
   /* Who he can be told to look for. Anybody, unless you say. */
   V.LOOK = [{ v: '', t: 'Anybody' }].concat(['GK', 'CB', 'FB', 'CM', 'WM', 'ST'].map(function (k) { return { v: k, t: FL.POS_NAME[k] + 's' }; }));
-  /* A scout who left before that looks for what his country was known for. */
+  /* A scout who left before you could say looks for what his country was known for. */
   var WAS = { Spain: 'CM', Italy: 'FB', France: 'WM', Germany: 'GK', Serbia: 'ST', Norway: 'CB' };
   /* The position he is after, or '' for anybody. */
   V.want = function (t) { return t.pos === undefined ? WAS[t.at] || '' : t.pos; };
@@ -46,7 +50,7 @@
 
   V.finds = function (w) { return w.you.finds || []; };
   V.cost = function (w, land, weeks) { return W.round(Y.expect(w, w.you.club) * land.cost * weeks / 52); };
-  function luck(w, land) { return land.star * (0.7 + 0.15 * M.skill(w)); }
+  function luck(w, land) { return (land.star || V.STAR) * (0.7 + 0.15 * M.skill(w)); }
   /* The chance that a whole trip turns up a star. */
   V.odds = function (w, land, weeks) { return 1 - Math.pow(1 - luck(w, land), Math.floor(weeks / V.EVERY)); };
   function poor(w, v) { return Y.pot(w) < v; }
@@ -96,7 +100,7 @@
     return '';
   };
   /* A line about him for a letter. */
-  V.say = function (w, f) { var q = V.could(w, f); return W.full(f.p) + ', a ' + W.age(w, f.p) + '-year-old ' + FL.POS_NAME[f.p.pos].toLowerCase() + ', could reach ' + q[0] + ' to ' + q[1] + '.'; };
+  V.say = function (w, f) { var q = V.could(w, f); return W.full(f.p) + ', a ' + W.age(w, f.p) + '-year-old ' + FL.POS_NAME[f.p.pos].toLowerCase() + ' from ' + FL.place(f.p.nat) + ', could reach ' + q[0] + ' to ' + q[1] + '.'; };
   function drop(w, f) { w.you.finds = V.finds(w).filter(function (x) { return x !== f; }); }
   V.refuse = drop;
 
@@ -105,10 +109,10 @@
   /* A boy he thinks is worth a letter. The hopeless ones he does not mention,
      nor anybody who is not what he was sent for. */
   function boy(w, r, land, star, pos) {
-    var c = w.you.club, p, n = 0, lean = clamp(W.tide(w) * 1.5, -8, 10), o = { find: star, plus: M.skill(w) - 6, nat: land.v, pos: pos ? [pos] : null };
+    var c = w.you.club, p, n = 0, lean = clamp(W.tide(w) * 1.5, -8, 10), o = { find: star, plus: M.skill(w) - 6, nat: r.pick(land.of), pos: pos ? [pos] : null };
     do { p = W.kid(w, r, c, r.int(15, 16), lean, o); delete w.players[p.id]; } while (!star && p.pot < w.clubs[c].rep - 10 && ++n < 20);
     p.club = -1; W.moved();
-    return { p: p, k: Math.round(10 + 8 * M.skill(w)), from: land.v, weeks: 0 };
+    return { p: p, k: Math.round(10 + 8 * M.skill(w)), from: p.nat, weeks: 0 };
   }
   /* Who else would want him: clubs about as good as he could be. */
   function rival(w, r, p) {

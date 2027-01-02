@@ -278,7 +278,7 @@
     else if (q.k === 'none') N.put(w, { k: 'youth', h: 'No boys from ' + q.land.t + ' this time', t: 'Your scout has seen a lot of football and nobody worth your while. He keeps looking.', act: go });
     else if (q.k === 'home') N.put(w, { k: 'youth', h: 'Your scout is back from ' + q.land.t, t: (q.n ? 'He found ' + FL.count(q.n, 'boy') + ' for you.' : 'He found nobody this time.') + ' You can send him out again, there or somewhere else.', stop: 1, act: go });
     // nobody minds losing a boy who would not have made it
-    else if (V.mid(w, q.f) > W.mine(w).rep - 5) N.put(w, { k: 'youth', h: q.k === 'taken' ? W.name(w, q.c) + ' have signed ' + W.full(p) : W.full(p) + ' did not wait for you', t: 'He is the ' + FL.POS_NAME[p.pos].toLowerCase() + ' that your scout found in ' + V.land(q.f.from).t + '. ' + (q.k === 'taken' ? 'You were still watching him.' : 'He has joined the academy at ' + W.name(w, q.c) + '.'), p: p.id, act: { k: 'player', id: p.id } });
+    else if (V.mid(w, q.f) > W.mine(w).rep - 5) N.put(w, { k: 'youth', h: q.k === 'taken' ? W.name(w, q.c) + ' have signed ' + W.full(p) : W.full(p) + ' did not wait for you', t: 'He is the ' + FL.POS_NAME[p.pos].toLowerCase() + ' that your scout found in ' + FL.place(q.f.from) + '. ' + (q.k === 'taken' ? 'You were still watching him.' : 'He has joined the academy at ' + W.name(w, q.c) + '.'), p: p.id, act: { k: 'player', id: p.id } });
   }
   /* Every twelve weeks: how the boys are getting on. */
   function points(p) { return Math.round(FL.shown(p.r, p.pos)); }

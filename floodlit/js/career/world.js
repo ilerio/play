@@ -165,7 +165,7 @@
 
   /* Where a club's men come from: mostly its own country, the rest from
      anywhere that football is played. */
-  var NEAR = FL.NATIONS.filter(function (n) { return n !== FL.HOME; });
+  var NEAR = FL.NATIONS.slice(0, FL.COMMON).filter(function (n) { return n !== FL.HOME; });
   W.nation = function (r, c) { var home = FL.CLUBS[c].nation; return r.chance(FL.CLUBS[c].division < 0 ? 0.76 : FL.CLUBS[c].division ? 0.90 : 0.80) ? home : r.pick(home === FL.HOME ? NEAR : NEAR.concat([FL.HOME])); };
   var FIRSTS = { GK: 1, CB: 2, FB: 2, CM: 3, WM: 2, ST: 2 };
 

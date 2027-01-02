@@ -38,12 +38,50 @@
     Brazil: ['Lucas Gabriel Matheus Rafael Bruno Felipe Thiago Gustavo Leandro Vinicius Caio Diego Danilo Renan Igor Murilo Wesley Jefferson Everton Douglas Henrique Marcelo Rodrigo Fabricio',
       'Silva Santos Oliveira Souza Lima Pereira Costa Ferreira Rodrigues Almeida Nascimento Araujo Ribeiro Carvalho Gomes Martins Barbosa Rocha Dias Moreira Cardoso Teixeira Cavalcanti Mendes Nunes Vieira Freitas Batista Campos Pinheiro Moura Ramos Rezende Tavares Macedo Xavier Farias Andrade Borges Guimaraes'],
     Argentina: ['Matias Facundo Nicolas Agustin Gonzalo Franco Lautaro Joaquin Ezequiel Maximiliano Santiago Tomas Emiliano Leandro Ignacio Federico Nahuel Ramiro Cristian Mariano Rodrigo Julian Bruno Ivan',
-      'Gonzalez Rodriguez Fernandez Lopez Martinez Diaz Perez Sanchez Romero Sosa Alvarez Torres Ruiz Ramirez Flores Acosta Benitez Medina Herrera Aguirre Pereyra Gimenez Molina Silva Castro Rojas Ortiz Nunez Luna Cabrera Rios Godoy Ledesma Ojeda Quiroga Vera Villalba Paz Correa Maidana']
+      'Gonzalez Rodriguez Fernandez Lopez Martinez Diaz Perez Sanchez Romero Sosa Alvarez Torres Ruiz Ramirez Flores Acosta Benitez Medina Herrera Aguirre Pereyra Gimenez Molina Silva Castro Rojas Ortiz Nunez Luna Cabrera Rios Godoy Ledesma Ojeda Quiroga Vera Villalba Paz Correa Maidana'],
+    // from here on only the youth scouts bring them (FL.COMMON)
+    Ghana: ['Kofi Kwame Kwesi Yaw Kojo Kwabena Ebo Nana Abdul Isaac Emmanuel Samuel Daniel Joseph Bernard Felix Richmond Prince Gideon Ernest Mubarak Alhassan Fiifi Kwaku',
+      'Mensah Owusu Boateng Asante Osei Appiah Agyemang Addo Amoah Ansah Antwi Asamoah Badu Boakye Bonsu Danso Darko Donkor Frimpong Gyamfi Kwarteng Lartey Nkrumah Nyarko Ofori Opoku Quaye Sarpong Tetteh Yeboah Acheampong Adjei Afriyie Ampofo Annan Arthur Baah Essien Quansah Sackey'],
+    Senegal: ['Mamadou Ousmane Cheikh Moussa Ibrahima Abdoulaye Alioune Babacar Modou Pape Lamine Idrissa Boubacar Souleymane Amadou Aliou Demba Serigne Habib Assane Malick Omar Saliou Daouda',
+      'Ndiaye Diop Fall Gueye Diouf Faye Sarr Sow Mbaye Seck Ndour Thiam Diallo Cisse Kane Mane Niang Sene Dieng Toure Diagne Camara Samb Badji Diatta Sagna Gaye Mendy Gomis Sonko Coly Ndoye Wade Kebe Drame Tall Mbengue Diagana Sylla Konate'],
+    Morocco: ['Youssef Mohamed Amine Hamza Ayoub Ilias Zakaria Soufiane Anass Mehdi Bilal Omar Karim Rachid Nabil Reda Walid Yassine Ismail Adil Hicham Tarik Badr Othmane',
+      'Alaoui Benali Bennani Berrada Chraibi Amrani Idrissi Tazi Fassi Lahlou Naciri Ouazzani Filali Kabbaj Mansouri Saidi Haddad Rahmani Slimani Bouzid Cherkaoui Daoudi Ghazali Hamdaoui Jabri Kadiri Lamrani Mernissi Ouali Sabri Tahiri Yacoubi Zeroual Boukhari Belhaj Hassani Hilali Mokhtari Sefrioui Moussaoui'],
+    Canada: ['Liam Owen Nathan Ethan Lucas Jacob Noah Logan Evan Cameron Mathieu Olivier Samuel Gabriel Alexandre Tristan Derek Kyle Brett Graham Colin Spencer Tyson Marc',
+      'Tremblay Gagnon Roy Bouchard Gauthier Morin Lavoie Fortin Pelletier Belanger Levesque Bergeron Cote Leblanc MacDonald Fraser Campbell Stewart Grant Morrison Sinclair Singh Wong Chan Patel Martin Anderson Wilson Thompson Peterson Friesen Penner Bishop Hughes Kennedy Lefebvre Poirier Girard Boucher Desjardins'],
+    Mexico: ['Jose Luis Carlos Miguel Jesus Alejandro Eduardo Fernando Ricardo Jorge Raul Hector Oscar Javier Diego Ivan Omar Edgar Rodrigo Erick Uriel Cesar Gerardo Adrian',
+      'Hernandez Garcia Martinez Lopez Gonzalez Perez Rodriguez Sanchez Ramirez Cruz Flores Gomez Morales Vazquez Jimenez Reyes Torres Gutierrez Ruiz Mendoza Aguilar Ortiz Castillo Chavez Juarez Dominguez Guzman Rivera Vargas Ramos Salazar Contreras Delgado Estrada Ibarra Ochoa Padilla Orozco Zamora Trejo'],
+    Japan: ['Haruto Yuto Sota Ren Kaito Riku Takumi Daiki Kenta Shota Ryo Yuki Kazuki Naoki Tatsuya Hiroki Yuma Koji Makoto Shun Tsubasa Ryota Keita Hayato',
+      'Sato Suzuki Takahashi Tanaka Watanabe Ito Yamamoto Nakamura Kobayashi Kato Yoshida Yamada Sasaki Yamaguchi Matsumoto Inoue Kimura Hayashi Shimizu Saito Mori Abe Ikeda Hashimoto Ishikawa Ogawa Okada Goto Hasegawa Murakami Kondo Ishii Sakamoto Endo Aoki Fujii Nishimura Fukuda Ota Miura'],
+    'South Korea': ['Minjun Seojun Jihoon Junho Hyunwoo Sungmin Donghyun Jaehyun Youngho Taeyang Woojin Jinwoo Seungho Kyungho Sangwoo Minho Jiho Dohyun Junseo Hyunjun Taehyun Yongsoo Inho Changmin',
+      'Kim Lee Park Choi Jung Kang Cho Yoon Jang Lim Han Oh Seo Shin Kwon Hwang Ahn Song Ryu Hong Jeon Ko Moon Yang Son Bae Baek Heo Nam Shim Noh Ha Joo Woo Koo Min Jin Byun Chung Eom'],
+    Iran: ['Ali Reza Mehdi Hossein Amir Saeed Milad Omid Karim Ehsan Vahid Majid Morteza Masoud Farshad Kaveh Arash Babak Navid Siavash Payam Hamid Sina Pouya',
+      'Ahmadi Mohammadi Hosseini Rezaei Karimi Moradi Jafari Rahimi Hashemi Ebrahimi Heidari Mousavi Ghasemi Sadeghi Akbari Kazemi Rostami Soltani Bagheri Amini Salehi Yousefi Najafi Shahbazi Ghorbani Nazari Mahmoudi Kamali Abbasi Tehrani Shirazi Esfahani Farahani Zamani Norouzi Bahrami Daneshvar Golzar Parvizi Sharifi'],
+    Colombia: ['Juan Andres Camilo Sebastian Santiago Daniel Felipe Mateo David Jhon Carlos Luis Dario Yerson Cristian Edwin Fredy Wilmar Jair Stiven Brayan Kevin Harold Esteban',
+      'Rodriguez Gomez Gonzalez Martinez Garcia Lopez Hernandez Sanchez Ramirez Perez Diaz Munoz Rojas Moreno Jimenez Vargas Torres Castro Gutierrez Ortiz Valencia Mosquera Cordoba Palacios Murillo Quintero Cardona Restrepo Ospina Giraldo Arias Mejia Salazar Zapata Hurtado Renteria Angulo Caicedo Bedoya Londono'],
+    Uruguay: ['Federico Nicolas Sebastian Matias Diego Martin Facundo Gaston Maximiliano Rodrigo Agustin Bruno Mathias Guillermo Alvaro Pablo Emiliano Joaquin Ignacio Santiago Gonzalo Marcelo Camilo Leandro',
+      'Rodriguez Gonzalez Martinez Fernandez Garcia Silva Pereira Perez Lopez Suarez Sosa Olivera Cabrera Nunez Alvarez Acosta Gimenez Ferreira Viera Techera Machado Larrosa Duarte Correa Delgado Castro Ramos Medina Hernandez Mendez Rocha Barreto Cardozo Pintos Silvera Umpierrez Vidal Arias Bentos Lemos'],
+    Australia: ['Jack Lachlan Cooper Riley Angus Mitchell Jayden Bailey Harrison Flynn Darcy Beau Callan Hamish Brodie Jake Zac Nathan Tom Dylan Corey Shane Heath Jarrod',
+      'Smith Jones Williams Brown Wilson Taylor Johnson White Anderson Nguyen Ryan Kelly Murphy Walsh Hogan Doyle Burns Hughes Mitchell Campbell Stewart McKenzie Gibson Lawson Barrett Harvey Pearson Fleming Sheridan Hayes Dunn Quinn Maloney Petrovic Rossi Costa Mackay Whelan Brady Carroll'],
+    'New Zealand': ['Liam Jack Oliver Mason Luke Caleb Josh Ben Sam Tane Nikau Wiremu Tama Hemi Finn Toby Blair Marcus Ryan Logan Hayden Jesse Callum Connor',
+      'Smith Wilson Williams Brown Taylor Jones Anderson Thompson Walker Scott Reid Campbell Young Mitchell Clark King Fraser Hughes Bell Thomson Ngata Parata Tamihana Henare Rangi Walters Hohepa Tautari Paki Tipene Mahuta Wihongi Marshall Palmer Burgess McLean Sutherland Hewitt Barclay Drummond']
   };
   var READY = {};
   function real(n) { return NAMES[n] ? n : (FL.ONCE && NAMES[FL.ONCE[n]]) ? FL.ONCE[n] : 'England'; }
   function names(n) { n = real(n); return READY[n] || (READY[n] = NAMES[n].map(function (s) { return s.split(' '); })); }
   FL.NATIONS = Object.keys(NAMES);
+  /* The first so many of them: where the foreigners in a squad come from. */
+  FL.COMMON = 16;
+  /* Where a youth scout can be sent, and who plays football there. */
+  FL.CONTINENTS = {
+    Europe: ['England', 'Scotland', 'Wales', 'Ireland', 'Spain', 'Italy', 'France', 'Germany', 'Netherlands', 'Portugal', 'Norway', 'Serbia'],
+    Africa: ['Ghana', 'Morocco', 'Nigeria', 'Senegal'],
+    'North America': ['Canada', 'Mexico', 'USA'],
+    Asia: ['Iran', 'Japan', 'South Korea'],
+    'South America': ['Argentina', 'Brazil', 'Colombia', 'Uruguay'],
+    Oceania: ['Australia', 'New Zealand']
+  };
+  /* A country in a sentence: 'from the USA'. */
+  FL.place = function (n) { return n === 'USA' || n === 'Netherlands' ? 'the ' + n : n; };
 
   /* Until the real world a name was four made-up syllables in the sound of
      an invented country. It still is, out of sight: the four numbers are

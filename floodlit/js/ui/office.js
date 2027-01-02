@@ -99,24 +99,24 @@
   O.WHY = { away: 'The copy kept online cannot be reached just now.', full: 'There is no room left online for a copy.', torn: 'The copy kept online is damaged.', newer: 'The copy kept online was made by a newer version of the game. Load the page again to use it.',
     big: 'This career has grown too big to keep a copy of online.', room: 'There is no room in this browser for another career.' };
   O.kept = function (slot) {
-    var c = FL.Cloud, word = c ? c.word(slot) : '', here = S.lasting(), file = FL.Host.canSave();
+    var c = FL.Cloud, word = c ? c.word(slot) : '', here = S.lasting();
     if (word === 'same') return here ? 'Saved in this browser as you go, with a copy kept online for your Claude account.' : 'This browser will not keep anything for the game, but a copy is kept online for your Claude account as you go.';
     if (word === 'ahead') return 'Saved' + (here ? ' in this browser' : '') + '. The copy kept online is a little behind and will catch up in a moment.';
     if (word === 'clash') return 'Saved' + (here ? ' in this browser' : '') + '. The copy kept online is a different one: choose between them at the title screen.';
     if (word) return 'Saved' + (here ? ' in this browser' : '') + '. ' + (O.WHY[word] || O.WHY.away) + (word === 'away' ? ' It will catch up when it can.' : '');
-    if (!here) return 'This browser will not keep anything for the game, so this career lasts only until the page is closed.' + (file ? ' Save it to a file to keep it.' : '');
+    if (!here) return 'This browser will not keep anything for the game, so this career lasts only until the page is closed.';
     if (c && c.state === 'looking') return 'Saved in this browser as you go.';
-    if (FL.Host.framed) return 'Saved in this browser only, as you go.' + (file ? ' A file is the way to keep it safe or take it elsewhere.' : '');
+    if (FL.Host.framed) return 'Saved in this browser only, as you go.';
     return 'Saved in slot ' + slot + ' by itself as you go.';
   };
   /* The same about all of them, for under the list. Nothing to add when
      the game is simply open in a browser that keeps things. */
   O.keptAll = function () {
-    var c = FL.Cloud, here = S.lasting(), file = FL.Host.canSave();
-    if (c && c.state === 'on') return 'Careers are saved in this browser as you go, and a copy of each is kept online for your Claude account, so they follow you to another browser or device.' + (file ? ' A file is yours whatever happens.' : '');
+    var c = FL.Cloud, here = S.lasting();
+    if (c && c.state === 'on') return 'Careers are saved in this browser as you go, and a copy of each is kept online for your Claude account, so they follow you to another browser or device.';
     if (c && c.state === 'looking') return 'Looking for copies kept online for your Claude account\u2026';
-    if (!here) return 'This browser will not keep anything for the game, so careers last only until the page is closed.' + (file ? ' Save one to a file to keep it.' : '');
-    if (FL.Host.framed) return 'Careers are saved in this browser only.' + (file ? ' Save one to a file to keep it safe or to take it elsewhere.' : ' Clearing the browser\u2019s data would lose them.');
+    if (!here) return 'This browser will not keep anything for the game, so careers last only until the page is closed.';
+    if (FL.Host.framed) return 'Careers are saved in this browser only. Clearing the browser\u2019s data would lose them.';
     return '';
   };
 
@@ -255,22 +255,17 @@
     var w = O.w;
     // drawn again when it is learnt where things can be kept, so both parts are asked each time
     O.sheet('Menu', function () { return [el('p.dim', S.about(w).text + '. ' + O.kept(O.slot)), UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return w.level; }, set: function (v) { w.level = v; O.keep(); } })]; }, function () { return [
-      el('button.primary', { onclick: O.shut, 'data-back': true, 'data-first': true }, 'Back to the office'), el('button', { onclick: function () { O.keep(true); if (FL.Cloud) FL.Cloud.flush(); UI.toast(O.keepE || 'Saved.'); } }, 'Save now'), FL.Host.canSave() ? el('button', { onclick: function () { O.download(w); } }, 'Save to a file') : null,
+      el('button.primary', { onclick: O.shut, 'data-back': true, 'data-first': true }, 'Back to the office'), el('button', { onclick: function () { O.keep(true); if (FL.Cloud) FL.Cloud.flush(); UI.toast(O.keepE || 'Saved.'); } }, 'Save now'),
       el('button', { onclick: FL.Menus.controls }, 'Controls'), el('button', { onclick: FL.Menus.options }, 'Options'), el('button', { onclick: O.leave }, 'Quit to title')]; }, '.menu').parentNode.live = true;
   };
   O.leave = function () { O.keep(true); if (FL.Cloud) { FL.Cloud.open = 0; FL.Cloud.flush(); } O.node = null; O.w = null; FL.Menus.title(); };
-  /* A file of the career, for the player to keep. How it reaches them
-     depends on where the game is running (ui/host.js). */
-  O.download = function (w) {
-    FL.Host.save('floodlit-' + (w.you.f + '-' + w.you.l).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + W.when(w.day, true).slice(4).replace(/ /g, '-').toLowerCase() + '.json', S.toFile(w)).then(function (say) { if (say) UI.toast(say); });
-  };
 
   O.load = function (slot) {
-    var w; try { w = S.load(slot); } catch (e) { UI.ask({ title: 'That career will not open', text: e.message + '\nIf you saved it to a file, you can bring it back from there.' }); return; }
+    var w; try { w = S.load(slot); } catch (e) { UI.ask({ title: 'That career will not open', text: e.message }); return; }
     if (w) O.enter(w, slot);
   };
   O.slots = function () {
-    O.sheet('Careers', function (box) {
+    O.sheet('Careers', function () {
       var cl = FL.Cloud, odd = {}, note = O.keptAll();
       if (cl) cl.clashes().forEach(function (c) { odd[c.slot] = c; });
       return [el('div.slots', S.list().map(function (q) {
@@ -278,10 +273,9 @@
         var c = odd[q.slot], online = cl && !q.empty && cl.word(q.slot);
         return el('div.slot', q.empty ? null : q.club >= 0 ? FL.crest(FL.CLUBS[q.club], 40) : el('span'), el('div', el('strong', q.empty ? 'Empty' : q.name), q.empty ? null : el('small.dim', q.text.replace(q.name + ', ', '')), c ? el('small.warn', 'Not the same as the copy kept online') : null),
           q.empty ? el('button', { onclick: function () { O.create(q.slot); } }, 'New career') : [c ? el('button.primary', { onclick: function () { O.clash(c); } }, 'Choose') : null, el('button' + (c ? '' : '.primary'), { onclick: function () { O.load(q.slot); } }, 'Load'),
-            !c && FL.Host.canSave() ? el('button', { onclick: function () { try { O.download(S.load(q.slot)); } catch (e) { UI.toast(e.message); } } }, 'To a file') : null,
-            el('button', { onclick: function () { UI.ask({ title: 'Delete this career?', text: q.text + '\n' + (c ? 'The copy kept online is a different one, and will take its place here.' : (online ? 'The copy kept online goes with it. ' : '') + 'It cannot be brought back unless you have saved it to a file.'), options: [{ t: 'Keep it', v: false, back: true, primary: true }, { t: 'Delete', v: true }] }, function (y) { if (y) { S.remove(q.slot); box.paint(); } }); } }, 'Delete')]);
+            el('button', { onclick: function () { UI.ask({ title: 'Delete this career?', text: q.text + '\n' + (c ? 'The copy kept online is a different one, and will take its place here.' : (online ? 'The copy kept online goes with it. ' : '') + 'It cannot be brought back.'), options: [{ t: 'Keep it', v: false, back: true, primary: true }, { t: 'Delete', v: true }] }, function (y) { if (y) { S.remove(q.slot); FL.Menus.refresh(); } }); } }, 'Delete')]);
       })), note ? el('p.dim.kept', note) : null];
-    }, [el('button', { onclick: O.upload }, 'Bring one in from a file'), el('button', { onclick: function () { UI.show(null); FL.Menus.title(); }, 'data-back': true }, 'Back')], '.mid').parentNode.live = true;
+    }, [el('button', { onclick: function () { UI.show(null); FL.Menus.title(); }, 'data-back': true }, 'Back')], '.mid').parentNode.live = true;
   };
   /* The copy here and the copy kept online have each been played on, or
      are two careers that happen to share a slot. Only the player can say
@@ -293,17 +287,6 @@
       if (!v) return;
       FL.Cloud.settle(c.slot, v).then(function (e) { UI.toast(e ? O.WHY[e] || O.WHY.away : v === 'both' ? 'Kept both.' : v === 'here' ? 'Kept this browser\u2019s.' : 'Kept the online one.'); FL.Menus.refresh(); });
     });
-  };
-  O.upload = function () {
-    var f = el('input', { type: 'file', accept: '.json,application/json', onchange: function () {
-      if (!f.files[0]) return;
-      f.files[0].text().then(function (t) {
-        var w = S.fromFile(t), slot = S.vacant();
-        if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career first, then bring this one in.' }); return; }
-        O.enter(w, slot); O.keep(true); UI.toast('Brought in ' + S.about(w).name + '.');
-      }).catch(function (e) { UI.ask({ title: 'That file will not open', text: e.message }); });
-    } });
-    f.click();
   };
 
   /* ---------- Faces ---------- */
@@ -335,20 +318,41 @@
     var p = FL.options, last = S.latest(), n = last && last.name ? last.name.split(' ') : [];
     return p.first && p.last ? [p.first, p.last] : n.length > 1 ? [n[0].slice(0, 14), n.slice(1).join(' ').slice(0, 14)] : ['Alex', 'Marsh'];
   }
+  /* A die that lands on another number each time. */
+  var PIPS = ['', '11', '0022', '001122', '00022022', '0002112022', '000210122022'];
+  function die() {
+    var c = el('canvas', { 'aria-hidden': 'true' }), x = c.getContext('2d'), at = 5, left = 0;
+    function draw() {
+      var l = PIPS[at], i; x.fillStyle = '#f6f2e0'; x.fillRect(1, 0, 11, 13); x.fillRect(0, 1, 13, 11); x.fillStyle = '#b9b294'; x.fillRect(1, 12, 11, 1); x.fillRect(12, 1, 1, 11);
+      x.fillStyle = '#1a2136'; for (i = 0; i < l.length; i += 2) x.fillRect(2 + l[i] * 3, 2 + l[i + 1] * 3, 2, 2);
+    }
+    function turn() { var n = 1 + Math.floor(Math.random() * 5); at = n >= at ? n + 1 : n; draw(); if (--left > 0) root.setTimeout(turn, 60); }
+    c.width = c.height = 13; draw();
+    c.roll = function () { var still = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches, on = left > 0; left = still ? 1 : 6; if (!on) turn(); };
+    return c;
+  }
   O.create = function (slot) {
-    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0, face: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, pick, list, lands, info = el('div.clubinfo');
+    var was = called(), boxes = {}, o = { f: was[0], l: was[1], look: { skin: 1, hair: 0, style: 0, face: 0 }, club: 20, level: FL.options.level, seed: String(Date.now()) }, pick, list, lands, level, dice = die(), mine = el('div.yourclub'), info = el('div.clubinfo');
     slot = slot || S.vacant();
     if (!slot) { UI.ask({ title: 'All three slots are full', text: 'Delete a career to make room for a new one.', options: [{ t: 'Show my careers', v: 1, primary: true }, { t: 'Back', v: 0, back: true }] }, function (v) { if (v) O.slots(); }); return; }
     pick = O.facepick(o.look, FL.CLUBS[o.club].kit);
     function field(label, k) { return el('label.field', label, boxes[k] = el('input', { value: o[k], maxlength: '14', autocomplete: 'off', spellcheck: 'false', oninput: function (e) { o[k] = e.target.value; } })); }
-    // out of the same made-up names as the players, from any country
-    function anyName() { var r = new FL.Rng(Math.random() + ' ' + Date.now()), n = FL.makeName(r, r.pick(FL.NATIONS)); boxes.f.value = o.f = n.first; boxes.l.value = o.l = n.last; }
+    // everything on this screen at once: name, face, colours, difficulty and club, from any country
+    function roll() {
+      var r = new FL.Rng(Math.random() + ' ' + Date.now()), n = FL.makeName(r, r.pick(FL.NATIONS)), c = r.pick(FL.CLUBS), b;
+      boxes.f.value = o.f = n.first; boxes.l.value = o.l = n.last; o.look.face = r.int(0, FL.BOSSES.n - 1); o.look.skin = r.int(0, 4); o.look.hair = r.int(0, 5); o.level = r.pick(FL.LEVELS).v; o.club = c.id;
+      [pick.skin, pick.hair, level].forEach(function (x) { x.paint(); });
+      lands.querySelector('select').value = c.nation; paintList(c.nation); paintClub(); pick.show(); dice.roll();
+      // his club in sight, where the list scrolls by itself
+      b = list.querySelector('.on'); list.scrollTop = b.offsetTop - list.offsetTop - (list.clientHeight - b.offsetHeight) / 2;
+    }
     function paintClub() {
       var c = FL.CLUBS[o.club], far = c.division < 0, same = FL.CLUBS.filter(function (q) { return far ? q.nation === c.nation : q.division === c.division; }), n = same.filter(function (q) { return q.level > c.level; }).length + 1, riv = W.rival(c.id);
       UI.clear(info).append(el('div.clubhead', FL.crest(c, 64), el('div', el('h3', c.name), el('p.dim', c.nick + ', ' + c.ground))), O.facts([far ? ['League', FL.LEAGUES[c.nation]] : ['Division', ['First', 'Second', 'Third'][c.division]], ['Size', UI.stars((c.level - 50) / 5.8)], ['Expected to finish', UI.nth(n) + (far ? ' of ' + same.length : '')], riv >= 0 ? ['Rivals', FL.CLUBS[riv].name] : null]),
         el('p', far ? (n === 1 ? 'The biggest club in the country. They expect the title.' : n <= Math.ceil(same.length / 3) ? 'One of the big clubs there. They expect trophies, and soon.' : n > same.length * 2 / 3 ? 'One of the small clubs there, with little money. Nobody expects much.' : 'A club in the middle. Room to grow.') + ' One division of ' + same.length + ': nobody goes down.' + (FL.OVERSEAS[c.nation] ? ' Clubs from here do not play in the European Cup.' : '')
           : c.division > 1 ? 'A small club with little money. Hard work, and nobody expects much.' : c.division ? 'Room to grow. A good season could take them up.' : c.level < 73 ? 'An established First Division side.' : 'One of the big clubs. They expect trophies, and soon.'));
       list.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', +b.dataset.c === o.club); }); pick.paint(c.kit);
+      UI.clear(mine).append(FL.crest(c, 26), el('span', c.name));
     }
     // one country's clubs at a time: at home the three divisions, abroad the one league, the biggest first
     function paintList(land) {
@@ -358,7 +362,7 @@
     }
     // another country: start with a club from the middle of its league
     function country(land) { var l = FL.CLUBS.filter(function (c) { return c.nation === land; }).sort(function (a, b) { return b.level - a.level || a.id - b.id; }); o.club = land === FL.HOME ? 20 : l[l.length >> 1].id; paintList(land); paintClub(); }
-    list = el('div.clubpick');
+    list = el('div.clubpick'); level = UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } });
     lands = el('label.field.country', 'Country', UI.select(C.lands().map(function (n) { return { v: n, t: n }; }), FL.HOME, country, 'Country'));
     paintList(FL.HOME);
     function go() {
@@ -371,7 +375,7 @@
       O.enter(w, slot); O.keep(true);
       var m = w.news[0]; if (m) O.read(m.i);
     }
-    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('div.start', el('div.you', pick.big, pick.row, field('First name', 'f'), field('Last name', 'l'), el('button.small.anyname', { onclick: anyName, 'data-key': 'anyname' }, 'Random name'), el('div.options', pick.skin, pick.hair, UI.choice({ label: 'Match difficulty', list: FL.LEVELS, get: function () { return o.level; }, set: function (v) { o.level = v; } }))), el('div.pickclub', lands, list), info),
+    UI.show(el('div.overlay.over', el('section.sheet.wide.newcareer', { 'aria-label': 'New career' }, el('h2', 'New career'), el('button.dice', { onclick: roll, 'data-key': 'dice', 'aria-label': 'Randomize everything, the club too', title: 'Randomize everything' }, dice), el('div.start', el('div.you', pick.big, mine, pick.row, field('First name', 'f'), field('Last name', 'l'), el('div.options', pick.skin, pick.hair, level)), el('div.pickclub', lands, list), info),
       el('div.actions', el('button.primary', { onclick: go, 'data-first': true }, 'Start'), el('button', { onclick: function () { UI.close(); }, 'data-back': true }, 'Back')))), true);
     paintClub(); pick.show();
   };

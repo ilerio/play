@@ -63,7 +63,7 @@
   function found(w, f) {
     var p = f.p, now = V.now(w, f), could = V.could(w, f), v = words(w, V.mid(w, f), p.gem && f.k >= 100), sure = f.k >= 100;
     return el('section.card.boy.found' + (v[1] === 'star' ? '.gem' : ''),
-      el('div.boyhead', O.face(p, { shirt: '#5b6780' }, 64), el('div', el('strong', W.full(p), f.weeks < V.EVERY ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', from ' + V.land(f.from).t), el('b.verdict.' + v[1], v[0]))),
+      el('div.boyhead', O.face(p, { shirt: '#5b6780' }, 64), el('div', el('strong', W.full(p), f.weeks < V.EVERY ? el('i.flag', 'New') : null), el('span.dim', FL.POS_NAME[p.pos] + ', ' + W.age(w, p) + ', from ' + FL.place(f.from)), el('b.verdict.' + v[1], v[0]))),
       el('div.boynums', el('div', el('span', 'Now'), el('b.' + O.tone(FL.level((now[0] + now[1]) / 2, p.pos)), O.span(now))), el('div', el('span', 'Could reach'), el('b', O.span(could))), el('div', el('span', 'Watched for'), el('b.dim', f.weeks ? UI.count(f.weeks, 'week') : '\u2013'))),
       reach((now[0] + now[1]) / 2, could),
       el('p.dim', (sure ? 'Your scout knows all he can find out. ' : 'Wait, and the numbers get closer. ') + 'Another club may take him, and he decides by ' + W.when(V.until(w, f)) + '.'),
@@ -76,21 +76,22 @@
       var next = V.letter(w, t), where = V.land(t.at).t;
       return el('div.trip', el('div', el('strong', 'In ' + where), el('span.dim', 'Looking for ' + looking(V.want(t)) + '. Until ' + W.when(V.home(w, t)) + '. ' + (next ? 'Next report ' + W.when(next) + '.' : 'No more reports before then.'))),
         el('button.small', { onclick: function () { UI.ask({ title: 'Call your scout home from ' + where + '?', text: 'He comes back today. The money for the trip is spent.', options: [{ t: 'Leave him there', v: 0, back: true }, { t: 'Call him home', v: 1, primary: true }] }, function (y) { if (y) { V.recall(w, t); O.fresh(); } }); }, 'data-key': 'home' + i }, 'Call him home'), UI.bar(t.weeks / t.of * 100, 'mid'));
-    }) : el('p.dim', 'Send a scout to another country. He tells you every four weeks who he has found.'),
+    }) : el('p.dim', 'Send a scout out to look for boys. He tells you every four weeks who he has found.'),
       l.length < V.AWAY ? el('button.small' + (l.length ? '' : '.primary'), { onclick: O.sendOut, 'data-key': 'sendout' }, l.length ? 'Send another' : 'Send a scout') : null, 'scouting');
   }
 
   /* Who a scout is after, in words. */
   function looking(pos) { return V.LOOK.filter(function (x) { return x.v === pos; })[0].t.toLowerCase(); }
-  /* For how long, for whom, and where. Pressing a country sends somebody. */
+  /* For how long, for whom, and where. Pressing a continent sends somebody. */
   O.sendOut = function () {
     var w = O.w, m = V.TRIPS[1].v, pos = '', box;
     box = O.sheet('Send a youth scout', function () {
       return [el('div.options', UI.choice({ label: 'For', list: V.TRIPS, get: function () { return m; }, set: function (v) { m = v; box.paint(); } }), UI.choice({ label: 'Looking for', list: V.LOOK, get: function () { return pos; }, set: function (v) { pos = v; box.paint(); } })),
-        el('p.dim', 'You hear from him ' + UI.count(Math.floor(m / V.EVERY), 'time') + ', about ' + (pos ? looking(pos) + ' only' : 'boys of every position') + '. The further he goes and the better your scouts, the better the chance of a star. Yours are at level ' + M.eyes(w) + ' of 10.'),
+        el('p.dim', 'You hear from him ' + UI.count(Math.floor(m / V.EVERY), 'time') + ', about ' + (pos ? looking(pos) + ' only' : 'boys of every position') + '. Wherever he goes, a star is likelier the longer he is away and the better your scouts. Yours are at level ' + M.eyes(w) + ' of 10.'),
+        O.facts([['Chance of a star', '1 in ' + Math.round(1 / V.odds(w, V.LANDS[0], m))]]),
         el('div.bigopts.lands', V.LANDS.map(function (x) {
           var v = V.cost(w, x, m), no = V.poor(w, v);
-          return el('button.bigopt', { disabled: no, 'data-key': 'land-' + x.v, onclick: function () { var e = V.send(w, x, m, pos); if (e) { UI.toast(e); return; } UI.close(); O.fresh(); } }, el('strong', x.t), el('em', UI.money(v)), el('span', x.say), el('span.odds', no ? 'Too dear' : 'A star: 1 in ' + Math.round(1 / V.odds(w, x, m))));
+          return el('button.bigopt', { disabled: no, 'data-key': 'land-' + x.v, onclick: function () { var e = V.send(w, x, m, pos); if (e) { UI.toast(e); return; } UI.close(); O.fresh(); } }, el('strong', x.t), el('em', UI.money(v)), el('span', x.say), no ? el('span.odds', 'Too dear') : null);
         }))];
     }, [O.back('Not now')], '.sendout');
   };

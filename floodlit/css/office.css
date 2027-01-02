@@ -249,7 +249,9 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 /* ---------- A new career ---------- */
 
 .start { display: grid; grid-template-columns: 300px minmax(0, 1fr) 270px; gap: 28px; align-items: start; }
-.pickface { display: flex; justify-content: center; padding: 6px 0 14px; } .anyname { width: 100%; margin-bottom: 8px; }
+.pickface { display: flex; justify-content: center; padding: 6px 0 8px; }
+.newcareer { position: relative; } .dice { position: absolute; top: 14px; right: 16px; width: 52px; height: 52px; min-height: 0; padding: 0; border: 0; background: var(--raise); display: grid; place-items: center; } .dice:hover { background: var(--press); } .dice canvas { width: 26px; height: 26px; image-rendering: pixelated; }
+.yourclub { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 26px; margin-bottom: 12px; font-weight: 600; }
 /* four and a half in sight, so that you can see it slides */
 .facepick { display: flex; overflow-x: auto; padding: 0 0 8px; margin-bottom: 14px; scrollbar-width: none; } .facepick button { flex: 0 0 min(22.2%, 84px); padding: 4px 0 0; border: 0; border-bottom: 3px solid transparent; background: none; line-height: 0; } .facepick button.on { background: #1d2a48; border-bottom-color: var(--lamp); }
 /* a mouse cannot slide the row, so it gets a bar to pull */
@@ -278,7 +280,7 @@ h3 .dim { font-weight: 400; margin-left: 8px; }
 .reach { position: relative; height: 10px; background: var(--line); } .reach i { position: absolute; top: 0; bottom: 0; } .reach .now { left: 0; background: var(--pale); } .reach .could { background: repeating-linear-gradient(90deg, var(--good) 0 4px, transparent 4px 6px); } .gem .reach .could { background: repeating-linear-gradient(90deg, var(--lamp) 0 4px, transparent 4px 6px); }
 .scouting { margin-top: 14px; padding: 12px 16px 14px; background: var(--sheet); } .scouting > p { margin: 0; } .scouting > header { border-bottom: 0; margin-bottom: 0; }
 .trip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); } .trip > div { display: grid; gap: 1px; } .trip .bar { grid-column: 1 / -1; width: 100%; } .trip .dim { font-size: 15px; }
-.lands { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); } .lands .bigopt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; } .lands em { color: var(--lamp); font-style: normal; font-weight: 600; text-align: right; } .lands .odds { color: var(--pale); text-align: right; } .sendout p { margin: 10px 0 0; font-size: 15px; }
+.lands { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); } .lands .bigopt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: baseline; } .lands em { color: var(--lamp); font-style: normal; font-weight: 600; text-align: right; } .lands .odds { color: var(--pale); text-align: right; } .sendout p { margin: 10px 0 8px; font-size: 15px; }
 @media (max-width: 1240px) { .purse { gap: 8px 20px; } .split { grid-template-columns: minmax(0, 1fr) 330px; } }
 @media (max-width: 1130px) {
   .page { padding: 20px 20px 50px; } .grid th, .grid td { padding-left: 6px; padding-right: 6px; } .grid td.name { min-width: 130px; }

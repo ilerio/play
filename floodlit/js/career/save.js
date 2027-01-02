@@ -1,8 +1,8 @@
-/* Saves: three careers side by side, each with an autosave, plus files to
-   keep or carry to another computer. A save is the world as text, squeezed.
-   Each one carries a version number so that old ones can be brought up to
-   date later. They live in the browser; cloud.js keeps a second copy of each
-   somewhere that follows the person about, when there is such a place. */
+/* Saves: three careers side by side, each with an autosave. A save is the
+   world as text, squeezed. Each one carries a version number so that old
+   ones can be brought up to date later. They live in the browser; cloud.js
+   keeps a second copy of each somewhere that follows the person about, when
+   there is such a place. */
 (function (root) {
   'use strict';
   var FL = root.FL = root.FL || {};
@@ -226,7 +226,7 @@
   /* Returns '' or what went wrong. */
   S.save = function (slot, w) {
     try { write(slot, S.pack(JSON.stringify(w))); write(slot + '.about', JSON.stringify(S.about(w))); }
-    catch (e) { return /quota/i.test(e.name + e.message) ? 'The browser has no room left. Export this career to a file.' : 'It could not be saved: ' + e.message; }
+    catch (e) { return /quota/i.test(e.name + e.message) ? 'The browser has no room left. Delete another career to make some.' : 'It could not be saved: ' + e.message; }
     tell(slot, false);
     return '';
   };
@@ -251,14 +251,4 @@
   S.list = function () { var out = [], i, a; for (i = 1; i <= S.SLOTS; i++) { a = read(i + '.about'); try { a = a ? JSON.parse(a) : null; } catch (e) { a = null; } out.push(a ? Object.assign({ slot: i }, a) : { slot: i, empty: true }); } return out; };
   S.latest = function () { var l = S.list().filter(function (a) { return !a.empty; }).sort(function (a, b) { return b.at - a.at; }); return l[0] || null; };
   S.vacant = function () { var l = S.list().filter(function (a) { return a.empty; }); return l.length ? l[0].slot : 0; };
-
-  /* ---------- Files ---------- */
-
-  S.toFile = function (w) { return JSON.stringify({ game: 'Floodlit', v: w.v, about: S.about(w), world: w }); };
-  S.fromFile = function (text) {
-    var o; try { o = JSON.parse(text); } catch (e) { throw new Error('That is not a Floodlit career file.'); }
-    if (!o || o.game !== 'Floodlit' || !o.world || !o.world.players || !o.world.clubs) throw new Error('That is not a Floodlit career file.');
-    if (o.world.v > FL.World.VERSION) throw new Error('That career was saved by a newer version of the game.');
-    return S.fresh(o.world);
-  };
 })(typeof window !== 'undefined' ? window : globalThis);
